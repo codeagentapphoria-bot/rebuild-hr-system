@@ -1,0 +1,281 @@
+/**
+ * HR Management System Server Application
+ * 
+ * Main Express.js application entry point with middleware configuration,
+ * route registration, and error handling.
+ */
+
+/// <reference path="./types/express.d.ts" />
+import express, { Request, Response, NextFunction } from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import morgan from 'morgan';
+import { config } from './config/environment';
+
+// Import routes
+import authRoutes from './routes/auth.routes';
+import departmentRoutes from './routes/department.routes';
+import employeeRoutes from './routes/employee.routes';
+import idCardRoutes from './routes/id-card.routes';
+import attendanceRoutes from './routes/attendance.routes';
+import overtimeRoutes from './routes/overtime.routes';
+import timeCorrectionRoutes from './routes/time-correction.routes';
+import leaveTypeRoutes from './routes/leave-type.routes';
+import leaveRequestRoutes from './routes/leave-request.routes';
+import employeeLeaveBalanceRoutes from './routes/employee-leave-balance.routes';
+import benefitCategoryRoutes from './routes/benefit-category.routes';
+import benefitTypeRoutes from './routes/benefit-type.routes';
+import employeeBenefitRoutes from './routes/employee-benefit.routes';
+import deductionCategoryRoutes from './routes/deduction-category.routes';
+import deductionTypeRoutes from './routes/deduction-type.routes';
+import employeeDeductionRoutes from './routes/employee-deduction.routes';
+import payrollPeriodRoutes from './routes/payroll-period.routes';
+import payrollRecordRoutes from './routes/payroll-record.routes';
+import payrollGenerationRoutes from './routes/payroll-generation.routes';
+
+// Import middleware
+import { jwtAuthMiddleware } from './middleware/auth/jwt-auth.middleware';
+import { errorHandler, notFoundHandler, handleUnhandledRejection, handleUncaughtException } from './middleware/error/error-handler.middleware';
+import { requestLogger, errorLogger, securityLogger, performanceLogger } from './middleware/error/logging.middleware';
+import { apiDocumentation, apiDocumentationHandler } from './middleware/api-documentation.middleware';
+
+// Import new security middleware
+import { 
+  generalRateLimit, 
+  authRateLimit, 
+  passwordResetRateLimit, 
+  fileUploadRateLimit, 
+  payrollRateLimit 
+} from './middleware/security/rate-limiting.middleware';
+import { 
+  sanitizeInput, 
+  strictSanitizeInput, 
+  preventSQLInjection 
+} from './middleware/security/input-sanitization.middleware';
+import { 
+  uploadMiddleware, 
+  idCardUploadMiddleware, 
+  payrollUploadMiddleware, 
+  documentUploadMiddleware,
+  handleUploadError,
+  validateUploadedFiles,
+  cleanupUploadedFiles,
+  getFileInfo
+} from './middleware/upload/file-upload.middleware';
+
+const app = express();
+
+// Security middleware
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      scriptSrc: ["'self'"],
+      imgSrc: ["'self'", "data:", "https:"],
+    },
+  },
+}));
+
+// CORS configuration
+app.use(cors({
+  origin: process.env.CLIENT_URL || 'http://localhost:3000',
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  optionsSuccessStatus: 200, // Some legacy browsers (IE11, various SmartTVs) choke on 204
+  preflightContinue: false // Let CORS handle preflight requests
+}));
+
+// Add CORS headers to all responses
+app.use((req, res, next) => {
+  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
+  res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+  next();
+});
+
+// Body parsing middleware
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Logging middleware
+if (config.server.nodeEnv === 'development') {
+  app.use(morgan('combined'));
+} else {
+  app.use(morgan('combined'));
+}
+
+// Custom logging middleware
+app.use(requestLogger);
+app.use(securityLogger);
+app.use(performanceLogger);
+
+// Rate limiting middleware
+app.use(generalRateLimit);
+
+// Input sanitization middleware
+app.use(sanitizeInput);
+app.use(preventSQLInjection);
+
+// Health check endpoints
+app.get('/health', (req, res) => {
+  res.status(200).json({
+    success: true,
+    data: {
+      status: 'healthy'
+    },
+    message: 'HR Management System API is healthy',
+    timestamp: new Date().toISOString(),
+    version: '1.0.0',
+    environment: config.server.nodeEnv
+  });
+});
+
+
+// API Documentation endpoints
+app.use('/api-docs', apiDocumentation.serve, apiDocumentation.setup);
+app.get('/api-docs.json', apiDocumentation.getSpec);
+
+// API routes with specific rate limiting
+app.use('/api/auth', authRateLimit, authRoutes);
+app.use('/api/departments', departmentRoutes);
+app.use('/api/employees', employeeRoutes);
+app.use('/api/id-cards', idCardRoutes);
+app.use('/api/attendance', attendanceRoutes);
+app.use('/api/overtime', overtimeRoutes);
+app.use('/api/time-corrections', timeCorrectionRoutes);
+app.use('/api/leave-types', leaveTypeRoutes);
+app.use('/api/leave-requests', leaveRequestRoutes);
+app.use('/api/employee-leave-balances', employeeLeaveBalanceRoutes);
+app.use('/api/benefit-categories', benefitCategoryRoutes);
+app.use('/api/benefit-types', benefitTypeRoutes);
+app.use('/api/employee-benefits', employeeBenefitRoutes);
+app.use('/api/deduction-categories', deductionCategoryRoutes);
+app.use('/api/deduction-types', deductionTypeRoutes);
+app.use('/api/employee-deductions', employeeDeductionRoutes);
+app.use('/api/payroll/periods', payrollPeriodRoutes);
+app.use('/api/payroll/records', payrollRecordRoutes);
+app.use('/api/payroll', payrollRateLimit, payrollGenerationRoutes);
+
+// File upload routes
+app.post('/api/upload/general', 
+  fileUploadRateLimit,
+  uploadMiddleware.array('files', 5),
+  handleUploadError,
+  validateUploadedFiles,
+  cleanupUploadedFiles,
+  getFileInfo,
+  (req: Request, res: Response) => {
+    res.json({
+      success: true,
+      message: 'Files uploaded successfully',
+      files: req.uploadedFiles,
+      timestamp: new Date().toISOString()
+    });
+  }
+);
+
+app.post('/api/upload/id-cards',
+  fileUploadRateLimit,
+  idCardUploadMiddleware.single('idCard'),
+  handleUploadError,
+  validateUploadedFiles,
+  cleanupUploadedFiles,
+  getFileInfo,
+  (req: Request, res: Response) => {
+    res.json({
+      success: true,
+      message: 'ID card uploaded successfully',
+      file: req.uploadedFiles?.[0],
+      timestamp: new Date().toISOString()
+    });
+  }
+);
+
+app.post('/api/upload/payroll',
+  payrollRateLimit,
+  payrollUploadMiddleware.single('payroll'),
+  handleUploadError,
+  validateUploadedFiles,
+  cleanupUploadedFiles,
+  getFileInfo,
+  (req: Request, res: Response) => {
+    res.json({
+      success: true,
+      message: 'Payroll document uploaded successfully',
+      file: req.uploadedFiles?.[0],
+      timestamp: new Date().toISOString()
+    });
+  }
+);
+
+app.post('/api/upload/documents',
+  fileUploadRateLimit,
+  documentUploadMiddleware.array('documents', 3),
+  handleUploadError,
+  validateUploadedFiles,
+  cleanupUploadedFiles,
+  getFileInfo,
+  (req: Request, res: Response) => {
+    res.json({
+      success: true,
+      message: 'Documents uploaded successfully',
+      files: req.uploadedFiles,
+      timestamp: new Date().toISOString()
+    });
+  }
+);
+
+// Protected API routes (example)
+app.use('/api/protected', jwtAuthMiddleware.authenticate as any, (req: any, res) => {
+  res.json({
+    success: true,
+    message: 'This is a protected route',
+    user: req.user,
+    timestamp: new Date().toISOString()
+  });
+});
+
+// Method not allowed handler - must be before 404 handler
+app.use((req: Request, res: Response, next: NextFunction): void => {
+  // Handle specific known routes that should return 405 for wrong methods
+  if (req.url === '/api/auth/login' && req.method !== 'POST') {
+    res.status(405).json({
+      success: false,
+      error: {
+        code: 'METHOD_NOT_ALLOWED',
+        message: `${req.method} method not allowed for ${req.url}`
+      },
+      timestamp: new Date().toISOString()
+    });
+    return;
+  }
+
+  next();
+});
+
+// 404 handler
+app.use('*', notFoundHandler);
+
+// Error logging middleware
+app.use(errorLogger);
+
+// Global error handler
+app.use(errorHandler);
+
+// Graceful shutdown handling
+process.on('SIGTERM', () => {
+  console.log('SIGTERM received, shutting down gracefully');
+  process.exit(0);
+});
+
+process.on('SIGINT', () => {
+  console.log('SIGINT received, shutting down gracefully');
+  process.exit(0);
+});
+
+// Handle unhandled promise rejections and uncaught exceptions
+handleUnhandledRejection();
+handleUncaughtException();
+
+export default app;

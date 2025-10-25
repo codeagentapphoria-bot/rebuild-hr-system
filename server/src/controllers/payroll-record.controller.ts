@@ -1,0 +1,295 @@
+/**
+ * Payroll Record Controller
+ * 
+ * This controller handles payroll record management endpoints for the HR Management System.
+ */
+
+import { Request, Response } from 'express';
+import { payrollRecordService } from '../services/payroll-record.service';
+import { validatePayrollRecord } from '../middleware/validation/payroll-validation.middleware';
+import { jwtAuthMiddleware } from '../middleware/auth/jwt-auth.middleware';
+
+export class PayrollRecordController {
+  /**
+   * Create payroll record
+   */
+  async createPayrollRecord(req: Request, res: Response): Promise<void> {
+    try {
+      const result = await payrollRecordService.createPayrollRecord(req.body);
+      
+      if (result.success) {
+        res.status(201).json(result);
+      } else {
+        res.status(400).json(result);
+      }
+    } catch (error) {
+      console.error('Error in createPayrollRecord controller:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+        timestamp: new Date().toISOString()
+      });
+    }
+  }
+
+  /**
+   * Get payroll record by ID
+   */
+  async getPayrollRecordById(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await payrollRecordService.getPayrollRecordById(id);
+      
+      if (result.success) {
+        res.status(200).json(result);
+      } else {
+        res.status(404).json(result);
+      }
+    } catch (error) {
+      console.error('Error in getPayrollRecordById controller:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+        timestamp: new Date().toISOString()
+      });
+    }
+  }
+
+  /**
+   * Get payroll records by period
+   */
+  async getPayrollRecordsByPeriod(req: Request, res: Response): Promise<void> {
+    try {
+      const { periodId } = req.params;
+      const result = await payrollRecordService.getPayrollRecordsByPeriod(periodId);
+      
+      if (result.success) {
+        res.status(200).json(result);
+      } else {
+        res.status(500).json(result);
+      }
+    } catch (error) {
+      console.error('Error in getPayrollRecordsByPeriod controller:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+        timestamp: new Date().toISOString()
+      });
+    }
+  }
+
+  /**
+   * Get payroll records by user
+   */
+  async getPayrollRecordsByUser(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId } = req.params;
+      const result = await payrollRecordService.getPayrollRecordsByUser(userId);
+      
+      if (result.success) {
+        res.status(200).json(result);
+      } else {
+        res.status(500).json(result);
+      }
+    } catch (error) {
+      console.error('Error in getPayrollRecordsByUser controller:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+        timestamp: new Date().toISOString()
+      });
+    }
+  }
+
+  /**
+   * Get payroll records by status
+   */
+  async getPayrollRecordsByStatus(req: Request, res: Response): Promise<void> {
+    try {
+      const { status } = req.params;
+      const result = await payrollRecordService.getPayrollRecordsByStatus(status);
+      
+      if (result.success) {
+        res.status(200).json(result);
+      } else {
+        res.status(500).json(result);
+      }
+    } catch (error) {
+      console.error('Error in getPayrollRecordsByStatus controller:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+        timestamp: new Date().toISOString()
+      });
+    }
+  }
+
+  /**
+   * Update payroll record
+   */
+  async updatePayrollRecord(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await payrollRecordService.updatePayrollRecord(id, req.body);
+      
+      if (result.success) {
+        res.status(200).json(result);
+      } else {
+        res.status(400).json(result);
+      }
+    } catch (error) {
+      console.error('Error in updatePayrollRecord controller:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+        timestamp: new Date().toISOString()
+      });
+    }
+  }
+
+  /**
+   * Delete payroll record
+   */
+  async deletePayrollRecord(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await payrollRecordService.deletePayrollRecord(id);
+      
+      if (result.success) {
+        res.status(200).json(result);
+      } else {
+        res.status(400).json(result);
+      }
+    } catch (error) {
+      console.error('Error in deletePayrollRecord controller:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+        timestamp: new Date().toISOString()
+      });
+    }
+  }
+
+  /**
+   * Approve payroll record by department head
+   */
+  async approveByDepartmentHead(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { department_head_id } = req.body;
+
+      if (!id) {
+        res.status(400).json({
+          success: false,
+          message: 'Payroll record ID is required',
+          timestamp: new Date().toISOString()
+        });
+        return;
+      }
+
+      if (!department_head_id) {
+        res.status(400).json({
+          success: false,
+          message: 'Department head ID is required',
+          timestamp: new Date().toISOString()
+        });
+        return;
+      }
+
+      const result = await payrollRecordService.approveByDepartmentHead(id, department_head_id);
+
+      if (result.success) {
+        res.status(200).json(result);
+      } else {
+        res.status(400).json(result);
+      }
+    } catch (error) {
+      console.error('Error in approveByDepartmentHead controller:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+        timestamp: new Date().toISOString()
+      });
+    }
+  }
+
+  /**
+   * Approve payroll record by HR
+   */
+  async approveByHR(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { hr_id } = req.body;
+
+      if (!id) {
+        res.status(400).json({
+          success: false,
+          message: 'Payroll record ID is required',
+          timestamp: new Date().toISOString()
+        });
+        return;
+      }
+
+      if (!hr_id) {
+        res.status(400).json({
+          success: false,
+          message: 'HR ID is required',
+          timestamp: new Date().toISOString()
+        });
+        return;
+      }
+
+      const result = await payrollRecordService.approveByHR(id, hr_id);
+
+      if (result.success) {
+        res.status(200).json(result);
+      } else {
+        res.status(400).json(result);
+      }
+    } catch (error) {
+      console.error('Error in approveByHR controller:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+        timestamp: new Date().toISOString()
+      });
+    }
+  }
+
+  /**
+   * Mark payroll record as distributed
+   */
+  async markAsDistributed(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { distributed_by } = req.body;
+
+      if (!id) {
+        res.status(400).json({
+          success: false,
+          message: 'Payroll record ID is required',
+          timestamp: new Date().toISOString()
+        });
+        return;
+      }
+
+      const result = await payrollRecordService.markAsDistributed(id, distributed_by);
+
+      if (result.success) {
+        res.status(200).json(result);
+      } else {
+        res.status(400).json(result);
+      }
+    } catch (error) {
+      console.error('Error in markAsDistributed controller:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+        timestamp: new Date().toISOString()
+      });
+    }
+  }
+}
+
+// Export controller instance
+export const payrollRecordController = new PayrollRecordController();
