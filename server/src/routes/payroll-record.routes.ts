@@ -140,22 +140,22 @@ router.post(
 /**
  * @route GET /api/payroll/records/:recordId/benefits
  * @desc Get payroll benefits for a specific record
- * @access HR, Department Head
+ * @access HR, Department Head, Employee (own records only)
  */
 router.get(
   '/:recordId/benefits',
-  jwtAuthMiddleware.requireRole(['hr', 'department_head']),
+  jwtAuthMiddleware.requireRole(['hr', 'department_head', 'employee']),
   payrollRecordController.getPayrollBenefits.bind(payrollRecordController)
 );
 
 /**
  * @route GET /api/payroll/records/:recordId/deductions
  * @desc Get payroll deductions for a specific record
- * @access HR, Department Head
+ * @access HR, Department Head, Employee (own records only)
  */
 router.get(
   '/:recordId/deductions',
-  jwtAuthMiddleware.requireRole(['hr', 'department_head']),
+  jwtAuthMiddleware.requireRole(['hr', 'department_head', 'employee']),
   payrollRecordController.getPayrollDeductions.bind(payrollRecordController)
 );
 

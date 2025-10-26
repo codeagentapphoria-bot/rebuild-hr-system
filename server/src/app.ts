@@ -34,6 +34,7 @@ import employeeDeductionRoutes from './routes/employee-deduction.routes';
 import payrollPeriodRoutes from './routes/payroll-period.routes';
 import payrollRecordRoutes from './routes/payroll-record.routes';
 import payrollGenerationRoutes from './routes/payroll-generation.routes';
+import reportsRoutes from './routes/reports.routes';
 
 // Import middleware
 import { jwtAuthMiddleware } from './middleware/auth/jwt-auth.middleware';
@@ -160,6 +161,7 @@ app.use('/api/employee-deductions', employeeDeductionRoutes);
 app.use('/api/payroll/periods', payrollPeriodRoutes);
 app.use('/api/payroll/records', payrollRecordRoutes);
 app.use('/api/payroll', payrollRateLimit, payrollGenerationRoutes);
+app.use('/api/reports', reportsRoutes);
 
 // File upload routes
 app.post('/api/upload/general', 

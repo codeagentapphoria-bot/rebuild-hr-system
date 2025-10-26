@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { X, Users, Building, Clock, DollarSign, TrendingUp, TrendingDown, Download } from 'lucide-react';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 import { Button } from '../ui/Button';
 import { LoadingSpinner } from '../ui/LoadingSpinner';
 import { api } from '../../services/api';
@@ -17,6 +19,8 @@ export const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
   onClose,
   onReprocess
 }) => {
+  const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
+
   // Fetch payroll records for this specific period
   const { data: payrollRecords, isLoading: recordsLoading } = useQuery({
     queryKey: ['payroll-records', period.id],
@@ -39,8 +43,8 @@ export const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
   const employeesList = employees?.data?.data || [];
   const departmentsList = departments?.data?.data || [];
   // Group records by department (use department_name from payroll record)
-  const recordsByDepartment = records.reduce((acc, record) => {
-    const employee = employeesList.find(emp => emp.id === record.user_id);
+  const recordsByDepartment = records.reduce((acc: Record<string, Array<PayrollRecord & { employee?: Employee }>>, record: PayrollRecord) => {
+    const employee = employeesList.find((emp: Employee) => emp.id === record.user_id);
     const deptName = record.department_name || 'No Department';
     
     if (!acc[deptName]) {
@@ -52,11 +56,11 @@ export const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
   }, {} as Record<string, Array<PayrollRecord & { employee?: Employee }>>);
 
   // Calculate totals
-  const totalGrossPay = records.reduce((sum, record) => sum + (Number(record.gross_pay) || 0), 0);
-  const totalNetPay = records.reduce((sum, record) => sum + (Number(record.net_pay) || 0), 0);
-  const totalBenefits = records.reduce((sum, record) => sum + (Number(record.total_benefits) || 0), 0);
-  const totalDeductions = records.reduce((sum, record) => sum + (Number(record.total_deductions) || 0), 0);
-  const totalHours = records.reduce((sum, record) => sum + (Number(record.total_worked_hours) || 0), 0);
+  const totalGrossPay = records.reduce((sum: number, record: PayrollRecord) => sum + (Number(record.gross_pay) || 0), 0);
+  const totalNetPay = records.reduce((sum: number, record: PayrollRecord) => sum + (Number(record.net_pay) || 0), 0);
+  const totalBenefits = records.reduce((sum: number, record: PayrollRecord) => sum + (Number(record.total_benefits) || 0), 0);
+  const totalDeductions = records.reduce((sum: number, record: PayrollRecord) => sum + (Number(record.total_deductions) || 0), 0);
+  const totalHours = records.reduce((sum: number, record: PayrollRecord) => sum + (Number(record.total_worked_hours) || 0), 0);
 
   const formatCurrency = (amount: number | null | undefined) => {
     if (amount === null || amount === undefined || isNaN(amount)) {
@@ -75,21 +79,291 @@ export const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
     return `${Number(hours).toFixed(1)} hrs`;
   };
 
-  // Handle PDF download
+  // Generate paystub HTML content
+  const generatePaystubHTML = (record: any, benefits: any[], deductions: any[]) => {
+    return `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <style>
+            * { margin: 0; padding: 0; box-sizing: border-box; }
+            body { 
+              font-family: Arial, sans-serif; 
+              padding: 10px; 
+              color: #000;
+              max-width: 800px;
+              margin: 0 auto;
+            }
+            .header { 
+              text-align: center; 
+              margin-bottom: 15px;
+              padding-bottom: 10px;
+              border-bottom: 3px solid #000;
+            }
+            .header h1 { 
+              color: #000; 
+              font-size: 20px;
+              margin-bottom: 5px;
+            }
+            .header h2 { 
+              color: #000; 
+              font-size: 18px;
+              margin-bottom: 8px;
+            }
+            .header p { 
+              color: #000; 
+              font-size: 11px;
+            }
+            .employee-info {
+              background: #f9fafb;
+              padding: 10px;
+              border-radius: 3px;
+              margin-bottom: 15px;
+              border-left: 4px solid #000;
+            }
+            .employee-info h3 {
+              font-size: 13px;
+              color: #000;
+              margin-bottom: 8px;
+            }
+            .employee-info .info-row {
+              display: flex;
+              gap: 20px;
+              margin-bottom: 3px;
+            }
+            .employee-info .info-row span:first-child {
+              font-weight: 600;
+              min-width: 100px;
+            }
+            .section {
+              margin-bottom: 15px;
+            }
+            .section h3 {
+              background: #000;
+              color: white;
+              padding: 6px 10px;
+              font-size: 12px;
+              margin-bottom: 8px;
+              border-radius: 2px;
+            }
+            .section-content {
+              padding: 8px;
+              background: #f9fafb;
+            }
+            .section-content .info-row {
+              display: flex;
+              justify-content: space-between;
+              padding: 4px 0;
+              border-bottom: 1px solid #ccc;
+            }
+            .section-content .info-row:last-child {
+              border-bottom: none;
+            }
+            .amount {
+              font-weight: 600;
+              text-align: right;
+            }
+            .net-pay-section {
+              background: #fff;
+              padding: 10px;
+              border: 2px solid #000;
+              text-align: center;
+              margin: 15px 0;
+            }
+            .net-pay-section h3 {
+              background: #000;
+              color: white;
+              padding: 8px;
+              margin: -10px -10px 8px -10px;
+            }
+            .net-pay-amount {
+              font-size: 24px;
+              font-weight: bold;
+              color: #000;
+            }
+            .footer {
+              margin-top: 20px;
+              padding-top: 8px;
+              border-top: 1px solid #ccc;
+              text-align: center;
+              color: #000;
+              font-size: 9px;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <h1>TITO HR MANAGEMENT SYSTEM</h1>
+            <h2>PAYSTUB</h2>
+            <p>${record.period_name || 'N/A'}</p>
+          </div>
+
+          <div class="employee-info">
+            <h3>Employee Information</h3>
+            <div class="info-row">
+              <span>Name:</span>
+              <span>${record.employee_name || 'N/A'}</span>
+            </div>
+            <div class="info-row">
+              <span>Employee ID:</span>
+              <span>${record.employee_id_number || 'N/A'}</span>
+            </div>
+            <div class="info-row">
+              <span>Department:</span>
+              <span>${record.department_name || 'N/A'}</span>
+            </div>
+          </div>
+
+          <div class="section">
+            <h3>Salary Details</h3>
+            <div class="section-content">
+              <div class="info-row">
+                <span>Monthly Salary:</span>
+                <span class="amount">₱${Number(record.monthly_salary || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+              <div class="info-row">
+                <span>Total Work Hours:</span>
+                <span class="amount">${Number(record.total_worked_hours || 0).toFixed(2)} hours</span>
+              </div>
+              <div class="info-row">
+                <span>Overtime Hours:</span>
+                <span class="amount">${Number(record.total_overtime_hours || 0).toFixed(2)} hours</span>
+              </div>
+              <div class="info-row">
+                <span>Gross Pay:</span>
+                <span class="amount">₱${Number(record.gross_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <h3>Benefits Breakdown</h3>
+            <div class="section-content">
+              ${benefits.length > 0 ? benefits.map((benefit: any) => {
+                const name = benefit.benefit_name || benefit.name || 'Benefit';
+                const amount = Number(benefit.benefit_amount || benefit.amount || 0);
+                return `
+                  <div class="info-row">
+                    <span>${name}:</span>
+                    <span class="amount">+₱${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  </div>
+                `;
+              }).join('') : '<div class="info-row"><span>No benefits</span></div>'}
+              <div class="info-row" style="border-top: 2px solid #000; margin-top: 10px; padding-top: 10px; font-weight: bold;">
+                <span>Total Benefits:</span>
+                <span class="amount">+₱${Number(record.total_benefits || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <h3>Deductions Breakdown</h3>
+            <div class="section-content">
+              ${deductions.length > 0 ? deductions.map((deduction: any) => {
+                const name = deduction.deduction_name || deduction.name || 'Deduction';
+                const amount = Number(deduction.deduction_amount || deduction.amount || 0);
+                return `
+                  <div class="info-row">
+                    <span>${name}:</span>
+                    <span class="amount">-₱${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  </div>
+                `;
+              }).join('') : '<div class="info-row"><span>No deductions</span></div>'}
+              <div class="info-row" style="border-top: 2px solid #000; margin-top: 10px; padding-top: 10px; font-weight: bold;">
+                <span>Total Deductions:</span>
+                <span class="amount">-₱${Number(record.total_deductions || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="net-pay-section">
+            <h3>Final Calculation</h3>
+            <div class="net-pay-amount">₱${Number(record.net_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+            <p style="margin-top: 10px; color: #000;">Net Pay</p>
+          </div>
+
+          <div class="footer">
+            <p>Generated on: ${new Date().toLocaleString()}</p>
+            <p>This is a computer-generated document. No signature is required.</p>
+          </div>
+        </body>
+      </html>
+    `;
+  };
+
+  // Handle PDF download - generate paystubs by department
   const handleDownloadPDF = async () => {
+    if (!records || records.length === 0) {
+      alert('No payroll records to download');
+      return;
+    }
+
+    setIsDownloadingPDF(true);
+
     try {
-      const response = await api.payroll.downloadPeriodPDF(period.id);
-      const blob = new Blob([response.data], { type: 'application/pdf' });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `payroll-${period.period_name}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
+      // Process each department
+      for (const [departmentName, deptRecords] of Object.entries(recordsByDepartment) as [string, Array<PayrollRecord & { employee?: Employee }>][]) {
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        let firstPage = true;
+
+        for (const record of deptRecords) {
+          // Fetch benefits and deductions for this record
+          const [benefitsRes, deductionsRes] = await Promise.all([
+            api.payroll.getPayrollBenefits(record.id),
+            api.payroll.getPayrollDeductions(record.id)
+          ]);
+
+          const benefits = benefitsRes.data?.data || [];
+          const deductions = deductionsRes.data?.data || [];
+
+          // Generate paystub HTML
+          const paystubHtml = generatePaystubHTML(record, benefits, deductions);
+
+          // Convert HTML to image
+          const tempDiv = document.createElement('div');
+          tempDiv.style.position = 'absolute';
+          tempDiv.style.left = '-9999px';
+          tempDiv.style.width = '800px';
+          tempDiv.style.padding = '20px';
+          tempDiv.style.backgroundColor = '#fff';
+          tempDiv.innerHTML = paystubHtml;
+          document.body.appendChild(tempDiv);
+
+          const canvas = await html2canvas(tempDiv, {
+            scale: 2,
+            useCORS: true,
+            logging: false,
+            backgroundColor: '#ffffff',
+          });
+
+          document.body.removeChild(tempDiv);
+
+          // Add to PDF
+          if (!firstPage) {
+            pdf.addPage();
+          }
+
+          const imgData = canvas.toDataURL('image/png');
+          const margin = 10;
+          const imgWidth = 210 - (margin * 2);
+          const pdfHeight = (canvas.height * imgWidth) / canvas.width;
+          pdf.addImage(imgData, 'PNG', margin, margin, imgWidth, pdfHeight);
+
+          firstPage = false;
+        }
+
+        // Save PDF for this department
+        const safeDeptName = departmentName.replace(/[^a-z0-9]/gi, '_');
+        const safePeriodName = period.period_name.replace(/[^a-z0-9]/gi, '_');
+        pdf.save(`paystubs_${safeDeptName}_${safePeriodName}.pdf`);
+      }
+
+      alert('Paystubs downloaded successfully! One PDF file per department.');
     } catch (error) {
-      console.error('Error downloading PDF:', error);
+      console.error('Error generating PDF:', error);
+      alert('Failed to generate PDF. Please try again.');
+    } finally {
+      setIsDownloadingPDF(false);
     }
   };
 
@@ -122,10 +396,20 @@ export const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
               variant="outline"
               size="sm"
               onClick={handleDownloadPDF}
+              disabled={isDownloadingPDF}
               className="flex items-center gap-2"
             >
-              <Download className="h-4 w-4" />
-              Download PDF
+              {isDownloadingPDF ? (
+                <>
+                  <LoadingSpinner size="sm" />
+                  Generating...
+                </>
+              ) : (
+                <>
+                  <Download className="h-4 w-4" />
+                  Download PDF
+                </>
+              )}
             </Button>
             {onReprocess && (period.status === 'processing' || period.status === 'hr_review') && (
               <Button
@@ -204,7 +488,7 @@ export const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
 
         {/* Department-wise Records */}
         <div className="px-6 py-4 overflow-y-auto max-h-96">
-          {Object.entries(recordsByDepartment).map(([departmentName, deptRecords]) => (
+          {(Object.entries(recordsByDepartment) as Array<[string, Array<PayrollRecord & { employee?: Employee }>]>).map(([departmentName, deptRecords]) => (
             <div key={departmentName} className="mb-6">
               <div className="flex items-center gap-2 mb-4">
                 <Building className="h-5 w-5 text-textSecondary" />
@@ -227,7 +511,7 @@ export const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
                     </tr>
                   </thead>
                   <tbody>
-                    {deptRecords.map((record) => (
+                    {deptRecords.map((record: PayrollRecord & { employee?: Employee }) => (
                       <tr key={record.id} className="border-b border-gray-100 hover:bg-gray-50">
                         <td className="py-3 px-3">
                           <div>

@@ -10,6 +10,7 @@ import { payrollBenefitService } from '../services/payroll-benefit.service';
 import { payrollDeductionService } from '../services/payroll-deduction.service';
 import { validatePayrollRecord } from '../middleware/validation/payroll-validation.middleware';
 import { jwtAuthMiddleware } from '../middleware/auth/jwt-auth.middleware';
+import { query } from '../config/database/connection';
 
 export class PayrollRecordController {
   /**
@@ -331,6 +332,26 @@ export class PayrollRecordController {
   async getPayrollBenefits(req: Request, res: Response): Promise<void> {
     try {
       const { recordId } = req.params;
+      const userId = (req as any).user?.userId;
+      const userRole = (req as any).user?.role;
+
+      // For employees, verify the record belongs to them
+      if (userRole === 'employee') {
+        const recordCheck = await query(
+          'SELECT user_id FROM payroll_records WHERE id = $1',
+          [recordId]
+        );
+        
+        if (recordCheck.rows.length === 0 || recordCheck.rows[0].user_id !== userId) {
+          res.status(403).json({
+            success: false,
+            message: 'Access denied. You can only access your own payroll records.',
+            timestamp: new Date().toISOString()
+          });
+          return;
+        }
+      }
+
       const result = await payrollBenefitService.getPayrollBenefitsByRecord(recordId);
 
       if (result.success) {
@@ -354,6 +375,26 @@ export class PayrollRecordController {
   async getPayrollDeductions(req: Request, res: Response): Promise<void> {
     try {
       const { recordId } = req.params;
+      const userId = (req as any).user?.userId;
+      const userRole = (req as any).user?.role;
+
+      // For employees, verify the record belongs to them
+      if (userRole === 'employee') {
+        const recordCheck = await query(
+          'SELECT user_id FROM payroll_records WHERE id = $1',
+          [recordId]
+        );
+        
+        if (recordCheck.rows.length === 0 || recordCheck.rows[0].user_id !== userId) {
+          res.status(403).json({
+            success: false,
+            message: 'Access denied. You can only access your own payroll records.',
+            timestamp: new Date().toISOString()
+          });
+          return;
+        }
+      }
+
       const result = await payrollDeductionService.getPayrollDeductionsByRecord(recordId);
 
       if (result.success) {

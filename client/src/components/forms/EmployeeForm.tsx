@@ -48,9 +48,10 @@ export const EmployeeForm: React.FC<EmployeeFormProps> = ({
       full_name: initialData.full_name,
       position: initialData.position,
       gender: initialData.gender || 'male',
-      role: initialData.role,
+      role: 'employee',
       department_id: initialData.department_id,
-      monthly_salary: initialData.role === 'employee' ? (initialData.salary || 0) : undefined,
+      monthly_salary: initialData.role === 'employee' ? (initialData.monthly_salary || initialData.salary || undefined) : undefined,
+      is_active: initialData.is_active,
     } : {
       email: '',
       full_name: '',
@@ -151,21 +152,6 @@ export const EmployeeForm: React.FC<EmployeeFormProps> = ({
               </select>
               {errors.gender && (
                 <p className="text-red-500 text-sm mt-1">{errors.gender.message}</p>
-              )}
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-textPrimary mb-1">
-                Role
-              </label>
-              <select
-                {...register('role')}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-              >
-                <option value="employee">Employee</option>
-              </select>
-              {errors.role && (
-                <p className="text-red-500 text-sm mt-1">{errors.role.message}</p>
               )}
             </div>
 

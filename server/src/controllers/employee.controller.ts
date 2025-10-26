@@ -292,11 +292,14 @@ export class EmployeeController {
    */
   async getDashboardData(req: any, res: Response, next: NextFunction): Promise<void> {
     try {
+      console.log('getDashboardData called with req.user:', req.user);
       const userId = req.user?.userId;
       
       if (!userId) {
         throw new CustomError('User ID not found', 401);
       }
+      
+      console.log('User ID:', userId);
 
       // Get basic user info
       const userResult = await query(
@@ -312,9 +315,12 @@ export class EmployeeController {
       }
 
       const user = userResult.rows[0];
+      console.log('User found:', user.full_name);
 
       // Get today's attendance
       const today = new Date().toISOString().split('T')[0];
+      console.log('Fetching attendance for date:', today);
+      
       const attendanceResult = await query(
         `SELECT * FROM attendance_records 
          WHERE user_id = $1 AND date = $2`,
@@ -322,10 +328,12 @@ export class EmployeeController {
       );
 
       const todayAttendance = attendanceResult.rows[0] || null;
+      console.log('Today attendance:', todayAttendance);
 
       // Get recent activities (last 5)
+      console.log('Fetching recent activities');
       const activitiesResult = await query(
-        `SELECT 'attendance' as type, 'Clock in recorded' as description, morning_login_time as created_at
+        `SELECT 'attendance' as type, 'Clock in recorded' as description, date as created_at
          FROM attendance_records 
          WHERE user_id = $1 AND morning_login_time IS NOT NULL
          UNION ALL
@@ -340,6 +348,7 @@ export class EmployeeController {
          LIMIT 5`,
         [userId]
       );
+      console.log('Recent activities:', activitiesResult.rows.length);
 
       const dashboardData = {
         user: {
@@ -361,6 +370,11 @@ export class EmployeeController {
       });
 
     } catch (error) {
+      console.error('Error in getDashboardData:', error);
+      if (error instanceof Error) {
+        console.error('Error message:', error.message);
+        console.error('Error stack:', error.stack);
+      }
       next(error);
     }
   }
@@ -370,11 +384,14 @@ export class EmployeeController {
    */
   async getAttendanceSummary(req: any, res: Response, next: NextFunction): Promise<void> {
     try {
+      console.log('getAttendanceSummary called with req.user:', req.user);
       const userId = req.user?.userId;
       
       if (!userId) {
         throw new CustomError('User ID not found', 401);
       }
+      
+      console.log('User ID:', userId);
 
       const today = new Date().toISOString().split('T')[0];
       const currentMonth = new Date().toISOString().slice(0, 7);
@@ -392,8 +409,8 @@ export class EmployeeController {
       const monthlyResult = await query(
         `SELECT COALESCE(SUM(total_hours_worked), 0) as monthly_hours
          FROM attendance_records 
-         WHERE user_id = $1 AND date LIKE $2`,
-        [userId, `${currentMonth}%`]
+         WHERE user_id = $1 AND TO_CHAR(date, 'YYYY-MM') = $2`,
+        [userId, currentMonth]
       );
 
       const monthlyHours = monthlyResult.rows[0]?.monthly_hours || 0;
@@ -409,11 +426,33 @@ export class EmployeeController {
         }
       }
 
+      // Get recent attendance (last 5 records)
+      const recentResult = await query(
+        `SELECT date, 
+                morning_login_time,
+                morning_logout_time,
+                afternoon_login_time,
+                afternoon_logout_time,
+                total_hours_worked,
+                status
+         FROM attendance_records 
+         WHERE user_id = $1 AND date <= $2
+         ORDER BY date DESC 
+         LIMIT 5`,
+        [userId, today]
+      );
+
+      console.log('Recent attendance query result:', recentResult.rows);
+      console.log('Number of records:', recentResult.rows.length);
+
       const summary = {
         today_status: todayStatus,
         today_hours: todayAttendance?.total_hours_worked || 0,
-        monthly_hours: monthlyHours
+        monthly_hours: monthlyHours,
+        recent_attendance: recentResult.rows
       };
+
+      console.log('Summary being sent:', summary);
 
       res.status(200).json({
         success: true,
@@ -423,6 +462,11 @@ export class EmployeeController {
       });
 
     } catch (error) {
+      console.error('Error in getAttendanceSummary:', error);
+      if (error instanceof Error) {
+        console.error('Error message:', error.message);
+        console.error('Error stack:', error.stack);
+      }
       next(error);
     }
   }
@@ -449,10 +493,26 @@ export class EmployeeController {
         [userId]
       );
 
+      console.log('Leave balance query result:', balanceResult.rows);
+      console.log('Number of leave balances:', balanceResult.rows.length);
+
+      // Transform data to match frontend expectations
+      const transformedData = {
+        total_remaining: balanceResult.rows.reduce((sum: number, row: any) => sum + (parseFloat(row.remaining_days) || 0), 0),
+        vacation_remaining: balanceResult.rows.find((row: any) => row.leave_type_name?.toLowerCase().includes('vacation'))?.remaining_days || 0,
+        sick_remaining: balanceResult.rows.find((row: any) => row.leave_type_name?.toLowerCase().includes('sick'))?.remaining_days || 0,
+        emergency_remaining: balanceResult.rows.find((row: any) => row.leave_type_name?.toLowerCase().includes('emergency'))?.remaining_days || 0,
+        maternity_remaining: balanceResult.rows.find((row: any) => row.leave_type_name?.toLowerCase().includes('maternity'))?.remaining_days || 0,
+        paternity_remaining: balanceResult.rows.find((row: any) => row.leave_type_name?.toLowerCase().includes('paternity'))?.remaining_days || 0,
+        balances: balanceResult.rows
+      };
+
+      console.log('Transformed leave balance data:', transformedData);
+
       res.status(200).json({
         success: true,
         message: 'Leave balance retrieved successfully',
-        data: balanceResult.rows,
+        data: transformedData,
         timestamp: new Date().toISOString()
       });
 
@@ -476,7 +536,7 @@ export class EmployeeController {
       const leaveRequests = await query(
         `SELECT 'leave' as type, id, created_at, status
          FROM leave_requests 
-         WHERE user_id = $1 AND status IN ('pending', 'approved_by_department_head')
+         WHERE user_id = $1 AND status IN ('pending_department_head', 'approved_department_head')
          ORDER BY created_at DESC`,
         [userId]
       );
@@ -485,7 +545,7 @@ export class EmployeeController {
       const overtimeRequests = await query(
         `SELECT 'overtime' as type, id, created_at, status
          FROM overtime_requests 
-         WHERE user_id = $1 AND status IN ('pending', 'approved_by_department_head')
+         WHERE user_id = $1 AND status IN ('pending')
          ORDER BY created_at DESC`,
         [userId]
       );
@@ -494,7 +554,7 @@ export class EmployeeController {
       const timeCorrections = await query(
         `SELECT 'time_correction' as type, id, created_at, status
          FROM time_correction_requests 
-         WHERE user_id = $1 AND status IN ('pending', 'approved_by_department_head')
+         WHERE user_id = $1 AND status IN ('pending')
          ORDER BY created_at DESC`,
         [userId]
       );
@@ -868,12 +928,28 @@ export class EmployeeController {
         throw new CustomError('Payroll record not found or access denied', 404);
       }
 
-      // TODO: Generate and return PDF paystub
-      // For now, return the record data
+      // Get benefits and deductions for this payroll record
+      const benefitsResult = await query(
+        `SELECT * FROM payroll_benefits WHERE payroll_record_id = $1`,
+        [id]
+      );
+
+      const deductionsResult = await query(
+        `SELECT * FROM payroll_deductions WHERE payroll_record_id = $1`,
+        [id]
+      );
+
+      // Attach benefits and deductions to the record
+      const record = {
+        ...recordResult.rows[0],
+        benefits: benefitsResult.rows,
+        deductions: deductionsResult.rows
+      };
+
       res.status(200).json({
         success: true,
         message: 'Paystub data retrieved successfully',
-        data: recordResult.rows[0],
+        data: record,
         timestamp: new Date().toISOString()
       });
 

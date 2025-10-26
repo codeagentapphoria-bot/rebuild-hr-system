@@ -18,9 +18,13 @@ export const EmployeeAttendance: React.FC = () => {
 
   // Fetch employee's attendance records
   const { data: attendanceRecords, isLoading, error } = useQuery({
-    queryKey: ['attendance', 'me', selectedDate],
+    queryKey: ['attendance', 'me'],
     queryFn: () => api.attendance.getMyRecords(),
   });
+
+  // Debug logging
+  console.log('Attendance records response:', attendanceRecords);
+  console.log('Attendance records data:', attendanceRecords?.data);
 
   // Fetch employee data
   const { data: employeeData } = useQuery({
@@ -34,29 +38,22 @@ export const EmployeeAttendance: React.FC = () => {
     queryFn: () => api.departments.getAll(),
   });
 
-  // Debug logging
-  console.log('Attendance records response:', attendanceRecords);
-  console.log('Attendance records data:', attendanceRecords?.data);
-  console.log('Is data an array?', Array.isArray(attendanceRecords?.data));
-
-  // Clock in/out removed - only available through kiosk system
-
   // Filter records by selected date
-  const filteredRecords = Array.isArray(attendanceRecords?.data) 
-    ? attendanceRecords.data.filter((record: AttendanceRecord) => {
+  const filteredRecords = Array.isArray(attendanceRecords?.data?.data) 
+    ? attendanceRecords.data.data.filter((record: AttendanceRecord) => {
         const recordDate = new Date(record.date).toISOString().split('T')[0];
         return recordDate === selectedDate;
       })
     : [];
 
+  const today = new Date().toISOString().split('T')[0];
   const todayRecord = filteredRecords.find((record: AttendanceRecord) => {
     const recordDate = new Date(record.date).toISOString().split('T')[0];
-    const today = new Date().toISOString().split('T')[0];
     return recordDate === today;
   });
 
   const getDepartmentName = () => {
-    const department = departments?.data?.data?.find((dept: Department) => dept.id === employeeData?.data?.department_id);
+    const department = departments?.data?.data?.find((dept: Department) => dept.id === employeeData?.data?.data?.department_id);
     return department?.name || 'No Department';
   };
 
@@ -183,14 +180,14 @@ export const EmployeeAttendance: React.FC = () => {
                     })}
                   </h4>
                   <p className="text-textSecondary">
-                    Clocked in at {formatTime(todayRecord.clock_in_time)}
+                    {todayRecord.morning_login_time && `Clocked in at ${formatTime(todayRecord.morning_login_time)}`}
                   </p>
                 </div>
               </div>
               <div className="text-right">
                 <p className="text-sm text-textSecondary">Total Hours</p>
                 <p className="text-xl font-bold text-textPrimary">
-                  {calculateHours(todayRecord.clock_in_time, todayRecord.clock_out_time)}
+                  {calculateHours(todayRecord)}
                 </p>
               </div>
             </div>
@@ -256,7 +253,7 @@ export const EmployeeAttendance: React.FC = () => {
                     </div>
                     <div className="flex-1">
                       <h4 className="text-lg font-semibold text-textPrimary">
-                        {employeeData?.data?.full_name || 'Your Name'}
+                        {employeeData?.data?.data?.full_name || 'Your Name'}
                       </h4>
                       <div className="flex items-center gap-4 mt-1 text-sm text-textSecondary">
                         <span className="flex items-center gap-1">

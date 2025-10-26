@@ -87,6 +87,7 @@ export const api = {
   employees: {
     getAll: () => apiClient.get('/employees'),
     getById: (id: string) => apiClient.get(`/employees/${id}`),
+    getMe: () => apiClient.get('/auth/profile'),
     create: (data: any) => apiClient.post('/employees', data),
     update: (id: string, data: any) => apiClient.put(`/employees/${id}`, data),
     delete: (id: string) => apiClient.delete(`/employees/${id}`),
@@ -239,6 +240,8 @@ export const api = {
     }),
     getRecordBenefits: (recordId: string) => apiClient.get(`/payroll/records/${recordId}/benefits`),
     getRecordDeductions: (recordId: string) => apiClient.get(`/payroll/records/${recordId}/deductions`),
+    getPayrollBenefits: (recordId: string) => apiClient.get(`/payroll/records/${recordId}/benefits`),
+    getPayrollDeductions: (recordId: string) => apiClient.get(`/payroll/records/${recordId}/deductions`),
   },
 
   // Reports endpoints

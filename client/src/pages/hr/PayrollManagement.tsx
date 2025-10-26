@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Search, Download, DollarSign, Calendar, Users, CheckCircle, Clock, Eye, RotateCcw, Send, Play } from 'lucide-react';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -21,6 +23,8 @@ export const PayrollManagement: React.FC = () => {
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [selectedPeriodForDetails, setSelectedPeriodForDetails] = useState<PayrollPeriod | null>(null);
   const [showApprovalStatus, setShowApprovalStatus] = useState<string | null>(null);
+  const [isDownloadingPaystubs, setIsDownloadingPaystubs] = useState(false);
+  const [alertMessage, setAlertMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
 
@@ -92,15 +96,29 @@ export const PayrollManagement: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['payroll-periods'] });
       queryClient.invalidateQueries({ queryKey: ['payroll-records'] });
       console.log('✅ Payroll generation completed successfully!', response.data);
-      // You can add a toast notification here later
-      alert('Payroll generation completed successfully! Check the Payroll Periods tab to see the new period.');
+      
+      // Show success alert
+      setAlertMessage({
+        type: 'success',
+        text: 'Payroll generation completed successfully! Check the Payroll Periods tab to see the new period.'
+      });
+      
+      // Auto-hide after 5 seconds
+      setTimeout(() => setAlertMessage(null), 5000);
     },
     onError: (error: any) => {
       console.error('❌ Error generating payroll:', error);
       const errorMessage = error.response?.data?.message || 'Failed to generate payroll';
       console.error('❌ Error:', errorMessage);
-      // You can add a toast notification here later
-      alert(`Error: ${errorMessage}`);
+      
+      // Show error alert
+      setAlertMessage({
+        type: 'error',
+        text: errorMessage
+      });
+      
+      // Auto-hide after 5 seconds
+      setTimeout(() => setAlertMessage(null), 5000);
     },
   });
 
@@ -116,14 +134,27 @@ export const PayrollManagement: React.FC = () => {
     if (!employee) return false;
     
     const matchesSearch = 
-      employee.first_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      employee.last_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      record.employee_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      record.employee_id_number.toLowerCase().includes(searchTerm.toLowerCase());
+      (employee.first_name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+      (employee.last_name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+      (record.employee_name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+      (record.employee_id_number?.toLowerCase() || '').includes(searchTerm.toLowerCase());
     
     return matchesSearch;
   }) || [];
 
+  // Check if payroll already exists for current month
+  const checkIfCurrentMonthPayrollExists = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth() + 1;
+    const periodName = `${year}-${month.toString().padStart(2, '0')}`;
+    
+    return payrollPeriods?.data?.data?.some((period: PayrollPeriod) => 
+      period.period_name === periodName
+    ) || false;
+  };
+
+  const hasCurrentMonthPayroll = checkIfCurrentMonthPayrollExists();
 
   const handleApprovePayroll = (data: any) => {
     if (selectedRecord) {
@@ -272,6 +303,317 @@ export const PayrollManagement: React.FC = () => {
     }
   };
 
+  // Handle bulk download of paystubs by department
+  const handleBulkDownloadPaystubs = async () => {
+    if (!selectedPeriod) {
+      alert('Please select a payroll period first');
+      return;
+    }
+
+    setIsDownloadingPaystubs(true);
+
+    try {
+      // Get all payroll records for the selected period
+      const recordsResponse = await api.payroll.getRecords({ period_id: selectedPeriod });
+      const records = recordsResponse.data?.data || [];
+
+      if (records.length === 0) {
+        alert('No payroll records found for the selected period');
+        setIsDownloadingPaystubs(false);
+        return;
+      }
+
+      // Get period name from first record
+      const periodName = records[0]?.period_name || 'Unknown';
+
+      // Group records by department
+      const recordsByDepartment: { [key: string]: PayrollRecord[] } = {};
+      records.forEach((record: PayrollRecord) => {
+        const deptName = record.department_name || 'Unassigned';
+        if (!recordsByDepartment[deptName]) {
+          recordsByDepartment[deptName] = [];
+        }
+        recordsByDepartment[deptName].push(record);
+      });
+
+      // Process each department
+      for (const [departmentName, departmentRecords] of Object.entries(recordsByDepartment)) {
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        let firstPage = true;
+
+        for (const record of departmentRecords) {
+          // Fetch benefits and deductions for this record
+          const [benefitsRes, deductionsRes] = await Promise.all([
+            api.payroll.getPayrollBenefits(record.id),
+            api.payroll.getPayrollDeductions(record.id)
+          ]);
+
+          const benefits = benefitsRes.data?.data || [];
+          const deductions = deductionsRes.data?.data || [];
+
+          // Generate paystub HTML
+          const paystubHtml = generatePaystubHTML(record, benefits, deductions);
+
+          // Convert HTML to image
+          const tempDiv = document.createElement('div');
+          tempDiv.style.position = 'absolute';
+          tempDiv.style.left = '-9999px';
+          tempDiv.style.width = '800px';
+          tempDiv.style.padding = '20px';
+          tempDiv.style.backgroundColor = '#fff';
+          tempDiv.innerHTML = paystubHtml;
+          document.body.appendChild(tempDiv);
+
+          const canvas = await html2canvas(tempDiv, {
+            scale: 2,
+            useCORS: true,
+            logging: false,
+            backgroundColor: '#ffffff',
+          });
+
+          document.body.removeChild(tempDiv);
+
+          // Add to PDF
+          if (!firstPage) {
+            pdf.addPage();
+          }
+
+          const imgData = canvas.toDataURL('image/png');
+          const margin = 10;
+          const imgWidth = 210 - (margin * 2);
+          const pdfHeight = (canvas.height * imgWidth) / canvas.width;
+          pdf.addImage(imgData, 'PNG', margin, margin, imgWidth, pdfHeight);
+
+          firstPage = false;
+        }
+
+        // Save PDF for this department
+        const safeDeptName = departmentName.replace(/[^a-z0-9]/gi, '_');
+        const safePeriodName = periodName.replace(/[^a-z0-9]/gi, '_');
+        pdf.save(`paystubs_${safeDeptName}_${safePeriodName}.pdf`);
+      }
+
+      alert('Paystubs downloaded successfully! One PDF file per department.');
+    } catch (error: any) {
+      console.error('Error downloading paystubs:', error);
+      alert('Failed to download paystubs. Please try again.');
+    } finally {
+      setIsDownloadingPaystubs(false);
+    }
+  };
+
+  // Generate paystub HTML content
+  const generatePaystubHTML = (record: PayrollRecord, benefits: any[], deductions: any[]) => {
+    return `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <style>
+            * { margin: 0; padding: 0; box-sizing: border-box; }
+            body { 
+              font-family: Arial, sans-serif; 
+              padding: 10px; 
+              color: #000;
+              max-width: 800px;
+              margin: 0 auto;
+            }
+            .header { 
+              text-align: center; 
+              margin-bottom: 15px;
+              padding-bottom: 10px;
+              border-bottom: 3px solid #000;
+            }
+            .header h1 { 
+              color: #000; 
+              font-size: 20px;
+              margin-bottom: 5px;
+            }
+            .header h2 { 
+              color: #000; 
+              font-size: 18px;
+              margin-bottom: 8px;
+            }
+            .header p { 
+              color: #000; 
+              font-size: 11px;
+            }
+            .employee-info {
+              background: #f9fafb;
+              padding: 10px;
+              border-radius: 3px;
+              margin-bottom: 15px;
+              border-left: 4px solid #000;
+            }
+            .employee-info h3 {
+              font-size: 13px;
+              color: #000;
+              margin-bottom: 8px;
+            }
+            .employee-info .info-row {
+              display: flex;
+              gap: 20px;
+              margin-bottom: 3px;
+            }
+            .employee-info .info-row span:first-child {
+              font-weight: 600;
+              min-width: 100px;
+            }
+            .section {
+              margin-bottom: 15px;
+            }
+            .section h3 {
+              background: #000;
+              color: white;
+              padding: 6px 10px;
+              font-size: 12px;
+              margin-bottom: 8px;
+              border-radius: 2px;
+            }
+            .section-content {
+              padding: 8px;
+              background: #f9fafb;
+            }
+            .section-content .info-row {
+              display: flex;
+              justify-content: space-between;
+              padding: 4px 0;
+              border-bottom: 1px solid #ccc;
+            }
+            .section-content .info-row:last-child {
+              border-bottom: none;
+            }
+            .amount {
+              font-weight: 600;
+              text-align: right;
+            }
+            .net-pay-section {
+              background: #fff;
+              padding: 10px;
+              border: 2px solid #000;
+              text-align: center;
+              margin: 15px 0;
+            }
+            .net-pay-section h3 {
+              background: #000;
+              color: white;
+              padding: 8px;
+              margin: -10px -10px 8px -10px;
+            }
+            .net-pay-amount {
+              font-size: 24px;
+              font-weight: bold;
+              color: #000;
+            }
+            .footer {
+              margin-top: 20px;
+              padding-top: 8px;
+              border-top: 1px solid #ccc;
+              text-align: center;
+              color: #000;
+              font-size: 9px;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <h1>TITO HR MANAGEMENT SYSTEM</h1>
+            <h2>PAYSTUB</h2>
+            <p>${record.period_name || 'N/A'}</p>
+          </div>
+
+          <div class="employee-info">
+            <h3>Employee Information</h3>
+            <div class="info-row">
+              <span>Name:</span>
+              <span>${record.employee_name || 'N/A'}</span>
+            </div>
+            <div class="info-row">
+              <span>Employee ID:</span>
+              <span>${record.employee_id_number || 'N/A'}</span>
+            </div>
+            <div class="info-row">
+              <span>Department:</span>
+              <span>${record.department_name || 'N/A'}</span>
+            </div>
+          </div>
+
+          <div class="section">
+            <h3>Salary Details</h3>
+            <div class="section-content">
+              <div class="info-row">
+                <span>Monthly Salary:</span>
+                <span class="amount">₱${Number(record.monthly_salary || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+              <div class="info-row">
+                <span>Total Work Hours:</span>
+                <span class="amount">${Number(record.total_worked_hours || 0).toFixed(2)} hours</span>
+              </div>
+              <div class="info-row">
+                <span>Overtime Hours:</span>
+                <span class="amount">${Number(record.total_overtime_hours || 0).toFixed(2)} hours</span>
+              </div>
+              <div class="info-row">
+                <span>Gross Pay:</span>
+                <span class="amount">₱${Number(record.gross_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <h3>Benefits Breakdown</h3>
+            <div class="section-content">
+              ${benefits.length > 0 ? benefits.map((benefit: any) => {
+                const name = benefit.benefit_name || benefit.name || 'Benefit';
+                const amount = Number(benefit.benefit_amount || benefit.amount || 0);
+                return `
+                  <div class="info-row">
+                    <span>${name}:</span>
+                    <span class="amount">+₱${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  </div>
+                `;
+              }).join('') : '<div class="info-row"><span>No benefits</span></div>'}
+              <div class="info-row" style="border-top: 2px solid #000; margin-top: 10px; padding-top: 10px; font-weight: bold;">
+                <span>Total Benefits:</span>
+                <span class="amount">+₱${Number(record.total_benefits || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <h3>Deductions Breakdown</h3>
+            <div class="section-content">
+              ${deductions.length > 0 ? deductions.map((deduction: any) => {
+                const name = deduction.deduction_name || deduction.name || 'Deduction';
+                const amount = Number(deduction.deduction_amount || deduction.amount || 0);
+                return `
+                  <div class="info-row">
+                    <span>${name}:</span>
+                    <span class="amount">-₱${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  </div>
+                `;
+              }).join('') : '<div class="info-row"><span>No deductions</span></div>'}
+              <div class="info-row" style="border-top: 2px solid #000; margin-top: 10px; padding-top: 10px; font-weight: bold;">
+                <span>Total Deductions:</span>
+                <span class="amount">-₱${Number(record.total_deductions || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="net-pay-section">
+            <h3>Final Calculation</h3>
+            <div class="net-pay-amount">₱${Number(record.net_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+            <p style="margin-top: 10px; color: #000;">Net Pay</p>
+          </div>
+
+          <div class="footer">
+            <p>Generated on: ${new Date().toLocaleString()}</p>
+            <p>This is a computer-generated document. No signature is required.</p>
+          </div>
+        </body>
+      </html>
+    `;
+  };
+
   const isLoading = periodsLoading || recordsLoading;
   const error = periodsError || recordsError;
 
@@ -293,6 +635,17 @@ export const PayrollManagement: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {/* Alert Message */}
+      {alertMessage && (
+        <Alert 
+          variant={alertMessage.type} 
+          title={alertMessage.type === 'success' ? 'Success' : 'Error'}
+          onClose={() => setAlertMessage(null)}
+        >
+          {alertMessage.text}
+        </Alert>
+      )}
+
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -302,11 +655,14 @@ export const PayrollManagement: React.FC = () => {
         <div className="flex items-center gap-3">
           <div className="text-right">
             <p className="text-sm text-textSecondary">Generate payroll for current month</p>
+            {hasCurrentMonthPayroll && (
+              <p className="text-xs text-amber-600 mt-1">Payroll already exists for this month</p>
+            )}
           </div>
           <Button
             variant="primary"
             onClick={() => generatePayrollMutation.mutate()}
-            disabled={generatePayrollMutation.isPending}
+            disabled={generatePayrollMutation.isPending || hasCurrentMonthPayroll}
             className="flex items-center gap-2"
           >
             {generatePayrollMutation.isPending ? (
@@ -384,9 +740,23 @@ export const PayrollManagement: React.FC = () => {
             </select>
           </div>
         )}
-        <Button variant="outline" className="flex items-center gap-2">
-          <Download className="h-4 w-4" />
-          Export
+        <Button 
+          variant="outline" 
+          className="flex items-center gap-2"
+          onClick={handleBulkDownloadPaystubs}
+          disabled={!selectedPeriod || isDownloadingPaystubs}
+        >
+          {isDownloadingPaystubs ? (
+            <>
+              <LoadingSpinner size="sm" />
+              Downloading...
+            </>
+          ) : (
+            <>
+              <Download className="h-4 w-4" />
+              Export Paystubs
+            </>
+          )}
         </Button>
       </div>
 
@@ -532,48 +902,57 @@ export const PayrollManagement: React.FC = () => {
             </div>
           ) : (
             <div className="divide-y divide-gray-200">
-              {filteredRecords.map((record: PayrollRecord) => (
-                <div key={record.id} className="p-6 hover:bg-gray-50">
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1">
-                      <h4 className="text-lg font-semibold text-textPrimary">
-                        {record.employee_name}
-                      </h4>
-                      <p className="text-textSecondary">
-                        {record.employee_id_number} - {record.department_name}
-                      </p>
-                      <div className="flex items-center gap-4 mt-2 text-sm text-textSecondary">
-                        <span>Gross Pay: ${record.gross_pay.toLocaleString()}</span>
-                        <span>Benefits: ${record.total_benefits.toLocaleString()}</span>
-                        <span>Deductions: ${record.total_deductions.toLocaleString()}</span>
-                        <span>Net Pay: ${record.net_pay.toLocaleString()}</span>
-                      </div>
-                    </div>
-                    
-                    <div className="flex items-center gap-4">
-                      <div className="flex items-center gap-2">
-                        {getStatusIcon(record.status)}
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(record.status)}`}>
-                          {record.status.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
-                        </span>
+              {filteredRecords.map((record: PayrollRecord) => {
+                // Get the selected period status to determine if review is allowed
+                const selectedPeriodData = payrollPeriods?.data?.data?.find((p: PayrollPeriod) => p.id === selectedPeriod);
+                const periodStatus = selectedPeriodData?.status;
+                const isPeriodCompleted = periodStatus === 'completed' || periodStatus === 'distributed';
+                
+                return (
+                  <div key={record.id} className="p-6 hover:bg-gray-50">
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1">
+                        <h4 className="text-lg font-semibold text-textPrimary">
+                          {record.employee_name}
+                        </h4>
+                        <p className="text-textSecondary">
+                          {record.employee_id_number} - {record.department_name}
+                        </p>
+                        <div className="flex items-center gap-4 mt-2 text-sm text-textSecondary">
+                          <span>Gross Pay: ${record.gross_pay.toLocaleString()}</span>
+                          <span>Benefits: ${record.total_benefits.toLocaleString()}</span>
+                          <span>Deductions: ${record.total_deductions.toLocaleString()}</span>
+                          <span>Net Pay: ${record.net_pay.toLocaleString()}</span>
+                        </div>
                       </div>
                       
-                      <div className="flex items-center gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setSelectedRecord(record);
-                            setShowApprovalForm(true);
-                          }}
-                        >
-                          Review
-                        </Button>
+                      <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-2">
+                          {getStatusIcon(record.status)}
+                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(record.status)}`}>
+                            {record.status.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                          </span>
+                        </div>
+                        
+                        {!isPeriodCompleted && (
+                          <div className="flex items-center gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedRecord(record);
+                                setShowApprovalForm(true);
+                              }}
+                            >
+                              Review
+                            </Button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -581,32 +960,89 @@ export const PayrollManagement: React.FC = () => {
 
       {/* HR Corrections Tab */}
       {activeTab === 'corrections' && (
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-          <h3 className="text-lg font-semibold text-textPrimary mb-4">
-            HR Corrections
-          </h3>
-          <p className="text-textSecondary mb-6">
-            Review and correct payroll issues after department head review. Fix issues and reprocess payroll.
-          </p>
-          
-          <div className="space-y-4">
-            <div className="p-4 border border-gray-200 rounded-lg">
-              <h4 className="font-medium text-textPrimary mb-2">Pending HR Review</h4>
-              <p className="text-sm text-textSecondary mb-4">
-                Payroll records that require HR corrections after department head review.
-              </p>
-              <div className="text-center py-8">
-                <Clock className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                <p className="text-textSecondary">No payroll records pending HR review</p>
-              </div>
-            </div>
+        <div className="space-y-6">
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+            <h3 className="text-lg font-semibold text-textPrimary mb-4">
+              HR Corrections & Review Requests
+            </h3>
+            <p className="text-textSecondary mb-6">
+              Review and correct payroll issues after department head review. Fix issues and reprocess payroll.
+            </p>
+          </div>
+
+          {/* Pending HR Review Periods */}
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+            <h4 className="font-semibold text-textPrimary mb-4 flex items-center gap-2">
+              <Clock className="h-5 w-5 text-yellow-600" />
+              Pending HR Review ({payrollPeriods?.data?.data?.filter((p: PayrollPeriod) => p.status === 'hr_review').length || 0})
+            </h4>
             
-            <div className="p-4 border border-gray-200 rounded-lg">
-              <h4 className="font-medium text-textPrimary mb-2">Correction History</h4>
-              <p className="text-sm text-textSecondary">
-                View previously corrected payroll records and their status.
-              </p>
-            </div>
+            {payrollPeriods?.data?.data?.filter((p: PayrollPeriod) => p.status === 'hr_review').length === 0 ? (
+              <div className="text-center py-8">
+                <CheckCircle className="h-12 w-12 text-green-400 mx-auto mb-4" />
+                <p className="text-textSecondary">No payroll periods pending HR review</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {payrollPeriods?.data?.data?.filter((p: PayrollPeriod) => p.status === 'hr_review').map((period: PayrollPeriod) => (
+                  <div key={period.id} className="border border-yellow-200 bg-yellow-50 rounded-lg p-6">
+                    <div className="flex items-start justify-between mb-4">
+                      <div>
+                        <h5 className="text-lg font-semibold text-textPrimary mb-2">
+                          {period.period_name}
+                        </h5>
+                        <p className="text-sm text-textSecondary">
+                          {new Date(period.start_date).toLocaleDateString()} - {new Date(period.end_date).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <span className="px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full text-sm font-medium">
+                        HR Review Requested
+                      </span>
+                    </div>
+                    
+                    {/* Review Notes from Department Heads */}
+                    {period.notes && (
+                      <div className="mt-4 p-4 bg-white border border-yellow-300 rounded-lg">
+                        <h6 className="font-medium text-textPrimary mb-2 flex items-center gap-2">
+                          <Users className="h-4 w-4 text-yellow-600" />
+                          Department Review Notes
+                        </h6>
+                        <div className="text-sm text-textSecondary whitespace-pre-wrap">
+                          {period.notes}
+                        </div>
+                      </div>
+                    )}
+                    
+                    {/* Actions */}
+                    <div className="mt-4 flex items-center gap-3">
+                      <Button
+                        variant="primary"
+                        onClick={() => {
+                          setSelectedPeriod(period.id);
+                          setShowDetailsModal(true);
+                          setSelectedPeriodForDetails(period);
+                        }}
+                        className="flex items-center gap-2"
+                      >
+                        <Eye className="h-4 w-4" />
+                        View Details
+                      </Button>
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setSelectedPeriod(period.id);
+                          setActiveTab('records');
+                        }}
+                        className="flex items-center gap-2"
+                      >
+                        <Users className="h-4 w-4" />
+                        Review Records
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -2,9 +2,10 @@
 -- HR Management System - Database Schema (DOCUMENTATION ALIGNED)
 -- ===========================================
 -- Created: 2025-01-15
--- Version: 1.3.1
+-- Version: 1.3.2
 -- Description: Complete database schema aligned with documentation
 -- Updated: 2025-10-26 - Added leave request cancellation support and payroll workflow improvements
+-- Updated: 2025-01-15 - Added department head notes for HR review requests and multi-department payroll review support
 -- 
 -- This schema creates all tables, indexes, constraints, and initial data
 -- for the HR Management System based on the comprehensive documentation.
@@ -442,6 +443,7 @@ CREATE TABLE IF NOT EXISTS payroll_periods (
     status VARCHAR(20) DEFAULT 'draft' CHECK (status IN ('draft', 'processing', 'department_review', 'hr_review', 'approved', 'distributed', 'completed')),
     generated_at TIMESTAMP,
     completed_at TIMESTAMP,
+    notes TEXT,
     created_by UUID,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -477,11 +479,12 @@ CREATE TABLE IF NOT EXISTS payroll_records (
     net_pay DECIMAL(12,2) NOT NULL,
     
     -- Status and Approval
-    status VARCHAR(30) DEFAULT 'pending' CHECK (status IN ('pending', 'approved_by_department', 'approved_by_hr', 'distributed')),
+    status VARCHAR(30) DEFAULT 'pending' CHECK (status IN ('pending', 'approved_by_department', 'approved_by_hr', 'hr_review_requested', 'distributed')),
     department_head_id UUID,
     department_head_approved_at TIMESTAMP,
     hr_approved_at TIMESTAMP,
     distributed_at TIMESTAMP,
+    department_head_notes TEXT,
     
     -- Timestamps
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -763,7 +766,7 @@ INSERT INTO users (email, password_hash, full_name, role, department_id, is_acti
 ON CONFLICT (email) DO NOTHING;
 
 -- Insert schema version record
-INSERT INTO schema_versions (version, description) VALUES ('1.3.1', 'Documentation-aligned database schema with all tables, indexes, initial data, leave request cancellation support, and payroll workflow improvements (VARCHAR(30) for payroll_records.status)')
+INSERT INTO schema_versions (version, description) VALUES ('1.3.2', 'Documentation-aligned database schema with all tables, indexes, initial data, leave request cancellation support, payroll workflow improvements, department head notes for HR review requests, and multi-department payroll review support (VARCHAR(30) for payroll_records.status with hr_review_requested status)')
 ON CONFLICT (version) DO UPDATE SET 
     description = EXCLUDED.description,
     applied_at = CURRENT_TIMESTAMP;

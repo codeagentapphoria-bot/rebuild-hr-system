@@ -905,10 +905,32 @@ export class DepartmentDashboardController {
         throw new CustomError('Department not assigned', 400);
       }
 
-      // Update payroll period status to hr_review with notes
+      // Get department name for notes
+      const deptResult = await query(
+        'SELECT name FROM departments WHERE id = $1',
+        [departmentId]
+      );
+      const departmentName = deptResult.rows[0]?.name || 'Unknown Department';
+      
+      // Update payroll period status to hr_review and append department review request note
+      const formattedNotes = notes 
+        ? `[${departmentName}] ${notes}` 
+        : `[${departmentName}] Department head requested HR review`;
+      
+      // Get existing notes and append new note
+      const existingPeriod = await query(
+        'SELECT notes FROM payroll_periods WHERE id = $1',
+        [period_id]
+      );
+      
+      const existingNotes = existingPeriod.rows[0]?.notes || '';
+      const updatedNotes = existingNotes 
+        ? `${existingNotes}\n${formattedNotes}` 
+        : formattedNotes;
+      
       const periodResult = await query(
-        'UPDATE payroll_periods SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING *',
-        ['hr_review', period_id]
+        'UPDATE payroll_periods SET status = $1, notes = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3 RETURNING *',
+        ['hr_review', updatedNotes, period_id]
       );
 
       if (periodResult.rows.length === 0) {

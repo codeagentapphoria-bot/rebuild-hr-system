@@ -34,6 +34,7 @@ export interface Employee {
   position: string;
   hire_date: string;
   salary?: number;
+  monthly_salary?: number; // Backend API field
   gender?: 'male' | 'female';
   date_of_birth?: string;
   address?: string;
@@ -170,6 +171,7 @@ export interface PayrollPeriod {
   status: 'draft' | 'processing' | 'department_review' | 'hr_review' | 'approved' | 'distributed' | 'completed';
   generated_at?: string;
   completed_at?: string;
+  notes?: string;
   created_by?: string;
   created_at: string;
   updated_at: string;
@@ -190,9 +192,10 @@ export interface PayrollRecord {
   total_benefits: number;
   total_deductions: number;
   net_pay: number;
-  status: 'pending' | 'approved_by_department' | 'approved_by_hr' | 'distributed';
+  status: 'pending' | 'approved_by_department' | 'approved_by_hr' | 'hr_review_requested' | 'distributed';
   department_head_id?: string;
   department_head_approved_at?: string;
+  department_head_notes?: string;
   hr_approved_at?: string;
   distributed_at?: string;
   created_at: string;

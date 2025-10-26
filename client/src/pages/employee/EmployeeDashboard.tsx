@@ -28,10 +28,22 @@ export const EmployeeDashboard: React.FC = () => {
     queryFn: () => api.employee.getAttendanceSummary(),
   });
 
+  // Debug logging
+  console.log('attendanceSummary:', attendanceSummary);
+  console.log('attendanceSummary?.data:', attendanceSummary?.data);
+  console.log('attendanceSummary?.data?.data:', attendanceSummary?.data?.data);
+  console.log('recent_attendance:', attendanceSummary?.data?.data?.recent_attendance);
+
   const { data: leaveBalance } = useQuery({
     queryKey: ['employee-leave-balance'],
     queryFn: () => api.employee.getLeaveBalance(),
   });
+
+  // Debug leave balance
+  console.log('leaveBalance:', leaveBalance);
+  console.log('leaveBalance?.data:', leaveBalance?.data);
+  console.log('leaveBalance?.data?.data:', leaveBalance?.data?.data);
+  console.log('leaveBalance?.data?.data?.balances:', leaveBalance?.data?.data?.balances);
 
   const { data: pendingRequests } = useQuery({
     queryKey: ['employee-pending-requests'],
@@ -50,9 +62,21 @@ export const EmployeeDashboard: React.FC = () => {
   }
 
   if (error) {
+    const errorMessage = (error as any)?.response?.data?.error?.message || 'Failed to load your dashboard data';
+    const statusCode = (error as any)?.response?.status;
+    
+    console.error('Dashboard error:', error);
+    
     return (
       <Alert variant="error" title="Error Loading Dashboard">
-        Failed to load your dashboard data. Please try again.
+        <div>
+          <p>{errorMessage}</p>
+          {statusCode === 403 && (
+            <p className="text-sm mt-2">
+              You don't have permission to access employee data. Please contact HR if this is an error.
+            </p>
+          )}
+        </div>
       </Alert>
     );
   }
@@ -62,139 +86,105 @@ export const EmployeeDashboard: React.FC = () => {
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-textPrimary">Employee Dashboard</h1>
-        <p className="text-textSecondary">Welcome back! Here's your personal overview.</p>
-      </div>
-
-      {/* Quick Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Today's Attendance */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-textSecondary">Today's Status</p>
-              <p className="text-2xl font-bold text-textPrimary">
-                {attendanceSummary?.data?.today_status || 'Not Clocked In'}
-              </p>
-            </div>
-            <div className="p-3 bg-blue-100 rounded-full">
-              <Clock className="h-6 w-6 text-blue-600" />
-            </div>
-          </div>
-          <p className="text-xs text-textSecondary mt-2">
-            {attendanceSummary?.data?.today_hours || '0'} hours worked today
-          </p>
-        </div>
-
-        {/* Monthly Hours */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-textSecondary">This Month</p>
-              <p className="text-2xl font-bold text-textPrimary">
-                {attendanceSummary?.data?.monthly_hours || 0}
-              </p>
-            </div>
-            <div className="p-3 bg-green-100 rounded-full">
-              <TrendingUp className="h-6 w-6 text-green-600" />
-            </div>
-          </div>
-          <p className="text-xs text-textSecondary mt-2">
-            Total hours this month
-          </p>
-        </div>
-
-        {/* Leave Balance */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-textSecondary">Leave Balance</p>
-              <p className="text-2xl font-bold text-textPrimary">
-                {leaveBalance?.data?.total_remaining || 0}
-              </p>
-            </div>
-            <div className="p-3 bg-yellow-100 rounded-full">
-              <Calendar className="h-6 w-6 text-yellow-600" />
-            </div>
-          </div>
-          <p className="text-xs text-textSecondary mt-2">
-            Days remaining
-          </p>
-        </div>
-
-        {/* Pending Requests */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-textSecondary">Pending Requests</p>
-              <p className="text-2xl font-bold text-textPrimary">
-                {pendingRequests?.data?.length || 0}
-              </p>
-            </div>
-            <div className="p-3 bg-orange-100 rounded-full">
-              <AlertCircle className="h-6 w-6 text-orange-600" />
-            </div>
-          </div>
-          <p className="text-xs text-textSecondary mt-2">
-            Awaiting approval
-          </p>
-        </div>
-      </div>
-
-      {/* Quick Actions */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <h3 className="text-lg font-semibold text-textPrimary mb-4">Quick Actions</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Button className="flex items-center gap-2 h-12">
-            <ClockIcon className="h-4 w-4" />
-            Clock In/Out
-          </Button>
-          <Button variant="outline" className="flex items-center gap-2 h-12">
-            <CalendarIcon className="h-4 w-4" />
-            Request Leave
-          </Button>
-          <Button variant="outline" className="flex items-center gap-2 h-12">
-            <Clock className="h-4 w-4" />
-            Request Overtime
-          </Button>
-          <Button variant="outline" className="flex items-center gap-2 h-12">
-            <FileText className="h-4 w-4" />
-            Time Correction
-          </Button>
-        </div>
+        <p className="text-textSecondary mt-1">Welcome back! Here's your overview.</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Recent Attendance */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-          <h3 className="text-lg font-semibold text-textPrimary mb-4">Recent Attendance</h3>
-          {attendanceSummary?.data?.recent_attendance?.length === 0 ? (
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+          <div className="px-6 py-4 border-b border-gray-200">
+            <h3 className="text-lg font-semibold text-textPrimary">Recent Attendance</h3>
+          </div>
+          {!attendanceSummary?.data?.data?.recent_attendance || attendanceSummary?.data?.data?.recent_attendance?.length === 0 ? (
             <div className="text-center py-8">
               <Clock className="h-12 w-12 text-gray-400 mx-auto mb-4" />
               <p className="text-textSecondary">No recent attendance records</p>
             </div>
           ) : (
-            <div className="space-y-3">
-              {attendanceSummary?.data?.recent_attendance?.slice(0, 5).map((record: any, index: number) => (
-                <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                  <div className="flex items-center gap-3">
-                    <Calendar className="h-4 w-4 text-gray-400" />
-                    <div>
-                      <p className="font-medium text-textPrimary">
-                        {new Date(record.date).toLocaleDateString()}
-                      </p>
-                      <p className="text-sm text-textSecondary">
-                        {record.clock_in} - {record.clock_out || 'Not clocked out'}
-                      </p>
+            <div className="max-h-96 overflow-y-auto">
+              <div className="divide-y divide-gray-200">
+                {attendanceSummary?.data?.data?.recent_attendance?.slice(0, 5).map((record: any, index: number) => (
+                  <div key={index} className="px-6 py-5 hover:bg-gray-50 transition-colors">
+                    {/* Date and Status Header */}
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
+                          <Calendar className="h-5 w-5 text-primary" />
+                        </div>
+                        <div>
+                          <p className="font-semibold text-textPrimary">
+                            {new Date(record.date).toLocaleDateString('en-US', { 
+                              weekday: 'long', 
+                              month: 'long', 
+                              day: 'numeric',
+                              year: 'numeric'
+                            })}
+                          </p>
+                        </div>
+                      </div>
+                      <span className={`text-xs font-semibold px-3 py-1.5 rounded-full ${
+                        record.status === 'present' ? 'bg-green-100 text-green-800' :
+                        record.status === 'late' ? 'bg-yellow-100 text-yellow-800' :
+                        record.status === 'half_day' ? 'bg-blue-100 text-blue-800' :
+                        'bg-gray-100 text-gray-800'
+                      }`}>
+                        {record.status?.charAt(0).toUpperCase() + record.status?.slice(1) || 'N/A'}
+                      </span>
+                    </div>
+                    
+                    {/* Sessions Grid */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {/* Morning Session */}
+                      <div className="bg-gray-50 rounded-lg p-4">
+                        <p className="text-xs font-semibold text-textSecondary uppercase tracking-wide mb-3">Morning Session</p>
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm text-textSecondary">Clock In:</span>
+                            <span className="font-semibold text-sm text-textPrimary">
+                              {record.morning_login_time ? new Date(`2000-01-01T${record.morning_login_time}`).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }) : '-'}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm text-textSecondary">Clock Out:</span>
+                            <span className="font-semibold text-sm text-textPrimary">
+                              {record.morning_logout_time ? new Date(`2000-01-01T${record.morning_logout_time}`).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }) : '-'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      
+                      {/* Afternoon Session */}
+                      <div className="bg-gray-50 rounded-lg p-4">
+                        <p className="text-xs font-semibold text-textSecondary uppercase tracking-wide mb-3">Afternoon Session</p>
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm text-textSecondary">Clock In:</span>
+                            <span className="font-semibold text-sm text-textPrimary">
+                              {record.afternoon_login_time ? new Date(`2000-01-01T${record.afternoon_login_time}`).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }) : '-'}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm text-textSecondary">Clock Out:</span>
+                            <span className="font-semibold text-sm text-textPrimary">
+                              {record.afternoon_logout_time ? new Date(`2000-01-01T${record.afternoon_logout_time}`).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }) : '-'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    {/* Total Hours */}
+                    <div className="mt-4 pt-4 border-t border-gray-200">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium text-textSecondary">Total Hours Worked:</span>
+                        <span className="text-lg font-bold text-primary">
+                          {record.total_hours_worked || 0} hrs
+                        </span>
+                      </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-green-600" />
-                    <span className="text-sm font-medium text-green-600">
-                      {record.hours_worked || 0}h
-                    </span>
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -202,38 +192,16 @@ export const EmployeeDashboard: React.FC = () => {
         {/* Leave Balance Breakdown */}
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
           <h3 className="text-lg font-semibold text-textPrimary mb-4">Leave Balance</h3>
-          {leaveBalance?.data ? (
+          {leaveBalance?.data?.data?.balances && leaveBalance.data.data.balances.length > 0 ? (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-textSecondary">Vacation Leave</span>
-                <span className="font-medium text-textPrimary">
-                  {leaveBalance.data.vacation_remaining || 0} days
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-textSecondary">Sick Leave</span>
-                <span className="font-medium text-textPrimary">
-                  {leaveBalance.data.sick_remaining || 0} days
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-textSecondary">Emergency Leave</span>
-                <span className="font-medium text-textPrimary">
-                  {leaveBalance.data.emergency_remaining || 0} days
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-textSecondary">Maternity Leave</span>
-                <span className="font-medium text-textPrimary">
-                  {leaveBalance.data.maternity_remaining || 0} days
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-textSecondary">Paternity Leave</span>
-                <span className="font-medium text-textPrimary">
-                  {leaveBalance.data.paternity_remaining || 0} days
-                </span>
-              </div>
+              {leaveBalance.data.data.balances.map((balance: any, index: number) => (
+                <div key={index} className="flex items-center justify-between">
+                  <span className="text-textSecondary">{balance.leave_type_name}</span>
+                  <span className="font-medium text-textPrimary">
+                    {balance.is_unlimited ? 'Unlimited' : `${balance.remaining_days || 0} days`}
+                  </span>
+                </div>
+              ))}
             </div>
           ) : (
             <div className="text-center py-8">
