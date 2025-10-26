@@ -48,10 +48,10 @@ const database = {
 // Server configuration
 const server = {
   port: parseInt(process.env.PORT || '3000', 10),
-  host: process.env.HOST || 'localhost',
+  host: process.env.HOST || '192.168.1.45',
   nodeEnv: process.env.NODE_ENV || 'development',
   cors: {
-    origin: process.env.CORS_ORIGIN || 'http://localhost:3001',
+    origin: process.env.CORS_ORIGIN || 'http://192.168.1.45:5173',
     credentials: process.env.CORS_CREDENTIALS === 'true',
     methods: process.env.CORS_METHODS?.split(',') || ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     headers: process.env.CORS_HEADERS?.split(',') || ['Content-Type', 'Authorization', 'X-Requested-With'],
