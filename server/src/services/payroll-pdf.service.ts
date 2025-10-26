@@ -127,27 +127,28 @@ export class PayrollPDFService {
   private generatePaystubContent(doc: any, payrollRecord: any): void {
     const { employee_name, employee_id, department_name, period_name, start_date, end_date } = payrollRecord;
     
-    // Header
-    doc.fontSize(20).text('PAYSTUB', 50, 50, { align: 'center' });
-    doc.fontSize(12).text('HR Management System', 50, 80, { align: 'center' });
+    // Header with proper styling
+    doc.fillColor('#1e40af').fontSize(20).text('TITO HR MANAGEMENT SYSTEM', 50, 30, { align: 'center' });
+    doc.fillColor('#1e40af').fontSize(16).text('PAYSTUB', 50, 55, { align: 'center' });
+    doc.fillColor('#374151').fontSize(12).text(`${period_name} (${new Date(start_date).toLocaleDateString()} - ${new Date(end_date).toLocaleDateString()})`, 50, 80, { align: 'center' });
     
     // Employee Information
-    doc.fontSize(14).text('Employee Information', 50, 120);
-    doc.fontSize(10);
+    doc.fillColor('#1e40af').fontSize(14).text('Employee Information', 50, 120);
+    doc.fillColor('#000000').fontSize(10);
     doc.text(`Name: ${employee_name}`, 50, 140);
     doc.text(`Employee ID: ${employee_id}`, 50, 155);
     doc.text(`Department: ${department_name}`, 50, 170);
     
     // Pay Period Information
-    doc.fontSize(14).text('Pay Period Information', 50, 200);
-    doc.fontSize(10);
+    doc.fillColor('#1e40af').fontSize(14).text('Pay Period Information', 50, 200);
+    doc.fillColor('#000000').fontSize(10);
     doc.text(`Period: ${period_name}`, 50, 220);
     doc.text(`Start Date: ${new Date(start_date).toLocaleDateString()}`, 50, 235);
     doc.text(`End Date: ${new Date(end_date).toLocaleDateString()}`, 50, 250);
     
     // Earnings
-    doc.fontSize(14).text('Earnings', 50, 280);
-    doc.fontSize(10);
+    doc.fillColor('#1e40af').fontSize(14).text('Earnings', 50, 280);
+    doc.fillColor('#000000').fontSize(10);
     doc.text(`Monthly Salary: $${payrollRecord.monthly_salary.toFixed(2)}`, 50, 300);
     doc.text(`Hours Worked: ${payrollRecord.total_worked_hours}`, 50, 315);
     doc.text(`Overtime Hours: ${payrollRecord.total_overtime_hours}`, 50, 330);
@@ -155,8 +156,8 @@ export class PayrollPDFService {
     
     // Benefits
     if (payrollRecord.benefits && payrollRecord.benefits.length > 0) {
-      doc.fontSize(14).text('Benefits', 50, 375);
-      doc.fontSize(10);
+      doc.fillColor('#1e40af').fontSize(14).text('Benefits', 50, 375);
+      doc.fillColor('#000000').fontSize(10);
       let yPos = 395;
       payrollRecord.benefits.forEach((benefit: any) => {
         doc.text(`${benefit.benefit_name}: $${benefit.benefit_amount.toFixed(2)}`, 50, yPos);
@@ -168,8 +169,8 @@ export class PayrollPDFService {
     // Deductions
     if (payrollRecord.deductions && payrollRecord.deductions.length > 0) {
       const deductionsY = payrollRecord.benefits && payrollRecord.benefits.length > 0 ? 450 : 375;
-      doc.fontSize(14).text('Deductions', 50, deductionsY);
-      doc.fontSize(10);
+      doc.fillColor('#1e40af').fontSize(14).text('Deductions', 50, deductionsY);
+      doc.fillColor('#000000').fontSize(10);
       let yPos = deductionsY + 20;
       payrollRecord.deductions.forEach((deduction: any) => {
         doc.text(`${deduction.deduction_name}: $${deduction.deduction_amount.toFixed(2)}`, 50, yPos);

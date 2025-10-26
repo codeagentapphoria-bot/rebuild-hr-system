@@ -223,8 +223,9 @@ export const api = {
       return apiClient.get('/payroll/records', { params });
     },
     getMyRecords: () => apiClient.get('/payroll/records/me'),
-    generatePayroll: (periodId: string) =>
-      apiClient.post(`/payroll/generate/${periodId}`),
+    generatePayroll: (data: { period_name: string; start_date: string; end_date: string; created_by: string }) =>
+      apiClient.post('/payroll/generate', data),
+    triggerPayrollGeneration: () => apiClient.post('/payroll/generate/trigger'),
     approvePayroll: (id: string, data: any) => apiClient.put(`/payroll/records/${id}/approve`, data),
     distributePayroll: (id: string) => apiClient.put(`/payroll/records/${id}/distribute`),
     reprocessPeriod: (periodId: string) => apiClient.post(`/payroll/reprocess/${periodId}`),

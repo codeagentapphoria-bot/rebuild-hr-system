@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Search, Download, DollarSign, Calendar, Users, CheckCircle, Clock, Eye, RotateCcw, Send } from 'lucide-react';
+import { Search, Download, DollarSign, Calendar, Users, CheckCircle, Clock, Eye, RotateCcw, Send, Play } from 'lucide-react';
 
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -9,6 +9,7 @@ import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
 import { PayrollApprovalForm } from '../../components/forms/PayrollApprovalForm';
 import { PayrollDetailsModal } from '../../components/forms/PayrollDetailsModal';
 import { api } from '../../services/api';
+import { useAuthStore } from '../../store/auth';
 import type { PayrollPeriod, PayrollRecord, Employee, Department } from '../../types';
 
 export const PayrollManagement: React.FC = () => {
@@ -21,6 +22,7 @@ export const PayrollManagement: React.FC = () => {
   const [selectedPeriodForDetails, setSelectedPeriodForDetails] = useState<PayrollPeriod | null>(null);
   const [showApprovalStatus, setShowApprovalStatus] = useState<string | null>(null);
   const queryClient = useQueryClient();
+  const { user } = useAuthStore();
 
   // Fetch payroll periods
   const { data: payrollPeriods, isLoading: periodsLoading, error: periodsError } = useQuery({
@@ -63,6 +65,42 @@ export const PayrollManagement: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['payroll-records'] });
       setShowApprovalForm(false);
       setSelectedRecord(null);
+    },
+  });
+
+  // Generate payroll mutation
+  const generatePayrollMutation = useMutation({
+    mutationFn: () => {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = now.getMonth() + 1; // getMonth() returns 0-11
+      
+      // Calculate start and end dates for the current month
+      const startDate = new Date(year, month - 1, 1); // First day of month
+      const endDate = new Date(year, month, 0); // Last day of month
+      
+      const periodName = `${year}-${month.toString().padStart(2, '0')}`;
+      
+      return api.payroll.generatePayroll({
+        period_name: periodName,
+        start_date: startDate.toISOString().split('T')[0],
+        end_date: endDate.toISOString().split('T')[0],
+        created_by: user?.id || 'system' // Use current user ID or fallback to 'system'
+      });
+    },
+    onSuccess: (response) => {
+      queryClient.invalidateQueries({ queryKey: ['payroll-periods'] });
+      queryClient.invalidateQueries({ queryKey: ['payroll-records'] });
+      console.log('✅ Payroll generation completed successfully!', response.data);
+      // You can add a toast notification here later
+      alert('Payroll generation completed successfully! Check the Payroll Periods tab to see the new period.');
+    },
+    onError: (error: any) => {
+      console.error('❌ Error generating payroll:', error);
+      const errorMessage = error.response?.data?.message || 'Failed to generate payroll';
+      console.error('❌ Error:', errorMessage);
+      // You can add a toast notification here later
+      alert(`Error: ${errorMessage}`);
     },
   });
 
@@ -260,6 +298,24 @@ export const PayrollManagement: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold text-textPrimary">Payroll Management</h1>
           <p className="text-textSecondary">View payroll periods, records, and manage corrections</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="text-right">
+            <p className="text-sm text-textSecondary">Generate payroll for current month</p>
+          </div>
+          <Button
+            variant="primary"
+            onClick={() => generatePayrollMutation.mutate()}
+            disabled={generatePayrollMutation.isPending}
+            className="flex items-center gap-2"
+          >
+            {generatePayrollMutation.isPending ? (
+              <LoadingSpinner size="sm" />
+            ) : (
+              <Play className="h-4 w-4" />
+            )}
+            {generatePayrollMutation.isPending ? 'Processing...' : 'Process Payroll'}
+          </Button>
         </div>
       </div>
 

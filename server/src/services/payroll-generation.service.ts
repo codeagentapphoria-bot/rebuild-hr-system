@@ -137,7 +137,9 @@ export class PayrollGenerationService {
         attendanceData,
         overtimeData,
         benefitsData,
-        actualDeductionsResult.deductions
+        actualDeductionsResult.deductions,
+        startDate,
+        endDate
       );
 
       // Create payroll record
@@ -210,6 +212,7 @@ export class PayrollGenerationService {
    * Calculate attendance hours for an employee
    */
   private async calculateAttendanceHours(userId: string, startDate: string, endDate: string): Promise<any> {
+    // Only count working days (Monday to Friday), exclude weekends
     const result = await query(
       `SELECT 
          COALESCE(SUM(total_hours_worked), 0) as total_hours,
@@ -219,7 +222,8 @@ export class PayrollGenerationService {
        WHERE user_id = $1 
          AND date >= $2 
          AND date <= $3 
-         AND status = 'present'`,
+         AND status = 'present'
+         AND EXTRACT(dow FROM date) BETWEEN 1 AND 5`,
       [userId, startDate, endDate]
     );
 
@@ -271,7 +275,7 @@ export class PayrollGenerationService {
    */
   private async calculateEmployeeDeductions(userId: string): Promise<any[]> {
     const result = await query(
-      `SELECT ed.id, dt.id as deduction_type_id, dt.name as deduction_name,
+      `SELECT ed.id as employee_deduction_id, dt.id as deduction_type_id, dt.name as deduction_name,
               dc.name as deduction_category, ed.monthly_deduction as deduction_amount
        FROM employee_deductions ed
        JOIN deduction_types dt ON ed.deduction_type_id = dt.id
@@ -284,41 +288,43 @@ export class PayrollGenerationService {
   }
 
   /**
-   * Calculate payroll amounts
+   * Calculate payroll amounts using the correct interpretation of documentation formula
+   * Documentation says: "No Overtime Pay" - overtime hours tracked but not included in pay calculation
    */
   private calculatePayrollAmounts(
     monthlySalary: number,
     attendanceData: any,
     overtimeData: any,
     benefitsData: any[],
-    deductionsData: any[]
+    deductionsData: any[],
+    startDate: string,
+    endDate: string
   ): any {
-    // Calculate daily salary
-    const dailySalary = monthlySalary / 30;
+    // Calculate monthly working hours for this specific month
+    const actualWorkingDaysInMonth = this.calculateWorkingDays(startDate, endDate);
+    const monthlyWorkingHours = actualWorkingDaysInMonth * 8;
     
-    // Calculate worked salary based on attendance
-    const workedSalary = (attendanceData.totalHours / 8) * dailySalary;
-    
-    // Calculate overtime pay (1.25x regular rate)
-    const overtimePay = overtimeData.totalHours * (dailySalary / 8) * 1.25;
-    
-    // Calculate gross pay
-    const grossPay = workedSalary + overtimePay;
+    // Use documentation formula but cap at monthly salary for regular work
+    // Overtime hours are tracked but NOT included in pay calculation per documentation
+    const grossPay = Math.min(
+      monthlySalary, // Cap at monthly salary
+      (attendanceData.totalHours / monthlyWorkingHours) * monthlySalary
+    );
     
     // Calculate total benefits
     const totalBenefits = benefitsData.reduce((sum, benefit) => sum + parseFloat(benefit.benefit_amount), 0);
     
     // Calculate total deductions
-    const totalDeductions = deductionsData.reduce((sum, deduction) => sum + parseFloat(deduction.deduction_amount), 0);
+    const totalDeductions = deductionsData.reduce((sum, deduction) => sum + parseFloat(deduction.actual_amount || deduction.deduction_amount || 0), 0);
     
     // Calculate net pay
     const netPay = grossPay + totalBenefits - totalDeductions;
 
     return {
-      grossPay: Math.round(grossPay * 100) / 100,
+      grossPay: Math.max(0, Math.round(grossPay * 100) / 100), // No negative pay
       totalBenefits: Math.round(totalBenefits * 100) / 100,
       totalDeductions: Math.round(totalDeductions * 100) / 100,
-      netPay: Math.round(netPay * 100) / 100
+      netPay: Math.max(0, Math.round(netPay * 100) / 100) // No negative pay
     };
   }
 
@@ -410,10 +416,33 @@ export class PayrollGenerationService {
           const totalOvertimeHours = 0; // No overtime tracking in current schema
           const totalHours = totalWorkedHours + totalOvertimeHours;
 
-          // Calculate payroll
+          // Calculate payroll using the same logic as generateEmployeePayroll
           const monthlySalary = Number(employee.monthly_salary) || 0;
-          const monthlyWorkingHours = this.calculateWorkingHours(period.start_date, period.end_date);
-          const grossPay = monthlySalary > 0 ? (totalHours / monthlyWorkingHours) * monthlySalary : 0;
+          
+          // Get benefits and deductions data
+          const benefitsData = await this.calculateEmployeeBenefits(employee.id);
+          const deductionsData = await this.calculateEmployeeDeductions(employee.id);
+          
+          // Get detailed benefits and deductions for record creation
+          const benefitsResult = await payrollBenefitService.getEmployeeBenefitsForPayroll(employee.id);
+          const deductionsResult = await payrollDeductionService.getEmployeeDeductionsForPayroll(employee.id);
+          const actualDeductionsResult = await this.calculateActualDeductions(employee.id, deductionsResult.deductions);
+          
+          // Use the corrected calculation method
+          const attendanceData = { totalHours: totalWorkedHours };
+          const overtimeData = { totalHours: totalOvertimeHours };
+          
+          const payrollCalculations = this.calculatePayrollAmounts(
+            monthlySalary,
+            attendanceData,
+            overtimeData,
+            benefitsData,
+            actualDeductionsResult.deductions,
+            period.start_date,
+            period.end_date
+          );
+          
+          const grossPay = payrollCalculations.grossPay;
 
           // Skip employees without salary
           if (monthlySalary <= 0) {
@@ -421,17 +450,9 @@ export class PayrollGenerationService {
             continue;
           }
 
-          // Get benefits and deductions
-          const benefitsResult = await payrollBenefitService.getEmployeeBenefitsForPayroll(employee.id);
-          const deductionsResult = await payrollDeductionService.getEmployeeDeductionsForPayroll(employee.id);
-          
-          const totalBenefits = benefitsResult.totalBenefits;
-          
-          // Calculate actual deduction amounts based on remaining balances
-          const actualDeductionsResult = await this.calculateActualDeductions(employee.id, deductionsResult.deductions);
-          const totalDeductions = actualDeductionsResult.totalDeductions;
-
-          const netPay = grossPay + totalBenefits - totalDeductions;
+          const totalBenefits = payrollCalculations.totalBenefits;
+          const totalDeductions = payrollCalculations.totalDeductions;
+          const netPay = payrollCalculations.netPay;
 
           // Create payroll record
           const recordResult = await payrollRecordService.createPayrollRecord({

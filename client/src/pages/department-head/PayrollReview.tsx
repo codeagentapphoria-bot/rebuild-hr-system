@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Search, Download, CheckCircle, AlertCircle, DollarSign, Calendar, Plus, Minus } from 'lucide-react';
 
@@ -19,22 +19,63 @@ export const PayrollReview: React.FC = () => {
   // Fetch payroll periods
   const { data: payrollPeriods, isLoading: periodsLoading, error: periodsError } = useQuery({
     queryKey: ['payroll-periods'],
-    queryFn: () => api.departmentHead.getPayrollPeriods(),
-    select: (response) => response.data,
+    queryFn: () => api.payroll.getPeriods(), // Use general payroll periods endpoint
+    select: (response) => {
+      // The API returns { success: true, data: [array], message: "...", timestamp: "..." }
+      // So response.data.data is the actual array
+      return response.data?.data || response.data || [];
+    },
     onError: (error: any) => {
       console.error('❌ Failed to fetch payroll periods:', error);
     },
   });
 
-  // Fetch approved payroll periods
-  const { data: approvedPayrollPeriods, isLoading: approvedPeriodsLoading, error: approvedPeriodsError } = useQuery({
-    queryKey: ['approved-payroll-periods'],
-    queryFn: () => api.departmentHead.getApprovedPayrollPeriods(),
-    select: (response) => response.data,
-    onError: (error: any) => {
-      console.error('❌ Failed to fetch approved payroll periods:', error);
-    },
-  });
+  // Filter payroll periods based on status
+  const pendingPeriods = Array.isArray(payrollPeriods) 
+    ? payrollPeriods.filter((period: any) => 
+        period.status === 'department_review' || 
+        period.status === 'processing' || 
+        period.status === 'hr_review'
+      )
+    : [];
+  
+  const approvedPeriods = Array.isArray(payrollPeriods) 
+    ? payrollPeriods.filter((period: any) => 
+        period.status === 'approved' || 
+        period.status === 'distributed' || 
+        period.status === 'completed'
+      )
+    : [];
+
+  // Get periods for current tab
+  const currentTabPeriods = activeTab === 'pending' ? pendingPeriods : approvedPeriods;
+
+  // Auto-select current month payroll period
+  useEffect(() => {
+    const periodsToCheck = activeTab === 'pending' ? pendingPeriods : approvedPeriods;
+    if (Array.isArray(periodsToCheck) && periodsToCheck.length > 0 && !selectedPeriod) {
+      const currentDate = new Date();
+      const currentYear = currentDate.getFullYear();
+      const currentMonth = currentDate.getMonth() + 1; // getMonth() returns 0-11, so add 1
+      
+      // Look for current month's payroll period
+      const currentMonthPeriod = periodsToCheck.find((period: any) => {
+        const periodDate = new Date(period.start_date);
+        return periodDate.getFullYear() === currentYear && 
+               periodDate.getMonth() + 1 === currentMonth;
+      });
+      
+      if (currentMonthPeriod) {
+        setSelectedPeriod(currentMonthPeriod.id);
+      } else {
+        // If current month not found, select the most recent period
+        const sortedPeriods = [...periodsToCheck].sort((a: any, b: any) => 
+          new Date(b.start_date).getTime() - new Date(a.start_date).getTime()
+        );
+        setSelectedPeriod(sortedPeriods[0].id);
+      }
+    }
+  }, [payrollPeriods, selectedPeriod, activeTab, pendingPeriods, approvedPeriods]);
 
   // Fetch department payroll
   const { data: departmentPayroll, isLoading: payrollLoading, error } = useQuery({
@@ -118,7 +159,7 @@ export const PayrollReview: React.FC = () => {
     }
   };
 
-  if (periodsLoading || payrollLoading || approvedPeriodsLoading) {
+  if (periodsLoading || payrollLoading) {
     return (
       <div className="flex items-center justify-center h-64">
         <LoadingSpinner size="lg" />
@@ -126,12 +167,11 @@ export const PayrollReview: React.FC = () => {
     );
   }
 
-  if (error || periodsError || approvedPeriodsError) {
+  if (error || periodsError) {
     return (
       <Alert variant="error" title="Error Loading Payroll">
         Failed to load payroll data. Please try again.
         {periodsError && <div className="mt-2 text-sm">Periods Error: {periodsError.message}</div>}
-        {approvedPeriodsError && <div className="mt-2 text-sm">Approved Periods Error: {approvedPeriodsError.message}</div>}
         {error && <div className="mt-2 text-sm">Payroll Error: {error.message}</div>}
       </Alert>
     );
@@ -165,7 +205,7 @@ export const PayrollReview: React.FC = () => {
                   : 'border-transparent text-textSecondary hover:text-textPrimary hover:border-gray-300'
               }`}
             >
-              Pending Review ({payrollPeriods?.length || 0})
+              Pending Review ({pendingPeriods.length})
             </button>
             <button
               onClick={() => setActiveTab('approved')}
@@ -175,7 +215,7 @@ export const PayrollReview: React.FC = () => {
                   : 'border-transparent text-textSecondary hover:text-textPrimary hover:border-gray-300'
               }`}
             >
-              Approved Payroll ({approvedPayrollPeriods?.length || 0})
+              Approved Payroll ({approvedPeriods.length})
             </button>
           </nav>
         </div>
@@ -186,7 +226,12 @@ export const PayrollReview: React.FC = () => {
         <>
           {/* Period Selection */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <h3 className="text-lg font-semibold text-textPrimary mb-4">Select Payroll Period</h3>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-textPrimary">Select Payroll Period</h3>
+              <div className="text-sm text-textSecondary bg-blue-50 px-3 py-1 rounded-full">
+                📅 Current month automatically selected
+              </div>
+            </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-textPrimary mb-2">
@@ -198,11 +243,19 @@ export const PayrollReview: React.FC = () => {
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
             >
               <option value="">Select Period</option>
-              {payrollPeriods?.data?.map((period: any) => (
-                <option key={period.id} value={period.id}>
-                  {period.period_name} ({new Date(period.start_date).toLocaleDateString()} - {new Date(period.end_date).toLocaleDateString()})
-                </option>
-              ))}
+              {Array.isArray(currentTabPeriods) && currentTabPeriods.map((period: any) => {
+                const currentDate = new Date();
+                const periodDate = new Date(period.start_date);
+                const isCurrentMonth = periodDate.getFullYear() === currentDate.getFullYear() && 
+                                     periodDate.getMonth() === currentDate.getMonth();
+                
+                return (
+                  <option key={period.id} value={period.id}>
+                    {period.period_name} ({new Date(period.start_date).toLocaleDateString()} - {new Date(period.end_date).toLocaleDateString()})
+                    {isCurrentMonth ? ' (Current Month)' : ''}
+                  </option>
+                );
+              })}
             </select>
           </div>
         </div>
@@ -476,11 +529,11 @@ export const PayrollReview: React.FC = () => {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
             {/* Paystub Header */}
-            <div className="bg-primary text-white p-6 rounded-t-lg">
+            <div className="bg-primary p-6 rounded-t-lg">
               <div className="text-center">
-                <h2 className="text-2xl font-bold">TITO HR MANAGEMENT SYSTEM</h2>
-                <p className="text-lg">PAYSTUB</p>
-                <p className="text-sm opacity-90">
+                <h2 className="text-2xl font-bold text-black">TITO HR MANAGEMENT SYSTEM</h2>
+                <p className="text-lg text-black font-semibold">PAYSTUB</p>
+                <p className="text-sm text-gray-700">
                   {selectedPayroll.period_name} ({new Date(selectedPayroll.start_date).toLocaleDateString()} - {new Date(selectedPayroll.end_date).toLocaleDateString()})
                 </p>
               </div>
