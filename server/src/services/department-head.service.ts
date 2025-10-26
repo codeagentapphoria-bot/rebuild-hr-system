@@ -269,7 +269,7 @@ export class DepartmentHeadService {
         console.log('✅ Setup token saved to database');
 
         // Send setup email
-        const setupUrl = process.env.CORS_ORIGIN || 'http://localhost:5173';
+        const setupUrl = process.env.CORS_ORIGIN || 'http://192.168.1.45:5173';
         console.log('📧 Sending setup email to:', createData.email);
         console.log('📧 Setup URL:', `${setupUrl}/setup-password`);
         

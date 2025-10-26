@@ -148,7 +148,7 @@ export class EmployeeService {
         );
 
         // Send setup email
-        const setupUrl = process.env.CORS_ORIGIN || 'http://localhost:5173';
+        const setupUrl = process.env.CORS_ORIGIN || 'http://192.168.1.45:5173';
         await emailService.sendUserSetupEmail({
           userEmail: createData.email,
           userName: createData.full_name,
@@ -285,7 +285,7 @@ export class EmployeeService {
           );
 
           // Send setup email
-          const setupUrl = process.env.CORS_ORIGIN || 'http://localhost:5173';
+          const setupUrl = process.env.CORS_ORIGIN || 'http://192.168.1.45:5173';
           await emailService.sendUserSetupEmail({
             userEmail: employeeData.email,
             userName: employeeData.full_name,
