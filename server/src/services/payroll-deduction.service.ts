@@ -288,6 +288,54 @@ export class PayrollDeductionService {
       };
     }
   }
+
+  /**
+   * Get employee deductions for payroll calculation
+   */
+  async getEmployeeDeductionsForPayroll(userId: string): Promise<{ totalDeductions: number; deductions: any[] }> {
+    try {
+      // Get active deduction types assigned to the employee
+      const result = await query(`
+        SELECT 
+          dt.id,
+          ed.id as employee_deduction_id,
+          dt.name as deduction_name,
+          dc.name as deduction_category,
+          ed.monthly_deduction as deduction_amount,
+          'monthly' as frequency
+        FROM deduction_types dt
+        JOIN employee_deductions ed ON dt.id = ed.deduction_type_id
+        JOIN deduction_categories dc ON dt.category_id = dc.id
+        WHERE ed.user_id = $1 
+        AND dt.is_active = true 
+        AND ed.is_active = true
+        ORDER BY dc.name, dt.name
+      `, [userId]);
+
+      const deductions = result.rows;
+      console.log(`Deductions for user ${userId}:`, deductions);
+      const totalDeductions = deductions.reduce((sum: number, deduction: any) => {
+        // Only include monthly deductions for regular payroll
+        if (deduction.frequency === 'monthly') {
+          return sum + (Number(deduction.deduction_amount) || 0);
+        }
+        return sum;
+      }, 0);
+      console.log(`Total deductions calculated: ${totalDeductions}`);
+
+      return {
+        totalDeductions,
+        deductions
+      };
+
+    } catch (error) {
+      console.error('Error in getEmployeeDeductionsForPayroll:', error);
+      return {
+        totalDeductions: 0,
+        deductions: []
+      };
+    }
+  }
 }
 
 // Export singleton instance

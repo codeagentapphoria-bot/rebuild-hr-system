@@ -4,7 +4,7 @@
   "description": "HR Management System Server - Comprehensive employee management, attendance, payroll, and benefits system",
   "main": "dist/app.js",
   "scripts": {
-    "dev": "nodemon src/app.ts",
+    "dev": "nodemon src/server.ts",
     "build": "tsc",
     "start": "node dist/app.js",
     "test": "jest",
@@ -17,6 +17,9 @@
     "db:seed": "ts-node src/scripts/seed.ts",
     "db:reset": "ts-node src/scripts/reset.ts",
     "db:status": "ts-node src/scripts/status.ts",
+    "db:delete-attendance": "ts-node src/scripts/delete-attendance.ts",
+    "db:delete-payroll": "ts-node src/scripts/delete-payroll.ts",
+    "test:payroll-scheduler": "ts-node src/scripts/test-payroll-scheduler.ts",
     "db:setup": "npm run db:migrate && npm run db:seed",
     "test:connection": "ts-node src/scripts/test-connection.ts",
     "type-check": "tsc --noEmit",

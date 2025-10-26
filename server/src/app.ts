@@ -16,6 +16,8 @@ import { config } from './config/environment';
 import authRoutes from './routes/auth.routes';
 import departmentRoutes from './routes/department.routes';
 import employeeRoutes from './routes/employee.routes';
+import departmentHeadRoutes from './routes/department-head.routes';
+import departmentDashboardRoutes from './routes/department-dashboard.routes';
 import idCardRoutes from './routes/id-card.routes';
 import attendanceRoutes from './routes/attendance.routes';
 import overtimeRoutes from './routes/overtime.routes';
@@ -79,7 +81,7 @@ app.use(helmet({
 
 // CORS configuration
 app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:3000',
+  origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
@@ -140,6 +142,8 @@ app.get('/api-docs.json', apiDocumentation.getSpec);
 app.use('/api/auth', authRateLimit, authRoutes);
 app.use('/api/departments', departmentRoutes);
 app.use('/api/employees', employeeRoutes);
+app.use('/api/department-heads', departmentHeadRoutes);
+app.use('/api/department-head', departmentDashboardRoutes);
 app.use('/api/id-cards', idCardRoutes);
 app.use('/api/attendance', attendanceRoutes);
 app.use('/api/overtime', overtimeRoutes);

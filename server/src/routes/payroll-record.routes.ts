@@ -15,6 +15,17 @@ const router = Router();
 router.use(jwtAuthMiddleware.authenticate);
 
 /**
+ * @route GET /api/payroll/records
+ * @desc Get all payroll records with optional filtering
+ * @access HR, Department Head
+ */
+router.get(
+  '/',
+  jwtAuthMiddleware.requireRole(['hr', 'department_head']),
+  payrollRecordController.getAllPayrollRecords.bind(payrollRecordController)
+);
+
+/**
  * @route POST /api/payroll/records
  * @desc Create payroll record
  * @access HR only
@@ -124,6 +135,28 @@ router.post(
   '/:id/distribute',
   jwtAuthMiddleware.requireRole(['hr']),
   payrollRecordController.markAsDistributed.bind(payrollRecordController)
+);
+
+/**
+ * @route GET /api/payroll/records/:recordId/benefits
+ * @desc Get payroll benefits for a specific record
+ * @access HR, Department Head
+ */
+router.get(
+  '/:recordId/benefits',
+  jwtAuthMiddleware.requireRole(['hr', 'department_head']),
+  payrollRecordController.getPayrollBenefits.bind(payrollRecordController)
+);
+
+/**
+ * @route GET /api/payroll/records/:recordId/deductions
+ * @desc Get payroll deductions for a specific record
+ * @access HR, Department Head
+ */
+router.get(
+  '/:recordId/deductions',
+  jwtAuthMiddleware.requireRole(['hr', 'department_head']),
+  payrollRecordController.getPayrollDeductions.bind(payrollRecordController)
 );
 
 export default router;

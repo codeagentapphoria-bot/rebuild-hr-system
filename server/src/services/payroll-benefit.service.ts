@@ -288,6 +288,53 @@ export class PayrollBenefitService {
       };
     }
   }
+
+  /**
+   * Get employee benefits for payroll calculation
+   */
+  async getEmployeeBenefitsForPayroll(userId: string): Promise<{ totalBenefits: number; benefits: any[] }> {
+    try {
+      // Get active benefit types assigned to the employee
+      const result = await query(`
+        SELECT 
+          bt.id,
+          bt.name as benefit_name,
+          bc.name as benefit_category,
+          bt.value as benefit_amount,
+          bt.frequency
+        FROM benefit_types bt
+        JOIN employee_benefits eb ON bt.id = eb.benefit_type_id
+        JOIN benefit_categories bc ON bt.category_id = bc.id
+        WHERE eb.user_id = $1 
+        AND bt.is_active = true 
+        AND eb.is_active = true
+        ORDER BY bc.name, bt.name
+      `, [userId]);
+
+      const benefits = result.rows;
+      console.log(`Benefits for user ${userId}:`, benefits);
+      const totalBenefits = benefits.reduce((sum: number, benefit: any) => {
+        // Only include monthly benefits for regular payroll
+        if (benefit.frequency === 'monthly') {
+          return sum + (Number(benefit.benefit_amount) || 0);
+        }
+        return sum;
+      }, 0);
+      console.log(`Total benefits calculated: ${totalBenefits}`);
+
+      return {
+        totalBenefits,
+        benefits
+      };
+
+    } catch (error) {
+      console.error('Error in getEmployeeBenefitsForPayroll:', error);
+      return {
+        totalBenefits: 0,
+        benefits: []
+      };
+    }
+  }
 }
 
 // Export singleton instance

@@ -32,7 +32,7 @@ INSERT INTO users (
     email_verified
 ) VALUES (
     'hr.admin@company.com',
-    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj4J/7QjK8K2', -- admin123
+    '$2b$12$75IkvGnLA4gVeYCYyTxEiu61/1BzDl4w2RgVkZVo4e1poX9UDt8hW', -- admin123
     'HR Administrator',
     'hr',
     true,
@@ -52,7 +52,7 @@ INSERT INTO users (
 ) VALUES 
 (
     'it.head@company.com',
-    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj4J/7QjK8K2', -- admin123
+    '$2b$12$75IkvGnLA4gVeYCYyTxEiu61/1BzDl4w2RgVkZVo4e1poX9UDt8hW', -- admin123
     'John Smith',
     'IT Manager',
     'department_head',
@@ -62,7 +62,7 @@ INSERT INTO users (
 ),
 (
     'finance.head@company.com',
-    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj4J/7QjK8K2', -- admin123
+    '$2b$12$75IkvGnLA4gVeYCYyTxEiu61/1BzDl4w2RgVkZVo4e1poX9UDt8hW', -- admin123
     'Jane Doe',
     'Finance Manager',
     'department_head',
@@ -72,7 +72,7 @@ INSERT INTO users (
 ),
 (
     'operations.head@company.com',
-    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj4J/7QjK8K2', -- admin123
+    '$2b$12$75IkvGnLA4gVeYCYyTxEiu61/1BzDl4w2RgVkZVo4e1poX9UDt8hW', -- admin123
     'Mike Johnson',
     'Operations Manager',
     'department_head',
@@ -97,7 +97,7 @@ INSERT INTO users (
 -- IT Department Employees
 (
     'developer1@company.com',
-    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj4J/7QjK8K2', -- admin123
+    '$2b$12$75IkvGnLA4gVeYCYyTxEiu61/1BzDl4w2RgVkZVo4e1poX9UDt8hW', -- admin123
     'Alice Johnson',
     'Senior Software Developer',
     'employee',
@@ -109,7 +109,7 @@ INSERT INTO users (
 ),
 (
     'developer2@company.com',
-    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj4J/7QjK8K2', -- admin123
+    '$2b$12$75IkvGnLA4gVeYCYyTxEiu61/1BzDl4w2RgVkZVo4e1poX9UDt8hW', -- admin123
     'Bob Wilson',
     'Software Developer',
     'employee',
@@ -121,7 +121,7 @@ INSERT INTO users (
 ),
 (
     'designer1@company.com',
-    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj4J/7QjK8K2', -- admin123
+    '$2b$12$75IkvGnLA4gVeYCYyTxEiu61/1BzDl4w2RgVkZVo4e1poX9UDt8hW', -- admin123
     'Carol Brown',
     'UI/UX Designer',
     'employee',
@@ -134,7 +134,7 @@ INSERT INTO users (
 -- Finance Department Employees
 (
     'accountant1@company.com',
-    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj4J/7QjK8K2', -- admin123
+    '$2b$12$75IkvGnLA4gVeYCYyTxEiu61/1BzDl4w2RgVkZVo4e1poX9UDt8hW', -- admin123
     'David Lee',
     'Senior Accountant',
     'employee',
@@ -146,7 +146,7 @@ INSERT INTO users (
 ),
 (
     'accountant2@company.com',
-    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj4J/7QjK8K2', -- admin123
+    '$2b$12$75IkvGnLA4gVeYCYyTxEiu61/1BzDl4w2RgVkZVo4e1poX9UDt8hW', -- admin123
     'Eva Martinez',
     'Accountant',
     'employee',
@@ -159,7 +159,7 @@ INSERT INTO users (
 -- Operations Department Employees
 (
     'operator1@company.com',
-    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj4J/7QjK8K2', -- admin123
+    '$2b$12$75IkvGnLA4gVeYCYyTxEiu61/1BzDl4w2RgVkZVo4e1poX9UDt8hW', -- admin123
     'Frank Garcia',
     'Operations Specialist',
     'employee',
@@ -171,7 +171,7 @@ INSERT INTO users (
 ),
 (
     'operator2@company.com',
-    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj4J/7QjK8K2', -- admin123
+    '$2b$12$75IkvGnLA4gVeYCYyTxEiu61/1BzDl4w2RgVkZVo4e1poX9UDt8hW', -- admin123
     'Grace Taylor',
     'Operations Coordinator',
     'employee',

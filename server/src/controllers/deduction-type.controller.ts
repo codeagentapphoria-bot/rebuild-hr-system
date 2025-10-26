@@ -13,9 +13,12 @@ export class DeductionTypeController {
   /**
    * Create deduction type
    */
-  async createDeductionType(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async createDeductionType(req: any, res: Response, next: NextFunction): Promise<void> {
     try {
-      const data: CreateDeductionTypeRequest = req.body;
+      const data: CreateDeductionTypeRequest = {
+        ...req.body,
+        created_by: req.user?.userId
+      };
       
       const result = await deductionTypeService.createDeductionType(data);
       

@@ -128,13 +128,16 @@ export class PayrollGenerationService {
       // Calculate deductions
       const deductionsData = await this.calculateEmployeeDeductions(employee.id);
       
+      // Calculate actual deduction amounts based on remaining balances
+      const actualDeductionsResult = await this.calculateActualDeductions(employee.id, deductionsData);
+      
       // Calculate payroll amounts
       const payrollCalculations = this.calculatePayrollAmounts(
         employee.monthly_salary,
         attendanceData,
         overtimeData,
         benefitsData,
-        deductionsData
+        actualDeductionsResult.deductions
       );
 
       // Create payroll record
@@ -167,15 +170,27 @@ export class PayrollGenerationService {
           );
         }
 
-        // Create payroll deductions
-        for (const deduction of deductionsData) {
-          await payrollDeductionService.createPayrollDeduction(
-            payrollRecord.data.id,
-            deduction.deduction_type_id,
-            deduction.deduction_name,
-            deduction.deduction_category,
-            deduction.deduction_amount
-          );
+        // Create payroll deductions with actual amounts
+        if (payrollRecord.data) {
+          for (const deduction of actualDeductionsResult.deductions) {
+            if (deduction.actual_amount > 0) {
+              await payrollDeductionService.createPayrollDeduction(
+                payrollRecord.data.id,
+                deduction.id,
+                deduction.deduction_name,
+                deduction.deduction_category,
+                deduction.actual_amount
+              );
+
+              // Create deduction payment record and update remaining balance
+              await this.createDeductionPayment(
+                deduction.employee_deduction_id,
+                payrollPeriodId,
+                deduction.actual_amount,
+                endDate
+              );
+            }
+          }
         }
       }
 
@@ -331,6 +346,317 @@ export class PayrollGenerationService {
   private calculateWorkingHours(startDate: string, endDate: string): number {
     const workingDays = this.calculateWorkingDays(startDate, endDate);
     return workingDays * 8; // 8 hours per working day
+  }
+
+  /**
+   * Regenerate payroll for an existing period
+   */
+  async regeneratePayrollForPeriod(periodId: string, createdBy: string): Promise<PayrollPeriodResponse> {
+    try {
+      // Get the existing period
+      const periodResult = await query(
+        'SELECT * FROM payroll_periods WHERE id = $1',
+        [periodId]
+      );
+
+      if (periodResult.rows.length === 0) {
+        return {
+          success: false,
+          message: 'Payroll period not found',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      const period = periodResult.rows[0];
+
+      // Get all active employees (only employees, not HR or department heads)
+      const employeesResult = await query(`
+        SELECT u.*, d.name as department_name
+        FROM users u
+        LEFT JOIN departments d ON u.department_id = d.id
+        WHERE u.is_active = true AND u.role = 'employee'
+        ORDER BY u.full_name
+      `);
+
+      const employees = employeesResult.rows;
+
+      if (employees.length === 0) {
+        return {
+          success: false,
+          message: 'No active employees found',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Generate payroll records for each employee
+      const payrollRecords = [];
+      console.log(`Processing ${employees.length} employees for payroll regeneration`);
+      
+      for (const employee of employees) {
+        try {
+          console.log(`Processing employee: ${employee.full_name} (${employee.id}) - Salary: ${employee.monthly_salary}`);
+          // Get attendance data for the period
+          const attendanceResult = await query(`
+            SELECT 
+              COALESCE(SUM(total_hours_worked), 0) as total_worked_hours
+            FROM attendance_records 
+            WHERE user_id = $1 
+            AND date BETWEEN $2 AND $3
+            AND status IN ('present', 'half_day')
+          `, [employee.id, period.start_date, period.end_date]);
+
+          const attendance = attendanceResult.rows[0];
+          const totalWorkedHours = Number(attendance.total_worked_hours) || 0;
+          const totalOvertimeHours = 0; // No overtime tracking in current schema
+          const totalHours = totalWorkedHours + totalOvertimeHours;
+
+          // Calculate payroll
+          const monthlySalary = Number(employee.monthly_salary) || 0;
+          const monthlyWorkingHours = this.calculateWorkingHours(period.start_date, period.end_date);
+          const grossPay = monthlySalary > 0 ? (totalHours / monthlyWorkingHours) * monthlySalary : 0;
+
+          // Skip employees without salary
+          if (monthlySalary <= 0) {
+            console.log(`Skipping employee ${employee.full_name} - no salary set`);
+            continue;
+          }
+
+          // Get benefits and deductions
+          const benefitsResult = await payrollBenefitService.getEmployeeBenefitsForPayroll(employee.id);
+          const deductionsResult = await payrollDeductionService.getEmployeeDeductionsForPayroll(employee.id);
+          
+          const totalBenefits = benefitsResult.totalBenefits;
+          
+          // Calculate actual deduction amounts based on remaining balances
+          const actualDeductionsResult = await this.calculateActualDeductions(employee.id, deductionsResult.deductions);
+          const totalDeductions = actualDeductionsResult.totalDeductions;
+
+          const netPay = grossPay + totalBenefits - totalDeductions;
+
+          // Create payroll record
+          const recordResult = await payrollRecordService.createPayrollRecord({
+            payroll_period_id: periodId,
+            user_id: employee.id,
+            employee_name: employee.full_name,
+            employee_id_number: employee.employee_id || '',
+            department_name: employee.department_name || 'No Department',
+            monthly_salary: monthlySalary,
+            total_worked_hours: totalWorkedHours,
+            total_overtime_hours: totalOvertimeHours,
+            total_hours: totalHours,
+            gross_pay: grossPay,
+            total_benefits: totalBenefits,
+            total_deductions: totalDeductions,
+            net_pay: netPay,
+            department_head_id: undefined
+          });
+
+          if (recordResult.success) {
+            console.log(`Created payroll record for ${employee.full_name}: Gross=${grossPay}, Net=${netPay}`);
+            payrollRecords.push(recordResult.data);
+            
+            // Create detailed payroll benefits
+            if (recordResult.data) {
+              for (const benefit of benefitsResult.benefits) {
+                await payrollBenefitService.createPayrollBenefit(
+                  recordResult.data.id,
+                  benefit.id,
+                  benefit.benefit_name,
+                  benefit.benefit_category,
+                  benefit.benefit_amount
+                );
+              }
+
+              // Create detailed payroll deductions with actual amounts
+              for (const deduction of actualDeductionsResult.deductions) {
+                if (deduction.actual_amount > 0) {
+                  await payrollDeductionService.createPayrollDeduction(
+                    recordResult.data.id,
+                    deduction.id,
+                    deduction.deduction_name,
+                    deduction.deduction_category,
+                    deduction.actual_amount
+                  );
+
+                  // Create deduction payment record and update remaining balance
+                  await this.createDeductionPayment(
+                    deduction.employee_deduction_id,
+                    periodId,
+                    deduction.actual_amount,
+                    period.end_date
+                  );
+                }
+              }
+            }
+          } else {
+            console.error(`Failed to create payroll record for ${employee.full_name}:`, recordResult.message);
+          }
+        } catch (error) {
+          console.error(`Error processing employee ${employee.full_name}:`, error);
+        }
+      }
+
+      // Update period status
+      await query(
+        'UPDATE payroll_periods SET status = $1, updated_at = NOW() WHERE id = $2',
+        ['processing', periodId]
+      );
+
+      // Create payroll history record
+      await this.createPayrollHistoryRecord(periodId, 'generated', createdBy, 'Payroll generated successfully');
+
+      return {
+        success: true,
+        data: {
+          id: periodId,
+          period_name: period.period_name,
+          start_date: period.start_date,
+          end_date: period.end_date,
+          total_working_days: period.total_working_days,
+          total_working_hours: period.total_working_hours,
+          status: 'processing',
+          generated_at: new Date(),
+          completed_at: undefined,
+          created_by: createdBy,
+          created_at: period.created_at,
+          updated_at: new Date()
+        },
+        message: `Payroll regenerated successfully for ${payrollRecords.length} employees`,
+        timestamp: new Date().toISOString()
+      };
+
+    } catch (error) {
+      console.error('Error in regeneratePayrollForPeriod:', error);
+      return {
+        success: false,
+        message: 'Failed to regenerate payroll',
+        timestamp: new Date().toISOString()
+      };
+    }
+  }
+
+  /**
+   * Create deduction payment record and update remaining balance
+   */
+  private async createDeductionPayment(
+    employeeDeductionId: string,
+    payrollPeriodId: string,
+    paymentAmount: number,
+    paymentDate: string
+  ): Promise<void> {
+    try {
+      // Get current remaining balance
+      const currentBalanceResult = await query(
+        'SELECT remaining_balance FROM employee_deductions WHERE id = $1',
+        [employeeDeductionId]
+      );
+
+      if (currentBalanceResult.rows.length === 0) {
+        console.error(`Employee deduction not found: ${employeeDeductionId}`);
+        return;
+      }
+
+      const currentBalance = Number(currentBalanceResult.rows[0].remaining_balance);
+      
+      // Only deduct if there's a remaining balance
+      if (currentBalance <= 0) {
+        console.log(`Skipping deduction payment - no remaining balance for employee deduction: ${employeeDeductionId}`);
+        return;
+      }
+
+      // Calculate actual payment amount (minimum of requested amount and remaining balance)
+      const actualPaymentAmount = Math.min(paymentAmount, currentBalance);
+      const newBalance = currentBalance - actualPaymentAmount;
+
+      // Create deduction payment record
+      await query(
+        `INSERT INTO deduction_payments (
+          employee_deduction_id, payroll_period_id, payment_amount, payment_date, remaining_balance_after
+        ) VALUES ($1, $2, $3, $4, $5)`,
+        [employeeDeductionId, payrollPeriodId, actualPaymentAmount, paymentDate, newBalance]
+      );
+
+      // Update remaining balance in employee_deductions
+      await query(
+        'UPDATE employee_deductions SET remaining_balance = $1, last_payment_date = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3',
+        [newBalance, paymentDate, employeeDeductionId]
+      );
+
+      console.log(`Created deduction payment: ${paymentAmount}, New balance: ${newBalance}`);
+
+    } catch (error) {
+      console.error('Error creating deduction payment:', error);
+    }
+  }
+
+  /**
+   * Calculate actual deduction amounts based on remaining balances
+   */
+  private async calculateActualDeductions(userId: string, deductions: any[]): Promise<{ totalDeductions: number; deductions: any[] }> {
+    try {
+      const actualDeductions = [];
+      let totalDeductions = 0;
+
+      for (const deduction of deductions) {
+        // Get current remaining balance for this deduction
+        const balanceResult = await query(
+          'SELECT remaining_balance FROM employee_deductions WHERE id = $1',
+          [deduction.employee_deduction_id]
+        );
+
+        if (balanceResult.rows.length === 0) {
+          console.log(`Employee deduction not found: ${deduction.employee_deduction_id}`);
+          continue;
+        }
+
+        const remainingBalance = Number(balanceResult.rows[0].remaining_balance);
+        const monthlyDeduction = Number(deduction.deduction_amount);
+        
+        // Calculate actual deduction amount (minimum of monthly deduction and remaining balance)
+        const actualAmount = remainingBalance > 0 ? Math.min(monthlyDeduction, remainingBalance) : 0;
+        
+        actualDeductions.push({
+          ...deduction,
+          actual_amount: actualAmount,
+          remaining_balance: remainingBalance
+        });
+
+        totalDeductions += actualAmount;
+      }
+
+      return {
+        totalDeductions,
+        deductions: actualDeductions
+      };
+
+    } catch (error) {
+      console.error('Error calculating actual deductions:', error);
+      return {
+        totalDeductions: 0,
+        deductions: []
+      };
+    }
+  }
+
+  /**
+   * Create payroll history record for audit trail
+   */
+  private async createPayrollHistoryRecord(
+    payrollPeriodId: string,
+    action: string,
+    performedBy: string,
+    notes?: string
+  ): Promise<void> {
+    try {
+      await query(
+        `INSERT INTO payroll_history (
+          payroll_period_id, action, performed_by, notes
+        ) VALUES ($1, $2, $3, $4)`,
+        [payrollPeriodId, action, performedBy, notes || '']
+      );
+    } catch (error) {
+      console.error('Error creating payroll history record:', error);
+    }
   }
 }
 

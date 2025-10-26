@@ -83,14 +83,18 @@ export function calculateGracePeriodDeduction(loginTime: number, sessionStart: n
   // Calculate how many grace periods exceeded
   const timeAfterStart = loginTime - sessionStart;
   
+  // If within grace period (first 15 minutes), no deduction
   if (timeAfterStart <= gracePeriodHours) {
     return 0; // No deduction
   }
   
-  // Calculate deduction: 1 hour for every 15-minute grace period exceeded
-  // Applied per hour, not per session
-  const deductionHours = Math.ceil(timeAfterStart);
-  return Math.min(deductionHours, WORKING_HOURS.MAX_SESSION_HOURS);
+  // If late but exceeded grace period, apply 1 hour deduction
+  // This is a single 1-hour deduction regardless of how late the employee is
+  // Example: Clock-in at 8:16 AM → 1 hour deduction (exceeded grace period)
+  // Example: Clock-in at 9:30 AM → 1 hour deduction (exceeded grace period)
+  
+  // Always apply exactly 1 hour deduction if grace period is exceeded
+  return 1;
 }
 
 /**
@@ -99,29 +103,96 @@ export function calculateGracePeriodDeduction(loginTime: number, sessionStart: n
  * @param logoutTime Logout time in decimal hours
  * @param sessionStart Session start time in decimal hours
  * @param sessionEnd Session end time in decimal hours
+ * @param session Session type ('morning' or 'afternoon')
  * @returns Object with hours worked and late deduction
  */
 export function calculateSessionHours(
   loginTime: number,
   logoutTime: number,
   sessionStart: number,
-  sessionEnd: number
+  sessionEnd: number,
+  session: 'morning' | 'afternoon' = 'morning'
 ): { hoursWorked: number; lateDeduction: number } {
+  
+  console.log(`calculateSessionHours called - Session: ${session}, Login: ${loginTime}, Logout: ${logoutTime}`);
   
   // Calculate late deduction
   const lateDeduction = calculateGracePeriodDeduction(loginTime, sessionStart);
+  console.log(`Late deduction calculated for ${session}: ${lateDeduction} hours`);
   
-  // Effective start time (after grace period deduction)
-  const effectiveStartTime = sessionStart + lateDeduction;
+  // Check for missing logout penalty (morning session)
+  if (session === 'morning' && !logoutTime) {
+    console.log(`Morning session: No logout time - returning 0 hours`);
+    // If no logout before 1:00 PM (afternoon session starts at 13.0), lose entire 4 hours
+    return {
+      hoursWorked: 0,
+      lateDeduction: 0
+    };
+  }
+  
+  // If no logout time, don't give hours
+  if (!logoutTime) {
+    console.log(`Session ${session}: No logout time - returning 0 hours`);
+    return {
+      hoursWorked: 0,
+      lateDeduction: lateDeduction
+    };
+  }
+  
+  // Morning logout must be before 1:00 PM (afternoon session starts at 13.0)
+  // Allow logout up to but not including 13.0 (1:00 PM)
+  if (session === 'morning' && logoutTime >= 13.0) {
+    console.log(`Morning session: Logout time ${logoutTime} is at or after 1:00 PM - applying penalty`);
+    // Logout is at or after 1:00 PM, don't give hours (penalty)
+    return {
+      hoursWorked: 0,
+      lateDeduction: lateDeduction
+    };
+  }
+  
+  // Check for reasonable logout time (not before 12:00 PM for morning, which would be suspiciously early)
+  if (session === 'morning' && logoutTime < 12.0 && logoutTime > loginTime) {
+    console.log(`Morning session: Early logout at ${logoutTime} (${logoutTime - loginTime} hours worked)`);
+    // Allow early logout - employee gets credit for hours worked
+  }
   
   // Calculate actual hours worked
-  const actualStartTime = Math.max(effectiveStartTime, loginTime);
-  const actualEndTime = Math.min(sessionEnd, logoutTime);
+  // Start time is the actual login time (after late deduction is applied)
+  // End time for morning: cap at 13.0 (1:00 PM) instead of 12.0 (12:00 PM) to allow proper credit
+  // End time for afternoon: cap at session end (17:00/5:00 PM), not later
+  const actualStartTime = loginTime;
+  const actualEndTime = session === 'morning' 
+    ? Math.min(13.0, logoutTime)  // Allow credit up to 1:00 PM for morning session
+    : Math.min(17.0, logoutTime);  // Cap at 5:00 PM for afternoon session (not 17:59!)
   
-  const hoursWorked = Math.max(0, actualEndTime - actualStartTime);
+  // Calculate hours worked
+  let hoursWorked = Math.max(0, actualEndTime - actualStartTime);
+  
+  // Round to whole hours (always round UP for employee's benefit)
+  hoursWorked = Math.ceil(hoursWorked);
+  
+  // Cap at maximum session hours (4 hours) to prevent exceeding session limits
+  hoursWorked = Math.min(hoursWorked, WORKING_HOURS.MAX_SESSION_HOURS);
+  
+  console.log(`Session hours calculation (${session}):`, {
+    loginTime,
+    logoutTime,
+    sessionStart,
+    sessionEnd,
+    actualStartTime,
+    actualEndTime,
+    hoursBeforeDeduction: hoursWorked,
+    lateDeduction,
+    calculatedHours: actualEndTime - actualStartTime
+  });
+  
+  // Apply late deduction (reduce worked hours by deduction amount)
+  hoursWorked = Math.max(0, hoursWorked - lateDeduction);
+  
+  console.log(`Final hours worked (${session}):`, hoursWorked);
   
   return {
-    hoursWorked: Math.min(hoursWorked, WORKING_HOURS.MAX_SESSION_HOURS - lateDeduction),
+    hoursWorked: hoursWorked,
     lateDeduction
   };
 }
@@ -143,10 +214,17 @@ export function calculateDailyAttendance(attendanceData: DailyAttendanceData): A
       attendanceData.morning.loginTime,
       attendanceData.morning.logoutTime,
       WORKING_HOURS.MORNING_START,
-      WORKING_HOURS.MORNING_END
+      WORKING_HOURS.MORNING_END,
+      'morning'
     );
     morningHoursWorked = morningResult.hoursWorked;
     morningLateDeductionHours = morningResult.lateDeduction;
+    console.log('Morning calculation:', { 
+      login: attendanceData.morning.loginTime, 
+      logout: attendanceData.morning.logoutTime,
+      hoursWorked: morningHoursWorked,
+      lateDeduction: morningLateDeductionHours
+    });
   }
   
   // Calculate afternoon session
@@ -155,15 +233,28 @@ export function calculateDailyAttendance(attendanceData: DailyAttendanceData): A
       attendanceData.afternoon.loginTime,
       attendanceData.afternoon.logoutTime,
       WORKING_HOURS.AFTERNOON_START,
-      WORKING_HOURS.AFTERNOON_END
+      WORKING_HOURS.AFTERNOON_END,
+      'afternoon'
     );
     afternoonHoursWorked = afternoonResult.hoursWorked;
     afternoonLateDeductionHours = afternoonResult.lateDeduction;
+    console.log('Afternoon calculation:', { 
+      login: attendanceData.afternoon.loginTime, 
+      logout: attendanceData.afternoon.logoutTime,
+      hoursWorked: afternoonHoursWorked,
+      lateDeduction: afternoonLateDeductionHours
+    });
   }
   
   // Calculate totals
   const totalHoursWorked = morningHoursWorked + afternoonHoursWorked;
   const totalLateDeductionHours = morningLateDeductionHours + afternoonLateDeductionHours;
+  
+  console.log('Total calculation:', {
+    morningHours: morningHoursWorked,
+    afternoonHours: afternoonHoursWorked,
+    totalHours: totalHoursWorked
+  });
   
   // Determine status
   let status: 'present' | 'late' | 'absent' | 'half_day';

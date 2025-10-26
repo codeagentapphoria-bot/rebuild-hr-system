@@ -31,4 +31,7 @@ router.post('/:id/deny/department-head', jwtAuthMiddleware.requireRole(['departm
 router.post('/:id/approve/hr', jwtAuthMiddleware.requireRole(['hr']), leaveRequestController.approveByHR.bind(leaveRequestController));
 router.post('/:id/deny/hr', jwtAuthMiddleware.requireRole(['hr']), leaveRequestController.denyByHR.bind(leaveRequestController));
 
+// Employee self-service routes
+router.delete('/:id', leaveRequestController.cancelLeaveRequest.bind(leaveRequestController));
+
 export default router;

@@ -15,8 +15,8 @@ const router = Router();
 router.use(jwtAuthMiddleware.authenticate as any);
 
 // ID card generation routes
+router.post('/generate/bulk', jwtAuthMiddleware.requireRole(['hr']), idCardController.generateBulkIDCards.bind(idCardController));
 router.post('/generate/:employeeId', jwtAuthMiddleware.requireRole(['hr', 'department_head']), idCardController.generateIDCard.bind(idCardController));
-router.post('/generate-bulk', jwtAuthMiddleware.requireRole(['hr']), idCardController.generateBulkIDCards.bind(idCardController));
 
 // ID card retrieval routes
 router.get('/employee/:employeeId', idCardController.getIDCardByEmployeeId.bind(idCardController));
@@ -24,5 +24,9 @@ router.get('/', jwtAuthMiddleware.requireRole(['hr']), idCardController.getAllID
 
 // ID card management routes
 router.patch('/deactivate/:employeeId', jwtAuthMiddleware.requireRole(['hr']), idCardController.deactivateIDCard.bind(idCardController));
+
+// ID card download and preview routes
+router.get('/download/:employeeId', idCardController.downloadIDCard.bind(idCardController));
+router.get('/preview/:employeeId', idCardController.previewIDCard.bind(idCardController));
 
 export default router;

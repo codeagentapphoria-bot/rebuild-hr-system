@@ -282,6 +282,113 @@ export class EmployeeLeaveBalanceController {
       next(error);
     }
   }
+
+  /**
+   * Soft delete employee leave balance
+   */
+  async softDeleteEmployeeLeaveBalance(req: AuthMiddlewareRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user || req.user.role !== 'hr') {
+        throw new CustomError('Forbidden: Only HR can delete leave balances', 403);
+      }
+
+      const { id } = req.params;
+      const { deletion_reason } = req.body;
+
+      if (!id) {
+        throw new CustomError('Leave balance ID is required', 400);
+      }
+
+      const result = await employeeLeaveBalanceService.softDeleteEmployeeLeaveBalance(
+        id,
+        req.user.userId,
+        deletion_reason
+      );
+
+      if (!result.success) {
+        throw new CustomError(result.message, 400);
+      }
+
+      res.status(200).json({
+        success: true,
+        message: result.message,
+        data: result.data,
+        timestamp: result.timestamp,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Hard delete employee leave balance
+   */
+  async hardDeleteEmployeeLeaveBalance(req: AuthMiddlewareRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user || req.user.role !== 'hr') {
+        throw new CustomError('Forbidden: Only HR can permanently delete leave balances', 403);
+      }
+
+      const { id } = req.params;
+
+      if (!id) {
+        throw new CustomError('Leave balance ID is required', 400);
+      }
+
+      const result = await employeeLeaveBalanceService.hardDeleteEmployeeLeaveBalance(
+        id,
+        req.user.userId
+      );
+
+      if (!result.success) {
+        throw new CustomError(result.message, 400);
+      }
+
+      res.status(200).json({
+        success: true,
+        message: result.message,
+        data: result.data,
+        timestamp: result.timestamp,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Reactivate employee leave balance
+   */
+  async reactivateEmployeeLeaveBalance(req: AuthMiddlewareRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user || req.user.role !== 'hr') {
+        throw new CustomError('Forbidden: Only HR can reactivate leave balances', 403);
+      }
+
+      const { id } = req.params;
+
+      if (!id) {
+        throw new CustomError('Leave balance ID is required', 400);
+      }
+
+      const result = await employeeLeaveBalanceService.reactivateEmployeeLeaveBalance(
+        id,
+        req.user.userId
+      );
+
+      if (!result.success) {
+        throw new CustomError(result.message, 400);
+      }
+
+      res.status(200).json({
+        success: true,
+        message: result.message,
+        data: result.data,
+        timestamp: result.timestamp,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 // Export singleton instance

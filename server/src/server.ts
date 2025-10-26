@@ -7,6 +7,7 @@
 import app from './app';
 import { config } from './config/environment';
 import { testConnection } from './config/database/connection';
+import { payrollSchedulerService } from './services/payroll-scheduler.service';
 
 const PORT = config.server.port;
 const HOST = config.server.host;
@@ -16,8 +17,11 @@ const HOST = config.server.host;
  */
 async function startServer() {
   try {
+    console.log('🚀 Starting HR Management System Server...');
+    console.log('📋 Environment variables loaded');
+    console.log('🔧 Testing database connection...');
+    
     // Test database connection before starting server
-    console.log('Testing database connection...');
     await testConnection();
     console.log('✅ Database connection successful');
 
@@ -28,6 +32,11 @@ async function startServer() {
       console.log(`🌍 Environment: ${config.server.nodeEnv}`);
       console.log(`📊 Database: ${config.database.name}@${config.database.host}:${config.database.port}`);
       console.log(`⏰ Started at: ${new Date().toISOString()}`);
+      
+      // Start payroll scheduler
+      console.log('🕐 Starting payroll scheduler...');
+      payrollSchedulerService.start();
+      
       console.log('📋 Available endpoints:');
       console.log('  - GET  /health - Health check');
       console.log('  - POST /api/auth/login - User login');
@@ -53,7 +62,12 @@ async function startServer() {
     });
 
   } catch (error) {
-    console.error('❌ Failed to start server:', error);
+    console.error('❌ Failed to start server:');
+    console.error('Error details:', error);
+    if (error instanceof Error) {
+      console.error('Error message:', error.message);
+      console.error('Error stack:', error.stack);
+    }
     process.exit(1);
   }
 }
@@ -63,6 +77,10 @@ async function startServer() {
  */
 function gracefulShutdown(signal: string) {
   console.log(`\n${signal} received, shutting down gracefully...`);
+  
+  // Stop payroll scheduler
+  console.log('⏹️  Stopping payroll scheduler...');
+  payrollSchedulerService.stop();
   
   // Close server
   process.exit(0);

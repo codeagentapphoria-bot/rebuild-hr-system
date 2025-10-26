@@ -33,9 +33,11 @@ export class JWTAuthMiddleware {
       }
 
       // Verify token
+      console.log('Verifying token:', token.substring(0, 20) + '...');
       const tokenResult = jwtService.verifyAccessToken(token);
 
       if (!tokenResult.success) {
+        console.log('Token verification failed:', tokenResult.error);
         res.status(401).json({
           success: false,
           error: {
@@ -47,10 +49,14 @@ export class JWTAuthMiddleware {
         return;
       }
 
+      console.log('Token verified successfully for user:', tokenResult.data?.userId);
+
       // Get user profile
+      console.log('Looking up user profile for userId:', tokenResult.data!.userId);
       const userResult = await userService.getUserProfile(tokenResult.data!.userId);
 
       if (!userResult.success) {
+        console.log('User profile lookup failed:', userResult.error);
         res.status(404).json({
           success: false,
           error: {
@@ -61,6 +67,8 @@ export class JWTAuthMiddleware {
         });
         return;
       }
+
+      console.log('User profile found:', userResult.data?.email);
 
       // Attach user info to request
       req.user = tokenResult.data!;
@@ -172,8 +180,16 @@ export class JWTAuthMiddleware {
    * Middleware to check if user has specific role
    */
   requireRole = (roles: string | string[]) => {
-    return (req: AuthMiddlewareRequest, res: Response, next: NextFunction): void => {
+    return async (req: AuthMiddlewareRequest, res: Response, next: NextFunction): Promise<void> => {
       try {
+        // First authenticate the user
+        await this.authenticate(req, res, () => {});
+        
+        // Check if authentication failed (response already sent)
+        if (res.headersSent) {
+          return;
+        }
+        
         if (!req.user) {
           res.status(401).json({
             success: false,
@@ -206,11 +222,13 @@ export class JWTAuthMiddleware {
       } catch (error) {
         console.error('Role check error:', error);
         
-        res.status(500).json({
-          success: false,
-          message: 'Authorization service error',
-          timestamp: new Date().toISOString()
-        });
+        if (!res.headersSent) {
+          res.status(500).json({
+            success: false,
+            message: 'Authorization service error',
+            timestamp: new Date().toISOString()
+          });
+        }
       }
     };
   };

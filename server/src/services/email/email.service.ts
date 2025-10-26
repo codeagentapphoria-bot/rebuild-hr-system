@@ -590,6 +590,159 @@ export class EmailService {
       `
     };
   }
+
+  /**
+   * Send user account setup email
+   */
+  async sendUserSetupEmail(data: {
+    userEmail: string;
+    userName: string;
+    userRole: string;
+    setupToken: string;
+    setupUrl: string;
+  }): Promise<boolean> {
+    const template = this.getUserSetupTemplate(data);
+    
+    return await this.sendEmail({
+      to: data.userEmail,
+      subject: template.subject,
+      html: template.html,
+      text: template.text
+    });
+  }
+
+  /**
+   * Get user setup email template
+   */
+  private getUserSetupTemplate(data: {
+    userEmail: string;
+    userName: string;
+    userRole: string;
+    setupToken: string;
+    setupUrl: string;
+  }): EmailTemplate {
+    const roleDisplay = data.userRole === 'department_head' ? 'Department Head' : 'Employee';
+    
+    return {
+      subject: `Welcome to HR Management System - Account Setup Required`,
+      html: `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title>Account Setup</title>
+          <style>
+            body { font-family: Arial, sans-serif; line-height: 1.6; color: #0F0F0F; background: #FAF9EE; }
+            .container { max-width: 600px; margin: 0 auto; padding: 20px; background: white; border-radius: 8px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); }
+            .header { background: #181C14; color: #FAF9EE; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
+            .header h1 { color: #FAF9EE !important; }
+            .header p { color: #FAF9EE !important; }
+            .content { background: white; padding: 30px; border-radius: 0 0 8px 8px; }
+            .button { display: inline-block; background: #181C14; color: #FAF9EE !important; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin: 20px 0; font-weight: bold; }
+            .footer { text-align: center; margin-top: 30px; color: #6B7280; font-size: 14px; }
+            .warning { background: #FEF3C7; border: 1px solid #F59E0B; padding: 15px; border-radius: 6px; margin: 20px 0; color: #92400E; }
+            h1, h2, h3 { color: #0F0F0F; }
+            p { color: #0F0F0F; }
+            .button:hover { background: #374151; color: #FAF9EE !important; }
+            .content h2 { color: #181C14; }
+            .content h3 { color: #181C14; }
+            a { color: inherit !important; text-decoration: none !important; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="header">
+              <h1>Welcome to TITO HR Management System</h1>
+              <p>Account Setup Required</p>
+            </div>
+            <div class="content">
+              <h2>Hello ${data.userName}!</h2>
+              <p>Your ${roleDisplay} account has been created in our HR Management System. To complete your account setup, please follow the steps below:</p>
+              
+              <div class="warning">
+                <strong>⚠️ Important:</strong> You must complete your account setup within 7 days. After this period, your setup link will expire.
+              </div>
+              
+              <h3>Setup Instructions:</h3>
+              <ol>
+                <li>Click the "Complete Account Setup" button below</li>
+                <li>Create a secure password for your account</li>
+                <li>Verify your account information</li>
+                <li>Start using the HR Management System</li>
+              </ol>
+              
+              <div style="text-align: center;">
+                <a href="${data.setupUrl}?token=${data.setupToken}" class="button">Complete Account Setup</a>
+              </div>
+              
+              <p><strong>Alternative Setup Link:</strong><br>
+              <a href="${data.setupUrl}?token=${data.setupToken}">${data.setupUrl}?token=${data.setupToken}</a></p>
+              
+              <h3>What's Next?</h3>
+              <p>Once you complete your account setup, you'll be able to:</p>
+              <ul>
+                ${data.userRole === 'department_head' ? `
+                <li>View and manage your department</li>
+                <li>Approve leave requests from your team</li>
+                <li>Review attendance records</li>
+                <li>Access department reports</li>
+                ` : `
+                <li>View your personal dashboard</li>
+                <li>Submit leave requests</li>
+                <li>Check your attendance records</li>
+                <li>View your payroll information</li>
+                `}
+              </ul>
+              
+              <p>If you have any questions or need assistance, please contact your HR department.</p>
+            </div>
+            <div class="footer">
+              <p>This is an automated message from the TITO HR Management System.</p>
+              <p>Please do not reply to this email.</p>
+            </div>
+          </div>
+        </body>
+        </html>
+      `,
+      text: `
+        Welcome to HR Management System - Account Setup Required
+        
+        Hello ${data.userName}!
+        
+        Your ${roleDisplay} account has been created in our HR Management System. To complete your account setup, please follow the steps below:
+        
+        ⚠️ Important: You must complete your account setup within 7 days. After this period, your setup link will expire.
+        
+        Setup Instructions:
+        1. Click the setup link below
+        2. Create a secure password for your account
+        3. Verify your account information
+        4. Start using the HR Management System
+        
+        Setup Link: ${data.setupUrl}?token=${data.setupToken}
+        
+        What's Next?
+        Once you complete your account setup, you'll be able to:
+        ${data.userRole === 'department_head' ? `
+        - View and manage your department
+        - Approve leave requests from your team
+        - Review attendance records
+        - Access department reports
+        ` : `
+        - View your personal dashboard
+        - Submit leave requests
+        - Check your attendance records
+        - View your payroll information
+        `}
+        
+        If you have any questions or need assistance, please contact your HR department.
+        
+        This is an automated message from the HR Management System.
+        Please do not reply to this email.
+      `
+    };
+  }
 }
 
 // Export singleton instance

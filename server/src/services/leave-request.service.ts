@@ -100,10 +100,14 @@ export class LeaveRequestService {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       
-      // Check if this is sick leave (unlimited leave type)
+      // Check if this is sick leave or emergency leave (unlimited leave types that allow short notice)
       const isSickLeave = leaveType.is_unlimited && leaveType.name.toLowerCase().includes('sick');
+      const isEmergencyLeave = leaveType.name.toLowerCase().includes('emergency');
       
-      if (!isSickLeave) {
+      // Both sick leave and emergency leave can be requested without 1 week advance notice
+      const allowsShortNotice = isSickLeave || isEmergencyLeave;
+      
+      if (!allowsShortNotice) {
         // Check if request is for future dates
         if (startDate < today) {
           return {
@@ -113,23 +117,24 @@ export class LeaveRequestService {
           };
         }
         
-        // Check advance notice requirement (1 week)
+        // Check advance notice requirement (1 week) for non-emergency leave
         const oneWeekFromNow = new Date();
         oneWeekFromNow.setDate(oneWeekFromNow.getDate() + 7);
         
         if (startDate < oneWeekFromNow) {
           return {
             success: false,
-            message: 'Leave requests require 1 week advance notice (except sick leave)',
+            message: 'Leave requests require 1 week advance notice (except emergency and sick leave)',
             timestamp: new Date().toISOString()
           };
         }
       } else {
-        // For sick leave, allow same-day requests but not past dates
+        // For sick leave and emergency leave, allow same-day requests but not past dates
         if (startDate < today) {
+          const leaveTypeName = isSickLeave ? 'Sick' : 'Emergency';
           return {
             success: false,
-            message: 'Sick leave requests cannot be made for past dates',
+            message: `${leaveTypeName} leave requests cannot be made for past dates`,
             timestamp: new Date().toISOString()
           };
         }
@@ -690,16 +695,45 @@ export class LeaveRequestService {
     comments?: string
   ): Promise<LeaveRequestResponse> {
     try {
-      // Check if request exists and is approved by department head
-      const existingRequest = await query(
-        'SELECT * FROM leave_requests WHERE id = $1 AND status = $2',
-        [requestId, 'approved_department_head']
+      // Check if request exists
+      const checkRequest = await query(
+        'SELECT * FROM leave_requests WHERE id = $1',
+        [requestId]
       );
 
-      if (existingRequest.rows.length === 0) {
+      if (checkRequest.rows.length === 0) {
         return {
           success: false,
-          message: 'Leave request not found or not approved by department head',
+          message: 'Leave request not found',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      const existingRequest = checkRequest.rows[0];
+
+      // Check if already approved by HR
+      if (existingRequest.status === 'approved_hr') {
+        return {
+          success: false,
+          message: 'Leave request has already been approved by HR',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Check if denied by department head
+      if (existingRequest.status === 'denied_department_head') {
+        return {
+          success: false,
+          message: 'Cannot approve leave request that was denied by department head',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Check if approved by department head
+      if (existingRequest.status !== 'approved_department_head') {
+        return {
+          success: false,
+          message: `Leave request must be approved by department head first. Current status: ${existingRequest.status}`,
           timestamp: new Date().toISOString()
         };
       }
@@ -856,6 +890,75 @@ export class LeaveRequestService {
       return {
         success: false,
         message: 'Failed to deny leave request',
+        timestamp: new Date().toISOString()
+      };
+    }
+  }
+
+  /**
+   * Cancel leave request (employee self-service) - Hard Delete
+   */
+  async cancelLeaveRequest(id: string, cancelled_by: string): Promise<LeaveRequestResponse> {
+    try {
+      // Check if leave request exists and belongs to the user
+      const checkResult = await query(
+        'SELECT id, user_id, status FROM leave_requests WHERE id = $1',
+        [id]
+      );
+
+      if (checkResult.rows.length === 0) {
+        return {
+          success: false,
+          message: 'Leave request not found',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      const leaveRequest = checkResult.rows[0];
+
+      // Check if the user is the owner of the leave request
+      if (leaveRequest.user_id !== cancelled_by) {
+        return {
+          success: false,
+          message: 'You can only cancel your own leave requests',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Check if the leave request can be cancelled (only pending requests)
+      if (leaveRequest.status === 'approved_hr') {
+        return {
+          success: false,
+          message: 'Cannot cancel an approved leave request. Please contact HR.',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Hard delete the leave request
+      const deleteResult = await query(
+        'DELETE FROM leave_requests WHERE id = $1 RETURNING id',
+        [id]
+      );
+
+      if (deleteResult.rows.length === 0) {
+        return {
+          success: false,
+          message: 'Failed to cancel leave request',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      return {
+        success: true,
+        message: 'Leave request cancelled successfully',
+        timestamp: new Date().toISOString()
+      };
+
+    } catch (error) {
+      console.error('Error in cancelLeaveRequest:', error);
+      return {
+        success: false,
+        message: 'Failed to cancel leave request',
         timestamp: new Date().toISOString()
       };
     }

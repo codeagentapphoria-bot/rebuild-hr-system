@@ -1,0 +1,119 @@
+---
+globs: *.ts,*.tsx
+description: Database schema alignment rules for frontend forms and components
+---
+
+# Database Schema Alignment Rules
+
+## Critical Schema Alignment Requirements
+When creating forms, ALL fields must match the database schema exactly from [01_initial_schema_documentation_aligned.sql](mdc:server/database/schemas/01_initial_schema_documentation_aligned.sql).
+
+## Key Table Fields
+
+### User Table Fields (users)
+```typescript
+interface UserFormData {
+  email: string;                    // VARCHAR(255) NOT NULL UNIQUE
+  password: string;                // VARCHAR(255) NOT NULL (for registration)
+  full_name: string;               // VARCHAR(255) NOT NULL
+  position: string;                // VARCHAR(255) - Employee position
+  gender: 'male' | 'female';       // VARCHAR(10) - for gender-specific leave types
+  role: 'hr' | 'department_head' | 'employee'; // VARCHAR(20) NOT NULL
+  department_id: string;           // UUID REFERENCES departments(id)
+  employee_id: string;             // VARCHAR(50) UNIQUE - Only for employees (EMP-YEAR-0000001)
+  monthly_salary: number;          // DECIMAL(12,2) - Only for employees
+  is_active: boolean;             // BOOLEAN DEFAULT TRUE
+}
+```
+
+### Department Table Fields (departments)
+```typescript
+interface DepartmentFormData {
+  name: string;                    // VARCHAR(100) NOT NULL UNIQUE
+  description: string;             // TEXT
+}
+```
+
+### Attendance Records Fields (attendance_records)
+```typescript
+interface AttendanceRecord {
+  user_id: string;                // UUID NOT NULL
+  date: string;                    // DATE NOT NULL
+  morning_login_time: string;      // TIME
+  morning_logout_time: string;     // TIME
+  morning_hours_worked: number;    // DECIMAL(4,2) DEFAULT 0
+  morning_late_deduction_hours: number; // DECIMAL(4,2) DEFAULT 0
+  afternoon_login_time: string;   // TIME
+  afternoon_logout_time: string;  // TIME
+  afternoon_hours_worked: number;  // DECIMAL(4,2) DEFAULT 0
+  afternoon_late_deduction_hours: number; // DECIMAL(4,2) DEFAULT 0
+  total_hours_worked: number;      // DECIMAL(4,2) DEFAULT 0
+  total_late_deduction_hours: number; // DECIMAL(4,2) DEFAULT 0
+  status: 'present' | 'absent' | 'late' | 'half_day' | 'on_leave'; // VARCHAR(20)
+  leave_request_id: string;       // UUID
+  leave_type_name: string;        // VARCHAR(100)
+  notes: string;                   // TEXT
+}
+```
+
+### Leave Request Fields (leave_requests)
+```typescript
+interface LeaveRequestFormData {
+  user_id: string;                 // UUID NOT NULL
+  leave_type_id: string;           // UUID NOT NULL
+  start_date: string;              // DATE NOT NULL
+  end_date: string;                // DATE NOT NULL
+  total_days: number;              // INTEGER NOT NULL
+  reason: string;                  // TEXT NOT NULL
+  status: 'pending_department_head' | 'approved_department_head' | 'approved_hr' | 'denied_department_head' | 'denied_hr';
+  department_head_comments: string; // TEXT
+  hr_comments: string;            // TEXT
+}
+```
+
+### Payroll Record Fields (payroll_records)
+```typescript
+interface PayrollRecord {
+  payroll_period_id: string;       // UUID NOT NULL
+  user_id: string;                 // UUID NOT NULL
+  employee_name: string;           // VARCHAR(255) NOT NULL
+  employee_id_number: string;      // VARCHAR(50) NOT NULL
+  department_name: string;          // VARCHAR(255) NOT NULL
+  monthly_salary: number;          // DECIMAL(12,2) NOT NULL
+  total_worked_hours: number;     // DECIMAL(5,2) DEFAULT 0
+  total_overtime_hours: number;    // DECIMAL(5,2) DEFAULT 0
+  total_hours: number;            // DECIMAL(5,2) NOT NULL
+  gross_pay: number;              // DECIMAL(12,2) NOT NULL
+  total_benefits: number;         // DECIMAL(10,2) DEFAULT 0
+  total_deductions: number;        // DECIMAL(10,2) DEFAULT 0
+  net_pay: number;                // DECIMAL(12,2) NOT NULL
+  status: 'pending' | 'approved_by_department' | 'approved_by_hr' | 'distributed';
+}
+```
+
+## Validation Rules
+- All NOT NULL database fields must be required in forms
+- Use Zod schemas that match backend validation exactly
+- Implement client-side validation before API calls
+
+## Form Implementation Standards
+```typescript
+// Zod Schema Example
+const userRegistrationSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(8),
+  full_name: z.string().min(1),
+  position: z.string().min(1),
+  gender: z.enum(['male', 'female']).optional(),
+  role: z.enum(['hr', 'department_head', 'employee']),
+  department_id: z.string().uuid(),
+  employee_id: z.string().optional(),
+  monthly_salary: z.number().positive().optional(),
+});
+```
+
+## Error Handling
+- Display field-specific validation errors
+- Show server-side validation errors
+- Handle network errors gracefully
+- Show success messages for successful operations

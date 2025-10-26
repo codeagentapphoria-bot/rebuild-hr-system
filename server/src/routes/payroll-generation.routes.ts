@@ -25,6 +25,28 @@ router.post(
 );
 
 /**
+ * @route POST /api/payroll/generate/trigger
+ * @desc Manually trigger payroll generation (for testing)
+ * @access HR only
+ */
+router.post(
+  '/generate/trigger',
+  jwtAuthMiddleware.requireRole(['hr']),
+  payrollGenerationController.triggerPayrollGeneration.bind(payrollGenerationController)
+);
+
+/**
+ * @route GET /api/payroll/generate/scheduler/status
+ * @desc Get payroll scheduler status
+ * @access HR only
+ */
+router.get(
+  '/generate/scheduler/status',
+  jwtAuthMiddleware.requireRole(['hr']),
+  payrollGenerationController.getSchedulerStatus.bind(payrollGenerationController)
+);
+
+/**
  * @route GET /api/payroll/generate/status/:periodId
  * @desc Get payroll generation status
  * @access HR, Department Head
@@ -77,6 +99,72 @@ router.post(
   '/distribute/:periodId',
   jwtAuthMiddleware.requireRole(['hr']),
   payrollGenerationController.distributePayroll.bind(payrollGenerationController)
+);
+
+/**
+ * @route POST /api/payroll/reprocess/:periodId
+ * @desc Reprocess payroll for a period
+ * @access HR only
+ */
+router.post(
+  '/reprocess/:periodId',
+  jwtAuthMiddleware.requireRole(['hr']),
+  payrollGenerationController.reprocessPayrollPeriod.bind(payrollGenerationController)
+);
+
+/**
+ * @route POST /api/payroll/send-for-review/:periodId
+ * @desc Send payroll for department review
+ * @access HR only
+ */
+router.post(
+  '/send-for-review/:periodId',
+  jwtAuthMiddleware.requireRole(['hr']),
+  payrollGenerationController.sendPayrollForReview.bind(payrollGenerationController)
+);
+
+/**
+ * @route GET /api/payroll/department-approval-status/:periodId
+ * @desc Get department approval status for a payroll period
+ * @access HR only
+ */
+router.get(
+  '/department-approval-status/:periodId',
+  jwtAuthMiddleware.requireRole(['hr']),
+  payrollGenerationController.getDepartmentApprovalStatus.bind(payrollGenerationController)
+);
+
+/**
+ * @route POST /api/payroll/approve/:periodId
+ * @desc HR approves payroll period (final approval)
+ * @access HR only
+ */
+router.post(
+  '/approve/:periodId',
+  jwtAuthMiddleware.requireRole(['hr']),
+  payrollGenerationController.approvePayrollPeriod.bind(payrollGenerationController)
+);
+
+/**
+ * @route POST /api/payroll/distribute/:periodId
+ * @desc Distribute payroll to employees
+ * @access HR only
+ */
+router.post(
+  '/distribute/:periodId',
+  jwtAuthMiddleware.requireRole(['hr']),
+  payrollGenerationController.distributePayroll.bind(payrollGenerationController)
+);
+
+/**
+ * @route POST /api/payroll/complete/:periodId
+ * @desc Complete payroll period (final step)
+ * @access HR only
+ */
+router.post(
+  '/complete/:periodId',
+  jwtAuthMiddleware.requireRole(['hr']),
+  payrollGenerationController.completePayrollPeriod.bind(payrollGenerationController)
 );
 
 export default router;

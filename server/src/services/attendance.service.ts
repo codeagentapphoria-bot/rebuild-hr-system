@@ -27,6 +27,26 @@ import {
 
 export class AttendanceService {
   /**
+   * Helper function to convert Date to local date string (YYYY-MM-DD)
+   */
+  private getLocalDateString(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  /**
+   * Helper function to convert Date to local time string (HH:MM:SS)
+   */
+  private getLocalTimeString(date: Date): string {
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    const seconds = String(date.getSeconds()).padStart(2, '0');
+    return `${hours}:${minutes}:${seconds}`;
+  }
+
+  /**
    * Clock in for a specific session
    */
   async clockIn(data: AttendanceClockInRequest): Promise<AttendanceResponse> {
@@ -42,8 +62,11 @@ export class AttendanceService {
         };
       }
 
-      const date = timestamp.toISOString().split('T')[0];
-      const time = timestamp.toISOString().split('T')[1].split('.')[0];
+      // Use local time (not UTC)
+      const date = this.getLocalDateString(timestamp);
+      const time = this.getLocalTimeString(timestamp);
+      
+      console.log('ClockIn - Session:', session, 'Date:', date, 'Time:', time, 'Full timestamp:', timestamp);
 
       // Check if attendance record exists for this date
       const existingRecord = await query(
@@ -132,8 +155,11 @@ export class AttendanceService {
         };
       }
 
-      const date = timestamp.toISOString().split('T')[0];
-      const time = timestamp.toISOString().split('T')[1].split('.')[0];
+      // Use local time (not UTC)
+      const date = this.getLocalDateString(timestamp);
+      const time = this.getLocalTimeString(timestamp);
+      
+      console.log('ClockOut - Session:', session, 'Date:', date, 'Time:', time, 'Full timestamp:', timestamp);
 
       // Check if attendance record exists for this date
       const existingRecord = await query(
@@ -315,12 +341,36 @@ export class AttendanceService {
   /**
    * Get attendance records for a specific user within a date range
    */
-  async getAttendanceRecords(user_id: string, start_date: string, end_date: string): Promise<AttendancesResponse> {
+  async getAttendanceRecords(user_id: string, start_date: string, end_date: string, department_id?: string): Promise<AttendancesResponse> {
     try {
-      const result = await query(
-        'SELECT * FROM attendance_records WHERE user_id = $1 AND date BETWEEN $2 AND $3 ORDER BY date DESC',
-        [user_id, start_date, end_date]
-      );
+      let queryText = '';
+      let params: any[] = [];
+
+      if (department_id) {
+        // If department_id is provided, get records for all users in that department
+        queryText = `
+          SELECT ar.*, u.full_name, u.employee_id, d.name as department_name
+          FROM attendance_records ar
+          JOIN users u ON ar.user_id = u.id
+          LEFT JOIN departments d ON u.department_id = d.id
+          WHERE u.department_id = $1 AND ar.date BETWEEN $2 AND $3 
+          ORDER BY ar.date DESC, u.full_name ASC
+        `;
+        params = [department_id, start_date, end_date];
+      } else {
+        // If no department_id, get records for the specific user
+        queryText = `
+          SELECT ar.*, u.full_name, u.employee_id, d.name as department_name
+          FROM attendance_records ar
+          JOIN users u ON ar.user_id = u.id
+          LEFT JOIN departments d ON u.department_id = d.id
+          WHERE ar.user_id = $1 AND ar.date BETWEEN $2 AND $3 
+          ORDER BY ar.date DESC
+        `;
+        params = [user_id, start_date, end_date];
+      }
+
+      const result = await query(queryText, params);
 
       return {
         success: true,
@@ -353,6 +403,8 @@ export class AttendanceService {
          ORDER BY ar.date DESC, u.full_name ASC`,
         [start_date, end_date]
       );
+
+      console.log('getAllAttendanceRecords - Sample record:', result.rows[0]);
 
       return {
         success: true,

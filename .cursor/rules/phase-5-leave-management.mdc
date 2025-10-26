@@ -1,0 +1,88 @@
+---
+description: Phase 5 - Leave Management System implementation
+---
+
+# Phase 5: Leave Management System
+
+## 🎯 IMPLEMENTATION GOALS
+
+### Leave Type Management
+- Leave type CRUD operations
+- Gender-specific leave types
+- Unlimited/limited leave configuration
+- Leave type analytics
+
+### Leave Request Workflow
+- Employee leave request submission
+- Department head approval workflow
+- HR approval workflow
+- Leave balance tracking
+
+### Leave Balance Management
+- Annual leave balance reset
+- Manual balance addition
+- Leave usage tracking
+- Balance analytics
+
+### Leave Analytics
+- Leave usage reports
+- Department leave patterns
+- Leave balance summaries
+- Approval workflow analytics
+
+## 📋 IMPLEMENTATION CHECKLIST
+
+### Leave Type Management
+- [ ] Leave type list with search/filter
+- [ ] Create leave type form
+- [ ] Edit leave type form
+- [ ] Delete leave type confirmation
+- [ ] Gender-specific configuration
+- [ ] Unlimited/limited settings
+
+### Leave Request Workflow
+- [ ] Leave request form
+- [ ] Department head approval interface
+- [ ] HR approval interface
+- [ ] Leave balance validation
+- [ ] Approval notifications
+
+### Leave Balance Management
+- [ ] Leave balance display
+- [ ] Annual reset functionality
+- [ ] Manual balance addition
+- [ ] Balance tracking
+- [ ] Usage analytics
+
+### Leave Analytics
+- [ ] Leave usage reports
+- [ ] Department patterns
+- [ ] Balance summaries
+- [ ] Approval analytics
+
+## 🔧 TECHNICAL REQUIREMENTS
+
+### Database Schema Alignment
+- Match leave_requests table exactly
+- Handle all approval workflow fields
+- Implement proper status tracking
+
+### Business Rules Implementation
+- Two-step approval workflow
+- Leave balance validation
+- Weekend exclusion logic
+- Advance notice requirements
+
+### API Integration
+- Connect to leave management endpoints
+- Handle approval workflows
+- Implement real-time updates
+
+## 🎯 COMPLETION CRITERIA
+
+- Leave type management fully functional
+- Leave request workflow operational
+- Leave balance management working
+- Leave analytics complete
+- Two-step approval workflow implemented
+- Database schema alignment verified

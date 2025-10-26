@@ -8,6 +8,7 @@ import { Request, Response, NextFunction } from 'express';
 import { employeeService } from '../services/employee.service';
 import { CreateEmployeeRequest, UpdateEmployeeRequest } from '../types/employee';
 import { CustomError } from '../utils/errors';
+import { query } from '../config/database/connection';
 
 export class EmployeeController {
   /**
@@ -61,9 +62,14 @@ export class EmployeeController {
         throw new CustomError('User activation status must be a boolean', 400);
       }
 
+      console.log('Controller: About to call employeeService.createEmployee with:', createData);
+      
       const result = await employeeService.createEmployee(createData);
+      
+      console.log('Controller: Employee service result:', result);
 
       if (!result.success) {
+        console.log('Controller: Employee creation failed:', result.message);
         throw new CustomError(result.message, 400);
       }
 
@@ -174,19 +180,86 @@ export class EmployeeController {
   async deleteEmployee(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const { id } = req.params;
+      console.log('Delete employee controller called with ID:', id);
 
       if (!id) {
+        console.log('No employee ID provided');
         throw new CustomError('Employee ID is required', 400);
       }
 
+      console.log('Calling employee service delete method');
       const result = await employeeService.deleteEmployee(id);
+      console.log('Employee service delete result:', result);
 
       if (!result.success) {
+        console.log('Employee service delete failed:', result.message);
         throw new CustomError(result.message, result.message.includes('not found') ? 404 : 400);
       }
 
+      console.log('Employee deleted successfully, sending response');
       res.status(200).json(result);
     } catch (error) {
+      console.error('Error in deleteEmployee controller:', error);
+      next(error);
+    }
+  }
+
+  /**
+   * Reactivate employee
+   */
+  async reactivateEmployee(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      console.log('Reactivate employee controller called with ID:', id);
+
+      if (!id) {
+        console.log('No employee ID provided');
+        throw new CustomError('Employee ID is required', 400);
+      }
+
+      console.log('Calling employee service reactivate method');
+      const result = await employeeService.reactivateEmployee(id);
+      console.log('Employee service reactivate result:', result);
+
+      if (!result.success) {
+        console.log('Employee service reactivate failed:', result.message);
+        throw new CustomError(result.message, 400);
+      }
+
+      console.log('Employee reactivated successfully, sending response');
+      res.status(200).json(result);
+    } catch (error) {
+      console.error('Error in reactivateEmployee controller:', error);
+      next(error);
+    }
+  }
+
+  /**
+   * Hard delete employee (permanent deletion)
+   */
+  async hardDeleteEmployee(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      console.log('Hard delete employee controller called with ID:', id);
+
+      if (!id) {
+        console.log('No employee ID provided');
+        throw new CustomError('Employee ID is required', 400);
+      }
+
+      console.log('Calling employee service hard delete method');
+      const result = await employeeService.hardDeleteEmployee(id);
+      console.log('Employee service hard delete result:', result);
+
+      if (!result.success) {
+        console.log('Employee service hard delete failed:', result.message);
+        throw new CustomError(result.message, 400);
+      }
+
+      console.log('Employee hard deleted successfully, sending response');
+      res.status(200).json(result);
+    } catch (error) {
+      console.error('Error in hardDeleteEmployee controller:', error);
       next(error);
     }
   }
@@ -209,6 +282,601 @@ export class EmployeeController {
       }
 
       res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Get employee dashboard data
+   */
+  async getDashboardData(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user?.userId;
+      
+      if (!userId) {
+        throw new CustomError('User ID not found', 401);
+      }
+
+      // Get basic user info
+      const userResult = await query(
+        `SELECT u.*, d.name as department_name 
+         FROM users u 
+         LEFT JOIN departments d ON u.department_id = d.id 
+         WHERE u.id = $1`,
+        [userId]
+      );
+
+      if (userResult.rows.length === 0) {
+        throw new CustomError('User not found', 404);
+      }
+
+      const user = userResult.rows[0];
+
+      // Get today's attendance
+      const today = new Date().toISOString().split('T')[0];
+      const attendanceResult = await query(
+        `SELECT * FROM attendance_records 
+         WHERE user_id = $1 AND date = $2`,
+        [userId, today]
+      );
+
+      const todayAttendance = attendanceResult.rows[0] || null;
+
+      // Get recent activities (last 5)
+      const activitiesResult = await query(
+        `SELECT 'attendance' as type, 'Clock in recorded' as description, morning_login_time as created_at
+         FROM attendance_records 
+         WHERE user_id = $1 AND morning_login_time IS NOT NULL
+         UNION ALL
+         SELECT 'leave' as type, 'Leave request submitted' as description, created_at
+         FROM leave_requests 
+         WHERE user_id = $1
+         UNION ALL
+         SELECT 'overtime' as type, 'Overtime request submitted' as description, created_at
+         FROM overtime_requests 
+         WHERE user_id = $1
+         ORDER BY created_at DESC 
+         LIMIT 5`,
+        [userId]
+      );
+
+      const dashboardData = {
+        user: {
+          full_name: user.full_name,
+          email: user.email,
+          position: user.position,
+          department_name: user.department_name,
+          employee_id: user.employee_id
+        },
+        today_attendance: todayAttendance,
+        recent_activities: activitiesResult.rows
+      };
+
+      res.status(200).json({
+        success: true,
+        message: 'Dashboard data retrieved successfully',
+        data: dashboardData,
+        timestamp: new Date().toISOString()
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Get employee attendance summary
+   */
+  async getAttendanceSummary(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user?.userId;
+      
+      if (!userId) {
+        throw new CustomError('User ID not found', 401);
+      }
+
+      const today = new Date().toISOString().split('T')[0];
+      const currentMonth = new Date().toISOString().slice(0, 7);
+
+      // Get today's attendance
+      const todayResult = await query(
+        `SELECT * FROM attendance_records 
+         WHERE user_id = $1 AND date = $2`,
+        [userId, today]
+      );
+
+      const todayAttendance = todayResult.rows[0];
+
+      // Get monthly hours
+      const monthlyResult = await query(
+        `SELECT COALESCE(SUM(total_hours_worked), 0) as monthly_hours
+         FROM attendance_records 
+         WHERE user_id = $1 AND date LIKE $2`,
+        [userId, `${currentMonth}%`]
+      );
+
+      const monthlyHours = monthlyResult.rows[0]?.monthly_hours || 0;
+
+      // Determine today's status
+      let todayStatus = 'Not Clocked In';
+      if (todayAttendance) {
+        if (todayAttendance.morning_login_time && todayAttendance.morning_logout_time && 
+            todayAttendance.afternoon_login_time && todayAttendance.afternoon_logout_time) {
+          todayStatus = 'Completed';
+        } else if (todayAttendance.morning_login_time) {
+          todayStatus = 'In Progress';
+        }
+      }
+
+      const summary = {
+        today_status: todayStatus,
+        today_hours: todayAttendance?.total_hours_worked || 0,
+        monthly_hours: monthlyHours
+      };
+
+      res.status(200).json({
+        success: true,
+        message: 'Attendance summary retrieved successfully',
+        data: summary,
+        timestamp: new Date().toISOString()
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Get employee leave balance
+   */
+  async getLeaveBalance(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user?.userId;
+      
+      if (!userId) {
+        throw new CustomError('User ID not found', 401);
+      }
+
+      // Get leave balances with leave type information
+      const balanceResult = await query(
+        `SELECT elb.*, lt.name as leave_type_name, lt.description as leave_type_description,
+                lt.is_unlimited as leave_type_is_unlimited, lt.default_days as leave_type_default_days
+         FROM employee_leave_balances elb
+         JOIN leave_types lt ON elb.leave_type_id = lt.id
+         WHERE elb.user_id = $1 AND elb.is_active = true
+         ORDER BY lt.name`,
+        [userId]
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Leave balance retrieved successfully',
+        data: balanceResult.rows,
+        timestamp: new Date().toISOString()
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Get employee pending requests
+   */
+  async getPendingRequests(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user?.userId;
+      
+      if (!userId) {
+        throw new CustomError('User ID not found', 401);
+      }
+
+      // Get pending leave requests
+      const leaveRequests = await query(
+        `SELECT 'leave' as type, id, created_at, status
+         FROM leave_requests 
+         WHERE user_id = $1 AND status IN ('pending', 'approved_by_department_head')
+         ORDER BY created_at DESC`,
+        [userId]
+      );
+
+      // Get pending overtime requests
+      const overtimeRequests = await query(
+        `SELECT 'overtime' as type, id, created_at, status
+         FROM overtime_requests 
+         WHERE user_id = $1 AND status IN ('pending', 'approved_by_department_head')
+         ORDER BY created_at DESC`,
+        [userId]
+      );
+
+      // Get pending time correction requests
+      const timeCorrections = await query(
+        `SELECT 'time_correction' as type, id, created_at, status
+         FROM time_correction_requests 
+         WHERE user_id = $1 AND status IN ('pending', 'approved_by_department_head')
+         ORDER BY created_at DESC`,
+        [userId]
+      );
+
+      const allRequests = [
+        ...leaveRequests.rows,
+        ...overtimeRequests.rows,
+        ...timeCorrections.rows
+      ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+      res.status(200).json({
+        success: true,
+        message: 'Pending requests retrieved successfully',
+        data: allRequests,
+        timestamp: new Date().toISOString()
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Get employee overtime requests
+   */
+  async getOvertimeRequests(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user?.userId;
+      
+      if (!userId) {
+        throw new CustomError('User ID not found', 401);
+      }
+
+      const result = await query(
+        `SELECT * FROM overtime_requests 
+         WHERE user_id = $1 
+         ORDER BY created_at DESC`,
+        [userId]
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Overtime requests retrieved successfully',
+        data: result.rows,
+        timestamp: new Date().toISOString()
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Submit overtime request
+   */
+  async submitOvertimeRequest(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user?.userId;
+      const { date, requested_hours, start_time, end_time, reason } = req.body;
+
+      if (!userId) {
+        throw new CustomError('User ID not found', 401);
+      }
+
+      const result = await query(
+        `INSERT INTO overtime_requests (user_id, date, requested_hours, start_time, end_time, reason, status, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, 'pending', CURRENT_TIMESTAMP)
+         RETURNING *`,
+        [userId, date, requested_hours, start_time, end_time, reason]
+      );
+
+      res.status(201).json({
+        success: true,
+        message: 'Overtime request submitted successfully',
+        data: result.rows[0],
+        timestamp: new Date().toISOString()
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Update overtime request
+   */
+  async updateOvertimeRequest(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user?.userId;
+      const { id } = req.params;
+      const { date, requested_hours, start_time, end_time, reason } = req.body;
+
+      if (!userId) {
+        throw new CustomError('User ID not found', 401);
+      }
+
+      // Verify the request belongs to the user and is pending
+      const existingRequest = await query(
+        `SELECT * FROM overtime_requests WHERE id = $1 AND user_id = $2`,
+        [id, userId]
+      );
+
+      if (existingRequest.rows.length === 0) {
+        throw new CustomError('Overtime request not found', 404);
+      }
+
+      if (existingRequest.rows[0].status !== 'pending') {
+        throw new CustomError('Only pending requests can be updated', 400);
+      }
+
+      const result = await query(
+        `UPDATE overtime_requests 
+         SET date = $1, requested_hours = $2, start_time = $3, end_time = $4, reason = $5, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $6 AND user_id = $7
+         RETURNING *`,
+        [date, requested_hours, start_time, end_time, reason, id, userId]
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Overtime request updated successfully',
+        data: result.rows[0],
+        timestamp: new Date().toISOString()
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Cancel overtime request
+   */
+  async cancelOvertimeRequest(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user?.userId;
+      const { id } = req.params;
+
+      if (!userId) {
+        throw new CustomError('User ID not found', 401);
+      }
+
+      // Verify the request belongs to the user and is pending
+      const existingRequest = await query(
+        `SELECT * FROM overtime_requests WHERE id = $1 AND user_id = $2`,
+        [id, userId]
+      );
+
+      if (existingRequest.rows.length === 0) {
+        throw new CustomError('Overtime request not found', 404);
+      }
+
+      if (existingRequest.rows[0].status !== 'pending') {
+        throw new CustomError('Only pending requests can be cancelled', 400);
+      }
+
+      // Hard delete the request
+      await query(
+        `DELETE FROM overtime_requests WHERE id = $1 AND user_id = $2`,
+        [id, userId]
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Overtime request cancelled successfully',
+        timestamp: new Date().toISOString()
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Get employee time corrections
+   */
+  async getTimeCorrections(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user?.userId;
+      
+      if (!userId) {
+        throw new CustomError('User ID not found', 401);
+      }
+
+      const result = await query(
+        `SELECT * FROM time_correction_requests 
+         WHERE user_id = $1 
+         ORDER BY created_at DESC`,
+        [userId]
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Time corrections retrieved successfully',
+        data: result.rows,
+        timestamp: new Date().toISOString()
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Submit time correction request
+   */
+  async submitTimeCorrectionRequest(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user?.userId;
+      const { date, correction_type, requested_time, reason } = req.body;
+
+      if (!userId) {
+        throw new CustomError('User ID not found', 401);
+      }
+
+      const result = await query(
+        `INSERT INTO time_correction_requests (user_id, date, correction_type, requested_time, reason, status, created_at)
+         VALUES ($1, $2, $3, $4, $5, 'pending', CURRENT_TIMESTAMP)
+         RETURNING *`,
+        [userId, date, correction_type, requested_time, reason]
+      );
+
+      res.status(201).json({
+        success: true,
+        message: 'Time correction request submitted successfully',
+        data: result.rows[0],
+        timestamp: new Date().toISOString()
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // Clock in/out methods removed - only available through kiosk system
+  // Employees should use the kiosk terminal for attendance recording
+
+  /**
+   * Get employee attendance history
+   */
+  async getAttendanceHistory(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user?.userId;
+      const { start_date, end_date } = req.query;
+      
+      if (!userId) {
+        throw new CustomError('User ID not found', 401);
+      }
+
+      let queryText = `SELECT * FROM attendance_records WHERE user_id = $1`;
+      let params = [userId];
+
+      if (start_date && end_date) {
+        queryText += ` AND date BETWEEN $2 AND $3`;
+        params.push(start_date, end_date);
+      }
+
+      queryText += ` ORDER BY date DESC`;
+
+      const result = await query(queryText, params);
+
+      res.status(200).json({
+        success: true,
+        message: 'Attendance history retrieved successfully',
+        data: result.rows,
+        timestamp: new Date().toISOString()
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Get employee payroll records
+   */
+  async getPayrollRecords(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user?.userId;
+      
+      if (!userId) {
+        throw new CustomError('User ID not found', 401);
+      }
+
+      const result = await query(
+        `SELECT pr.*, pp.period_name, pp.start_date, pp.end_date
+         FROM payroll_records pr
+         JOIN payroll_periods pp ON pr.payroll_period_id = pp.id
+         WHERE pr.user_id = $1
+         ORDER BY pp.start_date DESC`,
+        [userId]
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Payroll records retrieved successfully',
+        data: result.rows,
+        timestamp: new Date().toISOString()
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Get employee payroll summary
+   */
+  async getPayrollSummary(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user?.userId;
+      
+      if (!userId) {
+        throw new CustomError('User ID not found', 401);
+      }
+
+      // Get current year payroll summary
+      const currentYear = new Date().getFullYear();
+      const result = await query(
+        `SELECT 
+           COUNT(*) as total_periods,
+           SUM(gross_pay) as total_gross_pay,
+           SUM(net_pay) as total_net_pay,
+           AVG(gross_pay) as average_gross_pay,
+           AVG(net_pay) as average_net_pay
+         FROM payroll_records pr
+         JOIN payroll_periods pp ON pr.payroll_period_id = pp.id
+         WHERE pr.user_id = $1 AND EXTRACT(YEAR FROM pp.start_date) = $2`,
+        [userId, currentYear]
+      );
+
+      const summary = result.rows[0] || {
+        total_periods: 0,
+        total_gross_pay: 0,
+        total_net_pay: 0,
+        average_gross_pay: 0,
+        average_net_pay: 0
+      };
+
+      res.status(200).json({
+        success: true,
+        message: 'Payroll summary retrieved successfully',
+        data: summary,
+        timestamp: new Date().toISOString()
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Download paystub
+   */
+  async downloadPaystub(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user?.userId;
+      const { id } = req.params;
+      
+      if (!userId) {
+        throw new CustomError('User ID not found', 401);
+      }
+
+      // Verify the payroll record belongs to the user
+      const recordResult = await query(
+        `SELECT * FROM payroll_records WHERE id = $1 AND user_id = $2`,
+        [id, userId]
+      );
+
+      if (recordResult.rows.length === 0) {
+        throw new CustomError('Payroll record not found or access denied', 404);
+      }
+
+      // TODO: Generate and return PDF paystub
+      // For now, return the record data
+      res.status(200).json({
+        success: true,
+        message: 'Paystub data retrieved successfully',
+        data: recordResult.rows[0],
+        timestamp: new Date().toISOString()
+      });
+
     } catch (error) {
       next(error);
     }

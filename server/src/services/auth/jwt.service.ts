@@ -25,10 +25,9 @@ export class JWTService {
    */
   generateAccessToken(payload: Omit<JWTPayload, 'iat' | 'exp'>): string {
     try {
-      const tokenPayload: JWTPayload = {
+      const tokenPayload = {
         ...payload,
-        iat: Math.floor(Date.now() / 1000),
-        exp: Math.floor(Date.now() / 1000) + this.parseExpirationTime(this.expiresIn)
+        iat: Math.floor(Date.now() / 1000)
       };
 
       return jwt.sign(tokenPayload, this.secret, {
@@ -48,8 +47,7 @@ export class JWTService {
       const payload = {
         userId,
         type: 'refresh',
-        iat: Math.floor(Date.now() / 1000),
-        exp: Math.floor(Date.now() / 1000) + this.parseExpirationTime(this.refreshExpiresIn)
+        iat: Math.floor(Date.now() / 1000)
       };
 
       return jwt.sign(payload, this.secret, {
@@ -62,10 +60,39 @@ export class JWTService {
   }
 
   /**
+   * Generate setup token for new user account setup
+   */
+  generateSetupToken(userId: string, email: string): { token: string; expiresAt: Date } {
+    try {
+      const payload = {
+        userId,
+        email,
+        type: 'setup',
+        iat: Math.floor(Date.now() / 1000)
+      };
+
+      // Setup tokens expire in 7 days
+      const token = jwt.sign(payload, this.secret, {
+        expiresIn: '7d',
+        algorithm: 'HS256'
+      } as jwt.SignOptions);
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days from now
+
+      return { token, expiresAt };
+    } catch (error) {
+      throw new Error(`Failed to generate setup token: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  }
+
+  /**
    * Verify and decode access token
    */
   verifyAccessToken(token: string): AuthResponse<JWTPayload> {
     try {
+      console.log('JWT Service - Verifying token:', token.substring(0, 20) + '...');
+      console.log('JWT Service - Token length:', token.length);
+      console.log('JWT Service - Secret length:', this.secret.length);
+      
       const decoded = jwt.verify(token, this.secret, {
         algorithms: ['HS256']
       }) as JWTPayload;
@@ -90,6 +117,9 @@ export class JWTService {
         timestamp: new Date().toISOString()
       };
     } catch (error) {
+      console.log('JWT Service - Token verification error:', error);
+      console.log('JWT Service - Error type:', error instanceof Error ? error.constructor.name : typeof error);
+      
       let errorMessage = 'Invalid token';
       let errorCode = 'INVALID_TOKEN';
 

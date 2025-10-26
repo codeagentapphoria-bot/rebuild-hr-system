@@ -395,6 +395,36 @@ export class LeaveRequestController {
       next(error);
     }
   }
+
+  /**
+   * Cancel leave request (employee self-service)
+   */
+  async cancelLeaveRequest(req: AuthMiddlewareRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new CustomError('Authentication required', 401);
+      }
+
+      const { id } = req.params;
+
+      if (!id) {
+        throw new CustomError('Leave request ID is required', 400);
+      }
+
+      const result = await leaveRequestService.cancelLeaveRequest(
+        id,
+        req.user.userId
+      );
+
+      if (result.success) {
+        res.status(200).json(result);
+      } else {
+        res.status(400).json(result);
+      }
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 // Export singleton instance

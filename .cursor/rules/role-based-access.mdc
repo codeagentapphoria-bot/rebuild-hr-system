@@ -1,0 +1,160 @@
+---
+globs: *.ts,*.tsx
+description: Role-based access control and navigation rules
+---
+
+# Role-Based Access Control Rules
+
+## User Roles & Permissions
+
+### HR Role (Full System Access)
+- **Dashboard**: Overview of all departments, employees, attendance, and payroll
+- **Department Management**: Create, edit, delete departments
+- **Employee Management**: Create, edit, manage all employees
+- **Benefits Management**: Create, manage benefit types and assignments
+- **Deductions Management**: Create, manage deduction types and assignments
+- **Leave Management**: Create leave types, approve/deny leave requests
+- **Attendance Management**: View all attendance, approve time corrections
+- **Payroll Management**: Create periods, generate payroll, distribute paystubs
+- **User Management**: Create user accounts, manage roles
+
+### Department Head Role (Department-Specific Access)
+- **Dashboard**: Overview of department employees and attendance
+- **Department View**: View department details and employees
+- **Employee Management**: View department employees (read-only)
+- **Attendance Management**: View department attendance records
+- **Request Approvals**: Approve/deny leave requests, overtime, time corrections
+- **Payroll Review**: Review and approve department payroll
+
+### Employee Role (Personal Data Access)
+- **Dashboard**: Personal attendance summary, leave balance, pending requests
+- **Profile Management**: View and edit personal information
+- **Attendance**: View personal attendance records and calendar
+- **Leave Management**: Submit leave requests, view leave history and balance
+- **Overtime Requests**: Submit overtime requests
+- **Time Corrections**: Submit time correction requests
+- **Payroll**: View personal paystubs and payroll history
+
+## Route Protection Implementation
+```typescript
+interface ProtectedRouteProps {
+  children: React.ReactNode;
+  requiredRole?: 'hr' | 'department_head' | 'employee';
+  fallback?: React.ReactNode;
+}
+
+export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
+  children,
+  requiredRole,
+  fallback = <Navigate to="/login" />
+}) => {
+  const { user, isAuthenticated } = useAuthStore();
+  
+  if (!isAuthenticated) {
+    return fallback;
+  }
+  
+  if (requiredRole && user?.role !== requiredRole) {
+    return <Navigate to="/unauthorized" />;
+  }
+  
+  return <>{children}</>;
+};
+```
+
+## Navigation Menu Configuration
+
+### HR Navigation Menu
+```typescript
+const hrNavigationItems = [
+  { path: '/hr/dashboard', label: 'Dashboard', icon: 'Home' },
+  { path: '/hr/departments', label: 'Departments', icon: 'Building' },
+  { path: '/hr/employees', label: 'Employees', icon: 'Users' },
+  { path: '/hr/benefits', label: 'Benefits', icon: 'Gift' },
+  { path: '/hr/deductions', label: 'Deductions', icon: 'CreditCard' },
+  { path: '/hr/leave', label: 'Leave Management', icon: 'Calendar' },
+  { path: '/hr/attendance', label: 'Attendance', icon: 'Clock' },
+  { path: '/hr/payroll', label: 'Payroll', icon: 'DollarSign' },
+];
+```
+
+### Department Head Navigation Menu
+```typescript
+const departmentHeadNavigationItems = [
+  { path: '/dept-head/dashboard', label: 'Dashboard', icon: 'Home' },
+  { path: '/dept-head/department', label: 'My Department', icon: 'Building' },
+  { path: '/dept-head/employees', label: 'Employees', icon: 'Users' },
+  { path: '/dept-head/attendance', label: 'Attendance', icon: 'Clock' },
+  { path: '/dept-head/approvals', label: 'Approvals', icon: 'CheckCircle' },
+  { path: '/dept-head/payroll', label: 'Payroll Review', icon: 'DollarSign' },
+];
+```
+
+### Employee Navigation Menu
+```typescript
+const employeeNavigationItems = [
+  { path: '/employee/dashboard', label: 'Dashboard', icon: 'Home' },
+  { path: '/employee/profile', label: 'My Profile', icon: 'User' },
+  { path: '/employee/attendance', label: 'Attendance', icon: 'Clock' },
+  { path: '/employee/leave', label: 'Leave', icon: 'Calendar' },
+  { path: '/employee/overtime', label: 'Overtime', icon: 'Clock' },
+  { path: '/employee/time-corrections', label: 'Time Corrections', icon: 'Edit' },
+  { path: '/employee/payroll', label: 'Payroll', icon: 'DollarSign' },
+];
+```
+
+## Component Access Control
+```typescript
+interface RoleBasedComponentProps {
+  allowedRoles: ('hr' | 'department_head' | 'employee')[];
+  children: React.ReactNode;
+  fallback?: React.ReactNode;
+}
+
+export const RoleBasedComponent: React.FC<RoleBasedComponentProps> = ({
+  allowedRoles,
+  children,
+  fallback = null
+}) => {
+  const { user } = useAuthStore();
+  
+  if (!user || !allowedRoles.includes(user.role)) {
+    return <>{fallback}</>;
+  }
+  
+  return <>{children}</>;
+};
+```
+
+## Permission-Based Actions
+```typescript
+export const usePermissions = () => {
+  const { user } = useAuthStore();
+  
+  const canManageDepartments = user?.role === 'hr';
+  const canManageEmployees = user?.role === 'hr';
+  const canApproveRequests = ['hr', 'department_head'].includes(user?.role || '');
+  const canViewPayroll = ['hr', 'department_head'].includes(user?.role || '');
+  const canSubmitRequests = user?.role === 'employee';
+  
+  return {
+    canManageDepartments,
+    canManageEmployees,
+    canApproveRequests,
+    canViewPayroll,
+    canSubmitRequests,
+  };
+};
+```
+
+## Data Access Control
+- **HR**: Can view and manage all departments, employees, attendance, payroll
+- **Department Head**: Can only view their assigned department and employees
+- **Employee**: Can only view their own personal data
+
+## Security Considerations
+- **Role Validation**: Always validate user role on client side
+- **Route Protection**: Implement proper route guards
+- **Component Protection**: Hide components based on role
+- **API Protection**: Server must validate roles for all endpoints
+- **Data Filtering**: Return only data user is authorized to see

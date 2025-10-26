@@ -311,13 +311,72 @@ export class LoginController {
     }
   }
 
+
   /**
-   * Change password
+   * Update current user profile
+   */
+  async updateProfile(req: Request, res: Response): Promise<void> {
+    try {
+      const user = (req as any).user;
+
+      if (!user) {
+        res.status(401).json({
+          success: false,
+          message: 'User not authenticated',
+          timestamp: new Date().toISOString()
+        });
+        return;
+      }
+
+      const { full_name, email, position, gender } = req.body;
+
+      // Update user profile
+      const result = await userService.updateUserProfile(user.userId, {
+        full_name,
+        email,
+        position,
+        gender
+      });
+
+      if (!result.success) {
+        res.status(400).json(result);
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        data: result.data,
+        message: 'Profile updated successfully',
+        timestamp: new Date().toISOString()
+      });
+
+    } catch (error) {
+      console.error('Error in updateProfile:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+        timestamp: new Date().toISOString()
+      });
+    }
+  }
+
+  /**
+   * Change user password
    */
   async changePassword(req: Request, res: Response): Promise<void> {
     try {
+      const user = (req as any).user;
+
+      if (!user) {
+        res.status(401).json({
+          success: false,
+          message: 'User not authenticated',
+          timestamp: new Date().toISOString()
+        });
+        return;
+      }
+
       const { currentPassword, newPassword } = req.body;
-      const currentUser = (req as any).user;
 
       if (!currentPassword || !newPassword) {
         res.status(400).json({
@@ -328,8 +387,14 @@ export class LoginController {
         return;
       }
 
-      // TODO: Implement password change logic
-      // For now, return a placeholder response
+      // Change password
+      const result = await userService.changePassword(user.userId, currentPassword, newPassword);
+
+      if (!result.success) {
+        res.status(400).json(result);
+        return;
+      }
+
       res.status(200).json({
         success: true,
         message: 'Password changed successfully',
@@ -337,11 +402,10 @@ export class LoginController {
       });
 
     } catch (error) {
-      console.error('Change password error:', error);
-      
+      console.error('Error in changePassword:', error);
       res.status(500).json({
         success: false,
-        message: 'Internal server error during password change',
+        message: 'Internal server error',
         timestamp: new Date().toISOString()
       });
     }

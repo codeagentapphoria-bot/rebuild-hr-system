@@ -491,6 +491,124 @@ export class EmployeeBenefitService {
       };
     }
   }
+
+  /**
+   * Reactivate employee benefit
+   */
+  async reactivateEmployeeBenefit(id: string, reactivated_by: string): Promise<EmployeeBenefitResponse> {
+    try {
+      // Validate input
+      if (!id || !reactivated_by) {
+        return {
+          success: false,
+          message: 'Employee benefit ID and reactivated by user ID are required',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Check if employee benefit exists
+      const existingBenefit = await query(
+        'SELECT id, is_active FROM employee_benefits WHERE id = $1',
+        [id]
+      );
+
+      if (existingBenefit.rows.length === 0) {
+        return {
+          success: false,
+          message: 'Employee benefit not found',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Check if already active
+      if (existingBenefit.rows[0].is_active) {
+        return {
+          success: false,
+          message: 'Employee benefit is already active',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Reactivate employee benefit
+      const result = await query(
+        `UPDATE employee_benefits 
+         SET is_active = true, 
+             removed_by = NULL, 
+             removed_at = NULL, 
+             removal_reason = NULL,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1
+         RETURNING *`,
+        [id]
+      );
+
+      return {
+        success: true,
+        data: result.rows[0],
+        message: 'Employee benefit reactivated successfully',
+        timestamp: new Date().toISOString()
+      };
+
+    } catch (error) {
+      console.error('Error in reactivateEmployeeBenefit:', error);
+      return {
+        success: false,
+        message: 'Failed to reactivate employee benefit',
+        timestamp: new Date().toISOString()
+      };
+    }
+  }
+
+  /**
+   * Hard delete employee benefit
+   */
+  async hardDeleteEmployeeBenefit(id: string, deleted_by: string): Promise<EmployeeBenefitResponse> {
+    try {
+      // Validate input
+      if (!id || !deleted_by) {
+        return {
+          success: false,
+          message: 'Employee benefit ID and deleted by user ID are required',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Check if employee benefit exists
+      const existingBenefit = await query(
+        'SELECT id FROM employee_benefits WHERE id = $1',
+        [id]
+      );
+
+      if (existingBenefit.rows.length === 0) {
+        return {
+          success: false,
+          message: 'Employee benefit not found',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Hard delete employee benefit (permanent removal)
+      const result = await query(
+        'DELETE FROM employee_benefits WHERE id = $1 RETURNING *',
+        [id]
+      );
+
+      return {
+        success: true,
+        data: result.rows[0],
+        message: 'Employee benefit permanently deleted successfully',
+        timestamp: new Date().toISOString()
+      };
+
+    } catch (error) {
+      console.error('Error in hardDeleteEmployeeBenefit:', error);
+      return {
+        success: false,
+        message: 'Failed to permanently delete employee benefit',
+        timestamp: new Date().toISOString()
+      };
+    }
+  }
 }
 
 // Export singleton instance

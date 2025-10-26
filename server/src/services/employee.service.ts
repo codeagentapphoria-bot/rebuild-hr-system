@@ -13,6 +13,8 @@ import {
   EmployeesResponse,
   EmployeeIDGeneration 
 } from '../types/employee';
+import { jwtService } from './auth/jwt.service';
+import { emailService } from './email/email.service';
 
 export class EmployeeService {
   /**
@@ -57,16 +59,16 @@ export class EmployeeService {
    */
   async createEmployee(createData: CreateEmployeeRequest): Promise<EmployeeResponse> {
     try {
-      // Check if user with same email already exists
+      // Check if active user with same email already exists
       const existingUser = await query(
-        'SELECT id FROM users WHERE email = $1',
+        'SELECT id FROM users WHERE email = $1 AND is_active = true',
         [createData.email]
       );
 
       if (existingUser.rows.length > 0) {
         return {
           success: false,
-          message: 'User with this email already exists',
+          message: 'Active user with this email already exists',
           timestamp: new Date().toISOString()
         };
       }
@@ -79,31 +81,48 @@ export class EmployeeService {
       }
 
       // Insert new employee
+      console.log('About to insert employee with data:', {
+        email: createData.email,
+        full_name: createData.full_name,
+        position: createData.position,
+        gender: createData.gender,
+        role: createData.role,
+        department_id: createData.department_id,
+        employeeId,
+        monthly_salary: createData.monthly_salary,
+        is_active: createData.is_active
+      });
+
       const result = await query(
         `INSERT INTO users (
-          email, full_name, position, gender, role, department_id, employee_id, monthly_salary,
-          is_active, email_verified, password_reset_token, password_reset_expires, setup_token, setup_token_expires
+          email, password_hash, full_name, position, role, department_id, employee_id, monthly_salary,
+          is_active, email_verified, password_reset_token, password_reset_expires, setup_token, setup_token_expires, gender
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
         RETURNING *`,
         [
           createData.email,
+          'TEMP_PASSWORD_PLACEHOLDER', // Temporary placeholder until employee sets up password
           createData.full_name,
           createData.position || null,
-          createData.gender || null,
           createData.role,
           createData.department_id || null,
           employeeId,
-          createData.monthly_salary || null,
+          createData.role === 'employee' ? (createData.monthly_salary || null) : null,
           createData.is_active ?? true, // Default to active
           createData.email_verified ?? false, // Default to not verified
           createData.password_reset_token || null,
           createData.password_reset_expires || null,
           createData.setup_token || null,
-          createData.setup_token_expires || null
+          createData.setup_token_expires || null,
+          createData.gender || null
         ]
-      );
+        ).catch(error => {
+          console.error('Database error during employee creation:', error);
+          throw error;
+        });
 
       const newEmployee = result.rows[0];
+      console.log('Employee inserted successfully:', newEmployee.id);
 
       // Get employee profile with department information
       const profileResult = await query(
@@ -116,10 +135,36 @@ export class EmployeeService {
 
       const employeeProfile = this.buildEmployeeProfile(profileResult.rows[0]);
 
+      // Generate setup token and send setup email
+      try {
+        const setupTokenData = jwtService.generateSetupToken(newEmployee.id, createData.email);
+        
+        // Update user with setup token
+        await query(
+          'UPDATE users SET setup_token = $1, setup_token_expires = $2 WHERE id = $3',
+          [setupTokenData.token, setupTokenData.expiresAt, newEmployee.id]
+        );
+
+        // Send setup email
+        const setupUrl = process.env.CORS_ORIGIN || 'http://localhost:5173';
+        await emailService.sendUserSetupEmail({
+          userEmail: createData.email,
+          userName: createData.full_name,
+          userRole: createData.role,
+          setupToken: setupTokenData.token,
+          setupUrl: `${setupUrl}/setup-password`
+        });
+
+        console.log('Setup email sent successfully to:', createData.email);
+      } catch (emailError) {
+        console.error('Failed to send setup email:', emailError);
+        // Don't fail the employee creation if email fails
+      }
+
       return {
         success: true,
         data: employeeProfile,
-        message: 'Employee created successfully',
+        message: 'Employee created successfully. Setup email sent.',
         timestamp: new Date().toISOString()
       };
 
@@ -141,7 +186,8 @@ export class EmployeeService {
         `SELECT u.*, d.name as department_name, d.description as department_description
          FROM users u
          LEFT JOIN departments d ON u.department_id = d.id
-         ORDER BY u.full_name ASC`
+         WHERE u.role = 'employee'
+         ORDER BY u.is_active DESC, u.full_name ASC`
       );
 
       const employees = result.rows.map((row: any) => this.buildEmployeeProfile(row));
@@ -276,9 +322,61 @@ export class EmployeeService {
    */
   async deleteEmployee(employeeId: string): Promise<EmployeeResponse> {
     try {
+      console.log('Delete employee service called with ID:', employeeId);
+      
       // Check if employee exists
       const existingEmployee = await query(
-        'SELECT id FROM users WHERE id = $1',
+        'SELECT id, full_name, role FROM users WHERE id = $1',
+        [employeeId]
+      );
+
+      console.log('Existing employee check result:', existingEmployee.rows);
+
+      if (existingEmployee.rows.length === 0) {
+        console.log('Employee not found');
+        return {
+          success: false,
+          message: 'Employee not found',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      console.log('Employee found, proceeding with soft delete:', existingEmployee.rows[0]);
+
+      // Soft delete employee
+      const deleteResult = await query(
+        'UPDATE users SET is_active = false, updated_at = CURRENT_TIMESTAMP WHERE id = $1',
+        [employeeId]
+      );
+
+      console.log('Soft delete result:', deleteResult);
+
+      return {
+        success: true,
+        message: 'Employee deleted successfully',
+        timestamp: new Date().toISOString()
+      };
+
+    } catch (error) {
+      console.error('Error in deleteEmployee service:', error);
+      return {
+        success: false,
+        message: 'Failed to delete employee',
+        timestamp: new Date().toISOString()
+      };
+    }
+  }
+
+  /**
+   * Reactivate employee (set is_active to true)
+   */
+  async reactivateEmployee(employeeId: string): Promise<EmployeeResponse> {
+    try {
+      console.log('Reactivate employee service called with ID:', employeeId);
+      
+      // Check if employee exists and get their email
+      const existingEmployee = await query(
+        'SELECT id, full_name, email FROM users WHERE id = $1',
         [employeeId]
       );
 
@@ -290,22 +388,90 @@ export class EmployeeService {
         };
       }
 
-      // Soft delete employee
-      await query(
-        'UPDATE users SET is_active = false, updated_at = CURRENT_TIMESTAMP WHERE id = $1',
+      const employee = existingEmployee.rows[0];
+      console.log('Employee found for reactivation:', employee);
+
+      // Check if another active user is using this email
+      const emailConflict = await query(
+        'SELECT id, full_name FROM users WHERE email = $1 AND is_active = true AND id != $2',
+        [employee.email, employeeId]
+      );
+
+      if (emailConflict.rows.length > 0) {
+        return {
+          success: false,
+          message: `Cannot reactivate employee. Email ${employee.email} is currently being used by another active user (${emailConflict.rows[0].full_name})`,
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Reactivate employee
+      const reactivateResult = await query(
+        'UPDATE users SET is_active = true, updated_at = CURRENT_TIMESTAMP WHERE id = $1',
         [employeeId]
       );
 
+      console.log('Employee reactivated successfully:', reactivateResult);
+
       return {
         success: true,
-        message: 'Employee deleted successfully',
+        message: 'Employee reactivated successfully',
         timestamp: new Date().toISOString()
       };
 
     } catch (error) {
+      console.error('Error in reactivateEmployee service:', error);
       return {
         success: false,
-        message: 'Failed to delete employee',
+        message: 'Failed to reactivate employee',
+        timestamp: new Date().toISOString()
+      };
+    }
+  }
+
+  /**
+   * Hard delete employee (permanently remove from database)
+   */
+  async hardDeleteEmployee(employeeId: string): Promise<EmployeeResponse> {
+    try {
+      console.log('Hard delete employee service called with ID:', employeeId);
+      
+      // Check if employee exists
+      const existingEmployee = await query(
+        'SELECT id, full_name, email FROM users WHERE id = $1',
+        [employeeId]
+      );
+
+      if (existingEmployee.rows.length === 0) {
+        return {
+          success: false,
+          message: 'Employee not found',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      const employee = existingEmployee.rows[0];
+      console.log('Employee found for hard delete:', employee);
+
+      // Permanently delete employee (this will cascade delete related records due to foreign key constraints)
+      const deleteResult = await query(
+        'DELETE FROM users WHERE id = $1',
+        [employeeId]
+      );
+
+      console.log('Employee hard deleted successfully:', deleteResult);
+
+      return {
+        success: true,
+        message: 'Employee permanently deleted successfully',
+        timestamp: new Date().toISOString()
+      };
+
+    } catch (error) {
+      console.error('Error in hardDeleteEmployee service:', error);
+      return {
+        success: false,
+        message: 'Failed to permanently delete employee',
         timestamp: new Date().toISOString()
       };
     }

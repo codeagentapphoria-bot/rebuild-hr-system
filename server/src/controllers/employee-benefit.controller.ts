@@ -13,9 +13,12 @@ export class EmployeeBenefitController {
   /**
    * Create employee benefit
    */
-  async createEmployeeBenefit(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async createEmployeeBenefit(req: any, res: Response, next: NextFunction): Promise<void> {
     try {
-      const data: CreateEmployeeBenefitRequest = req.body;
+      const data: CreateEmployeeBenefitRequest = {
+        ...req.body,
+        assigned_by: req.user?.userId
+      };
       
       const result = await employeeBenefitService.createEmployeeBenefit(data);
       
@@ -192,6 +195,68 @@ export class EmployeeBenefitController {
         id, 
         deactivated_by, 
         removal_reason
+      );
+
+      if (result.success) {
+        res.status(200).json(result);
+      } else {
+        res.status(400).json(result);
+      }
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Reactivate employee benefit
+   */
+  async reactivateEmployeeBenefit(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const reactivated_by = req.user?.userId;
+
+      if (!id) {
+        throw new CustomError('Employee benefit ID is required', 400);
+      }
+
+      if (!reactivated_by) {
+        throw new CustomError('Reactivated by user ID is required', 400);
+      }
+
+      const result = await employeeBenefitService.reactivateEmployeeBenefit(
+        id, 
+        reactivated_by
+      );
+
+      if (result.success) {
+        res.status(200).json(result);
+      } else {
+        res.status(400).json(result);
+      }
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Hard delete employee benefit
+   */
+  async hardDeleteEmployeeBenefit(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const deleted_by = req.user?.userId;
+
+      if (!id) {
+        throw new CustomError('Employee benefit ID is required', 400);
+      }
+
+      if (!deleted_by) {
+        throw new CustomError('Deleted by user ID is required', 400);
+      }
+
+      const result = await employeeBenefitService.hardDeleteEmployeeBenefit(
+        id, 
+        deleted_by
       );
 
       if (result.success) {

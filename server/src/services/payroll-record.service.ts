@@ -614,6 +614,44 @@ export class PayrollRecordService {
       };
     }
   }
+
+  /**
+   * Get all payroll records
+   */
+  async getAllPayrollRecords(): Promise<PayrollRecordsResponse> {
+    try {
+      const result = await query(`
+        SELECT 
+          pr.*,
+          u.full_name as employee_name,
+          u.employee_id as employee_id_number,
+          d.name as department_name,
+          pp.period_name,
+          pp.start_date,
+          pp.end_date
+        FROM payroll_records pr
+        JOIN users u ON pr.user_id = u.id
+        LEFT JOIN departments d ON u.department_id = d.id
+        LEFT JOIN payroll_periods pp ON pr.payroll_period_id = pp.id
+        ORDER BY pr.created_at DESC
+      `);
+
+      return {
+        success: true,
+        data: result.rows,
+        message: 'All payroll records retrieved successfully',
+        timestamp: new Date().toISOString()
+      };
+
+    } catch (error) {
+      console.error('Error in getAllPayrollRecords:', error);
+      return {
+        success: false,
+        message: 'Failed to retrieve payroll records',
+        timestamp: new Date().toISOString()
+      };
+    }
+  }
 }
 
 // Export singleton instance

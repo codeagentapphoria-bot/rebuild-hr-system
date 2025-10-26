@@ -21,7 +21,7 @@ export interface IDCardData {
 
 export interface IDCardGenerationResult {
   success: boolean;
-  data?: IDCardData;
+  data?: IDCardData | any; // Allow flexible data types for different operations
   message: string;
   timestamp: string;
 }
@@ -32,6 +32,8 @@ export class IDCardService {
    */
   async generateIDCard(employeeId: string, generatedBy: string): Promise<IDCardGenerationResult> {
     try {
+      console.log('🔍 ID Card Service: generateIDCard called with:', { employeeId, generatedBy });
+      
       // Get employee information
       const employeeResult = await query(
         `SELECT u.*, d.name as department_name, d.description as department_description
@@ -41,7 +43,10 @@ export class IDCardService {
         [employeeId]
       );
 
+      console.log('👤 Employee query result:', employeeResult.rows.length, 'rows found');
+
       if (employeeResult.rows.length === 0) {
+        console.log('❌ Employee not found or inactive');
         return {
           success: false,
           message: 'Employee not found or inactive',
@@ -50,9 +55,11 @@ export class IDCardService {
       }
 
       const employee = employeeResult.rows[0];
+      console.log('✅ Employee found:', employee.full_name, employee.employee_id);
 
       // Generate QR code data (employee ID)
       const qrCodeData = employee.employee_id || employee.id;
+      console.log('📱 QR Code data:', qrCodeData);
 
       // Check if ID card already exists
       const existingCardResult = await query(
@@ -60,7 +67,10 @@ export class IDCardService {
         [employeeId]
       );
 
+      console.log('🔍 Existing ID card check:', existingCardResult.rows.length, 'existing cards');
+
       if (existingCardResult.rows.length > 0) {
+        console.log('⚠️ ID card already exists for this employee');
         return {
           success: false,
           message: 'ID card already exists for this employee',
@@ -96,30 +106,44 @@ export class IDCardService {
   }
 
   /**
-   * Generate ID cards for all employees (bulk generation)
+   * Generate ID cards for selected employees (bulk generation)
    */
-  async generateBulkIDCards(generatedBy: string): Promise<IDCardGenerationResult> {
+  async generateBulkIDCards(employeeIds: string[], generatedBy: string): Promise<IDCardGenerationResult> {
     try {
-      // Get all active employees
+      console.log('🔍 ID Card Service: generateBulkIDCards called with:', { employeeIds, generatedBy });
+      
+      // Get selected employees information
+      const placeholders = employeeIds.map((_, index) => `$${index + 1}`).join(',');
       const employeesResult = await query(
         `SELECT u.*, d.name as department_name, d.description as department_description
          FROM users u
          LEFT JOIN departments d ON u.department_id = d.id
-         WHERE u.is_active = true AND u.role IN ('department_head', 'employee')`
+         WHERE u.id IN (${placeholders}) AND u.is_active = true`,
+        employeeIds
       );
+
+      console.log('👥 Selected employees found:', employeesResult.rows.length);
 
       const employees = employeesResult.rows;
       let successCount = 0;
       let errorCount = 0;
+      const errors: string[] = [];
 
       for (const employee of employees) {
-        // Check if ID card already exists
-        const existingCardResult = await query(
-          'SELECT id FROM id_cards WHERE employee_id = $1',
-          [employee.id]
-        );
+        try {
+          // Check if ID card already exists
+          const existingCardResult = await query(
+            'SELECT id FROM id_cards WHERE employee_id = $1',
+            [employee.id]
+          );
 
-        if (existingCardResult.rows.length === 0) {
+          if (existingCardResult.rows.length > 0) {
+            console.log(`⚠️ ID card already exists for ${employee.full_name}`);
+            errorCount++;
+            errors.push(`${employee.full_name}: ID card already exists`);
+            continue;
+          }
+
           // Generate QR code data
           const qrCodeData = employee.employee_id || employee.id;
 
@@ -131,15 +155,24 @@ export class IDCardService {
             [employee.id, qrCodeData, generatedBy]
           );
 
+          console.log(`✅ ID card generated for ${employee.full_name}`);
           successCount++;
-        } else {
+        } catch (employeeError) {
+          console.error(`❌ Error generating ID card for ${employee.full_name}:`, employeeError);
           errorCount++;
+          const errorMessage = employeeError instanceof Error ? employeeError.message : 'Unknown error';
+          errors.push(`${employee.full_name}: ${errorMessage}`);
         }
       }
 
       return {
         success: true,
         message: `Bulk ID card generation completed. Generated: ${successCount}, Skipped: ${errorCount}`,
+        data: {
+          generated: successCount,
+          skipped: errorCount,
+          errors: errors
+        },
         timestamp: new Date().toISOString()
       };
 

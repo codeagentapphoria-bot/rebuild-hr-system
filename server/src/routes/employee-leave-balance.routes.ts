@@ -24,4 +24,9 @@ router.get('/', jwtAuthMiddleware.requireRole(['hr']), employeeLeaveBalanceContr
 router.put('/:id', jwtAuthMiddleware.requireRole(['hr']), employeeLeaveBalanceController.updateEmployeeLeaveBalance.bind(employeeLeaveBalanceController));
 router.post('/initialize', jwtAuthMiddleware.requireRole(['hr']), employeeLeaveBalanceController.initializeLeaveBalancesForEmployee.bind(employeeLeaveBalanceController));
 
+// Delete routes
+router.delete('/:id', jwtAuthMiddleware.requireRole(['hr']), employeeLeaveBalanceController.softDeleteEmployeeLeaveBalance.bind(employeeLeaveBalanceController));
+router.delete('/:id/permanent', jwtAuthMiddleware.requireRole(['hr']), employeeLeaveBalanceController.hardDeleteEmployeeLeaveBalance.bind(employeeLeaveBalanceController));
+router.patch('/:id/reactivate', jwtAuthMiddleware.requireRole(['hr']), employeeLeaveBalanceController.reactivateEmployeeLeaveBalance.bind(employeeLeaveBalanceController));
+
 export default router;

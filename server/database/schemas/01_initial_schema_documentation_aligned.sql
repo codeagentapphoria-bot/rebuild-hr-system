@@ -2,8 +2,9 @@
 -- HR Management System - Database Schema (DOCUMENTATION ALIGNED)
 -- ===========================================
 -- Created: 2025-01-15
--- Version: 1.2.0
+-- Version: 1.3.1
 -- Description: Complete database schema aligned with documentation
+-- Updated: 2025-10-26 - Added leave request cancellation support and payroll workflow improvements
 -- 
 -- This schema creates all tables, indexes, constraints, and initial data
 -- for the HR Management System based on the comprehensive documentation.
@@ -81,7 +82,7 @@ CREATE TABLE IF NOT EXISTS users (
     email_verified BOOLEAN DEFAULT FALSE,
     password_reset_token VARCHAR(255),
     password_reset_expires TIMESTAMP,
-    setup_token VARCHAR(255), -- For initial account setup
+    setup_token TEXT, -- For initial account setup
     setup_token_expires TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -226,14 +227,27 @@ CREATE TABLE IF NOT EXISTS employee_leave_balances (
     remaining_days INTEGER DEFAULT 0,
     is_unlimited BOOLEAN DEFAULT FALSE,
     year INTEGER NOT NULL,
+    
+    -- Soft Delete Fields
+    is_active BOOLEAN DEFAULT TRUE,
+    deleted_by UUID,
+    deleted_at TIMESTAMP,
+    deletion_reason TEXT,
+    reactivated_by UUID,
+    reactivated_at TIMESTAMP,
+    
+    -- Timestamps
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     
     -- Constraints
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (leave_type_id) REFERENCES leave_types(id) ON DELETE CASCADE,
+    FOREIGN KEY (deleted_by) REFERENCES users(id) ON DELETE SET NULL,
+    FOREIGN KEY (reactivated_by) REFERENCES users(id) ON DELETE SET NULL,
     UNIQUE(user_id, leave_type_id, year),
-    CHECK (is_unlimited = TRUE OR remaining_days >= 0)
+    CHECK (is_unlimited = TRUE OR remaining_days >= 0),
+    CHECK (is_active = FALSE OR (deleted_at IS NULL AND deleted_by IS NULL))
 );
 
 -- Leave requests table (depends on users, leave_types) - ALIGNED WITH DOCUMENTATION
@@ -247,7 +261,7 @@ CREATE TABLE IF NOT EXISTS leave_requests (
     reason TEXT NOT NULL,
     
     -- Two-Step Approval Workflow
-    status VARCHAR(30) DEFAULT 'pending_department_head' CHECK (status IN ('pending_department_head', 'approved_department_head', 'approved_hr', 'denied_department_head', 'denied_hr')),
+    status VARCHAR(30) DEFAULT 'pending_department_head' CHECK (status IN ('pending_department_head', 'approved_department_head', 'approved_hr', 'denied_department_head', 'denied_hr', 'cancelled')),
     
     -- Department Head Approval
     department_head_approved_by UUID,
@@ -259,6 +273,10 @@ CREATE TABLE IF NOT EXISTS leave_requests (
     hr_approved_at TIMESTAMP,
     hr_comments TEXT,
     
+    -- Cancellation Fields (for employee self-service)
+    cancelled_by UUID,
+    cancelled_at TIMESTAMP,
+    
     -- Timestamps
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -268,6 +286,7 @@ CREATE TABLE IF NOT EXISTS leave_requests (
     FOREIGN KEY (leave_type_id) REFERENCES leave_types(id) ON DELETE CASCADE,
     FOREIGN KEY (department_head_approved_by) REFERENCES users(id) ON DELETE SET NULL,
     FOREIGN KEY (hr_approved_by) REFERENCES users(id) ON DELETE SET NULL,
+    FOREIGN KEY (cancelled_by) REFERENCES users(id) ON DELETE SET NULL,
     CHECK (start_date <= end_date),
     CHECK (total_days > 0),
     CHECK (end_date >= CURRENT_DATE - INTERVAL '7 days')
@@ -458,7 +477,7 @@ CREATE TABLE IF NOT EXISTS payroll_records (
     net_pay DECIMAL(12,2) NOT NULL,
     
     -- Status and Approval
-    status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'approved_by_department', 'approved_by_hr', 'distributed')),
+    status VARCHAR(30) DEFAULT 'pending' CHECK (status IN ('pending', 'approved_by_department', 'approved_by_hr', 'distributed')),
     department_head_id UUID,
     department_head_approved_at TIMESTAMP,
     hr_approved_at TIMESTAMP,
@@ -580,6 +599,7 @@ CREATE INDEX IF NOT EXISTS idx_attendance_records_user_date ON attendance_record
 CREATE INDEX IF NOT EXISTS idx_leave_requests_user_id ON leave_requests(user_id);
 CREATE INDEX IF NOT EXISTS idx_leave_requests_status ON leave_requests(status);
 CREATE INDEX IF NOT EXISTS idx_leave_requests_start_date ON leave_requests(start_date);
+CREATE INDEX IF NOT EXISTS idx_leave_requests_cancelled_status ON leave_requests(status) WHERE status = 'cancelled';
 
 -- Payroll indexes
 CREATE INDEX IF NOT EXISTS idx_payroll_records_user_id ON payroll_records(user_id);
@@ -743,7 +763,7 @@ INSERT INTO users (email, password_hash, full_name, role, department_id, is_acti
 ON CONFLICT (email) DO NOTHING;
 
 -- Insert schema version record
-INSERT INTO schema_versions (version, description) VALUES ('1.2.0', 'Documentation-aligned database schema with all tables, indexes, and initial data')
+INSERT INTO schema_versions (version, description) VALUES ('1.3.1', 'Documentation-aligned database schema with all tables, indexes, initial data, leave request cancellation support, and payroll workflow improvements (VARCHAR(30) for payroll_records.status)')
 ON CONFLICT (version) DO UPDATE SET 
     description = EXCLUDED.description,
     applied_at = CURRENT_TIMESTAMP;

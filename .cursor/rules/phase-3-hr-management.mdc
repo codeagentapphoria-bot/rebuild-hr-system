@@ -1,0 +1,90 @@
+---
+description: Phase 3 - HR Management Features implementation
+---
+
+# Phase 3: HR Management Features
+
+## 🎯 IMPLEMENTATION GOALS
+
+### Department Management
+- Department CRUD operations
+- Department head assignment
+- Department statistics and analytics
+
+### Employee Management
+- Employee CRUD operations
+- Automatic employee ID generation (EMP-YEAR-0000001)
+- Employee profile management
+- Department assignment
+
+### ID Card Management
+- Individual ID card generation
+- Bulk ID card generation
+- QR code integration
+- ID card status tracking
+
+### Kiosk System Integration
+- Public attendance recording page
+- QR code scanning
+- Face capture system
+- Attendance submission
+
+## 📋 IMPLEMENTATION CHECKLIST
+
+### Department Management
+- [ ] Department list with search/filter
+- [ ] Create department form
+- [ ] Edit department form
+- [ ] Delete department confirmation
+- [ ] Department head assignment
+- [ ] Department statistics dashboard
+
+### Employee Management
+- [ ] Employee list with search/filter
+- [ ] Create employee form
+- [ ] Edit employee form
+- [ ] Delete employee confirmation
+- [ ] Employee ID generation
+- [ ] Department assignment
+- [ ] Employee profile management
+
+### ID Card Management
+- [ ] Individual ID card generation
+- [ ] Bulk ID card generation
+- [ ] QR code integration
+- [ ] ID card status tracking
+- [ ] ID card download/print
+
+### Kiosk System Integration
+- [ ] Public attendance page
+- [ ] QR code scanning
+- [ ] Face capture system
+- [ ] Attendance submission
+- [ ] Error handling for kiosk
+
+## 🔧 TECHNICAL REQUIREMENTS
+
+### Database Schema Alignment
+- All forms must match database schema exactly
+- Use proper validation with Zod schemas
+- Handle all required fields appropriately
+
+### API Integration
+- Connect to server API endpoints
+- Handle authentication and authorization
+- Implement proper error handling
+
+### Role-Based Access
+- HR-only access to management features
+- Proper permission checks
+- Secure data access
+
+## 🎯 COMPLETION CRITERIA
+
+- Department management fully functional
+- Employee management with ID generation
+- ID card generation system working
+- Kiosk system integrated
+- All forms aligned with database schema
+- Role-based access properly implemented
+- API integration complete

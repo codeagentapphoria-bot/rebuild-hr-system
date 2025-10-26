@@ -40,6 +40,64 @@ export class EmployeeLeaveBalanceService {
         };
       }
 
+      // Validate that the leave balance configuration matches the leave type
+      const leaveTypeResult = await query(
+        'SELECT is_unlimited, default_days, is_gender_specific, applicable_gender FROM leave_types WHERE id = $1',
+        [leave_type_id]
+      );
+
+      if (leaveTypeResult.rows.length === 0) {
+        return {
+          success: false,
+          message: 'Leave type not found',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      const leaveType = leaveTypeResult.rows[0];
+
+      // Check if leave type is gender-specific and validate employee gender
+      if (leaveType.is_gender_specific) {
+        const userResult = await query(
+          'SELECT gender FROM users WHERE id = $1',
+          [user_id]
+        );
+
+        if (userResult.rows.length === 0) {
+          return {
+            success: false,
+            message: 'Employee not found',
+            timestamp: new Date().toISOString()
+          };
+        }
+
+        const userGender = userResult.rows[0].gender;
+        if (userGender !== leaveType.applicable_gender) {
+          return {
+            success: false,
+            message: `This leave type is only available for ${leaveType.applicable_gender} employees. The selected employee is ${userGender}.`,
+            timestamp: new Date().toISOString()
+          };
+        }
+      }
+      
+      // Ensure the balance configuration matches the leave type
+      if (leaveType.is_unlimited !== is_unlimited) {
+        return {
+          success: false,
+          message: 'Leave balance unlimited setting must match the leave type configuration',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      if (!is_unlimited && leaveType.default_days !== remaining_days) {
+        return {
+          success: false,
+          message: 'Leave balance remaining days must match the leave type default days',
+          timestamp: new Date().toISOString()
+        };
+      }
+
       // Check if leave balance already exists for this user, leave type, and year
       const existingBalance = await query(
         'SELECT id FROM employee_leave_balances WHERE user_id = $1 AND leave_type_id = $2 AND year = $3',
@@ -161,7 +219,7 @@ export class EmployeeLeaveBalanceService {
   async getAllEmployeeLeaveBalances(year?: number): Promise<EmployeeLeaveBalancesResponse> {
     try {
       let queryText = `
-        SELECT elb.*, u.full_name, u.employee_id, d.name as department_name,
+        SELECT elb.*, u.full_name as employee_name, u.employee_id, d.name as department_name,
                lt.name as leave_type_name, lt.description as leave_type_description
         FROM employee_leave_balances elb
         JOIN users u ON elb.user_id = u.id
@@ -223,6 +281,64 @@ export class EmployeeLeaveBalanceService {
         return {
           success: false,
           message: 'Remaining days cannot be negative',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Validate that the leave balance configuration matches the leave type
+      const leaveTypeResult = await query(
+        'SELECT is_unlimited, default_days, is_gender_specific, applicable_gender FROM leave_types WHERE id = $1',
+        [currentBalance.rows[0].leave_type_id]
+      );
+
+      if (leaveTypeResult.rows.length === 0) {
+        return {
+          success: false,
+          message: 'Leave type not found',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      const leaveType = leaveTypeResult.rows[0];
+
+      // Check if leave type is gender-specific and validate employee gender
+      if (leaveType.is_gender_specific) {
+        const userResult = await query(
+          'SELECT gender FROM users WHERE id = $1',
+          [currentBalance.rows[0].user_id]
+        );
+
+        if (userResult.rows.length === 0) {
+          return {
+            success: false,
+            message: 'Employee not found',
+            timestamp: new Date().toISOString()
+          };
+        }
+
+        const userGender = userResult.rows[0].gender;
+        if (userGender !== leaveType.applicable_gender) {
+          return {
+            success: false,
+            message: `This leave type is only available for ${leaveType.applicable_gender} employees. The selected employee is ${userGender}.`,
+            timestamp: new Date().toISOString()
+          };
+        }
+      }
+      
+      // Ensure the balance configuration matches the leave type
+      if (is_unlimited !== undefined && leaveType.is_unlimited !== is_unlimited) {
+        return {
+          success: false,
+          message: 'Leave balance unlimited setting must match the leave type configuration',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      if (remaining_days !== undefined && !leaveType.is_unlimited && leaveType.default_days !== remaining_days) {
+        return {
+          success: false,
+          message: 'Leave balance remaining days must match the leave type default days',
           timestamp: new Date().toISOString()
         };
       }
@@ -387,6 +503,159 @@ export class EmployeeLeaveBalanceService {
       return {
         success: false,
         message: 'Failed to update leave balance',
+        timestamp: new Date().toISOString()
+      };
+    }
+  }
+
+  /**
+   * Soft delete employee leave balance (mark as inactive)
+   */
+  async softDeleteEmployeeLeaveBalance(id: string, deleted_by: string, deletion_reason?: string): Promise<EmployeeLeaveBalanceResponse> {
+    try {
+      // Validate input
+      if (!id || !deleted_by) {
+        return {
+          success: false,
+          message: 'Leave balance ID and deleted by user ID are required',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Check if leave balance exists
+      const existingBalance = await query(
+        'SELECT id, user_id, leave_type_id FROM employee_leave_balances WHERE id = $1',
+        [id]
+      );
+
+      if (existingBalance.rows.length === 0) {
+        return {
+          success: false,
+          message: 'Leave balance not found',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Soft delete leave balance (mark as inactive)
+      const result = await query(
+        'UPDATE employee_leave_balances SET is_active = FALSE, deleted_by = $1, deleted_at = CURRENT_TIMESTAMP, deletion_reason = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3 RETURNING *',
+        [deleted_by, deletion_reason, id]
+      );
+
+      return {
+        success: true,
+        data: result.rows[0],
+        message: 'Leave balance deactivated successfully',
+        timestamp: new Date().toISOString()
+      };
+
+    } catch (error) {
+      console.error('Error in softDeleteEmployeeLeaveBalance:', error);
+      return {
+        success: false,
+        message: 'Failed to deactivate leave balance',
+        timestamp: new Date().toISOString()
+      };
+    }
+  }
+
+  /**
+   * Hard delete employee leave balance (permanent removal)
+   */
+  async hardDeleteEmployeeLeaveBalance(id: string, deleted_by: string): Promise<EmployeeLeaveBalanceResponse> {
+    try {
+      // Validate input
+      if (!id || !deleted_by) {
+        return {
+          success: false,
+          message: 'Leave balance ID and deleted by user ID are required',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Check if leave balance exists
+      const existingBalance = await query(
+        'SELECT id FROM employee_leave_balances WHERE id = $1',
+        [id]
+      );
+
+      if (existingBalance.rows.length === 0) {
+        return {
+          success: false,
+          message: 'Leave balance not found',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Hard delete leave balance (permanent removal)
+      const result = await query(
+        'DELETE FROM employee_leave_balances WHERE id = $1 RETURNING *',
+        [id]
+      );
+
+      return {
+        success: true,
+        data: result.rows[0],
+        message: 'Leave balance permanently deleted successfully',
+        timestamp: new Date().toISOString()
+      };
+
+    } catch (error) {
+      console.error('Error in hardDeleteEmployeeLeaveBalance:', error);
+      return {
+        success: false,
+        message: 'Failed to permanently delete leave balance',
+        timestamp: new Date().toISOString()
+      };
+    }
+  }
+
+  /**
+   * Reactivate employee leave balance
+   */
+  async reactivateEmployeeLeaveBalance(id: string, reactivated_by: string): Promise<EmployeeLeaveBalanceResponse> {
+    try {
+      // Validate input
+      if (!id || !reactivated_by) {
+        return {
+          success: false,
+          message: 'Leave balance ID and reactivated by user ID are required',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Check if leave balance exists and is inactive
+      const existingBalance = await query(
+        'SELECT id, user_id, leave_type_id FROM employee_leave_balances WHERE id = $1 AND is_active = FALSE',
+        [id]
+      );
+
+      if (existingBalance.rows.length === 0) {
+        return {
+          success: false,
+          message: 'Inactive leave balance not found',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Reactivate leave balance
+      const result = await query(
+        'UPDATE employee_leave_balances SET is_active = TRUE, reactivated_by = $1, reactivated_at = CURRENT_TIMESTAMP, deleted_by = NULL, deleted_at = NULL, deletion_reason = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING *',
+        [reactivated_by, id]
+      );
+
+      return {
+        success: true,
+        data: result.rows[0],
+        message: 'Leave balance reactivated successfully',
+        timestamp: new Date().toISOString()
+      };
+
+    } catch (error) {
+      console.error('Error in reactivateEmployeeLeaveBalance:', error);
+      return {
+        success: false,
+        message: 'Failed to reactivate leave balance',
         timestamp: new Date().toISOString()
       };
     }

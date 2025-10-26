@@ -634,6 +634,121 @@ export class EmployeeDeductionService {
       };
     }
   }
+
+  /**
+   * Hard delete employee deduction (permanent deletion)
+   */
+  async hardDeleteEmployeeDeduction(id: string, deleted_by: string): Promise<EmployeeDeductionResponse> {
+    try {
+      // Check if employee deduction exists
+      const existingDeduction = await query(
+        'SELECT id FROM employee_deductions WHERE id = $1',
+        [id]
+      );
+
+      if (existingDeduction.rows.length === 0) {
+        return {
+          success: false,
+          message: 'Employee deduction not found',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Permanently delete the record
+      const result = await query(
+        'DELETE FROM employee_deductions WHERE id = $1 RETURNING *',
+        [id]
+      );
+
+      if (result.rows.length === 0) {
+        return {
+          success: false,
+          message: 'Failed to delete employee deduction',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      return {
+        success: true,
+        data: result.rows[0],
+        message: 'Employee deduction permanently deleted',
+        timestamp: new Date().toISOString()
+      };
+
+    } catch (error) {
+      console.error('Error in hardDeleteEmployeeDeduction:', error);
+      return {
+        success: false,
+        message: 'Failed to permanently delete employee deduction',
+        timestamp: new Date().toISOString()
+      };
+    }
+  }
+
+  /**
+   * Reactivate employee deduction
+   */
+  async reactivateEmployeeDeduction(id: string, reactivated_by: string): Promise<EmployeeDeductionResponse> {
+    try {
+      // Check if employee deduction exists
+      const existingDeduction = await query(
+        'SELECT id, is_active FROM employee_deductions WHERE id = $1',
+        [id]
+      );
+
+      if (existingDeduction.rows.length === 0) {
+        return {
+          success: false,
+          message: 'Employee deduction not found',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      if (existingDeduction.rows[0].is_active) {
+        return {
+          success: false,
+          message: 'Employee deduction is already active',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Reactivate the deduction
+      const result = await query(
+        `UPDATE employee_deductions 
+         SET is_active = true, 
+             removed_by = NULL, 
+             removed_at = NULL, 
+             removal_reason = NULL,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1
+         RETURNING *`,
+        [id]
+      );
+
+      if (result.rows.length === 0) {
+        return {
+          success: false,
+          message: 'Failed to reactivate employee deduction',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      return {
+        success: true,
+        data: result.rows[0],
+        message: 'Employee deduction reactivated successfully',
+        timestamp: new Date().toISOString()
+      };
+
+    } catch (error) {
+      console.error('Error in reactivateEmployeeDeduction:', error);
+      return {
+        success: false,
+        message: 'Failed to reactivate employee deduction',
+        timestamp: new Date().toISOString()
+      };
+    }
+  }
 }
 
 // Export singleton instance

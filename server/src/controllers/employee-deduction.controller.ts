@@ -13,9 +13,12 @@ export class EmployeeDeductionController {
   /**
    * Create employee deduction
    */
-  async createEmployeeDeduction(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async createEmployeeDeduction(req: any, res: Response, next: NextFunction): Promise<void> {
     try {
-      const data: CreateEmployeeDeductionRequest = req.body;
+      const data: CreateEmployeeDeductionRequest = {
+        ...req.body,
+        assigned_by: req.user?.userId
+      };
       
       const result = await employeeDeductionService.createEmployeeDeduction(data);
       
@@ -105,14 +108,55 @@ export class EmployeeDeductionController {
   }
 
   /**
-   * Remove employee deduction
+   * Remove employee deduction (soft delete)
    */
-  async removeEmployeeDeduction(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async removeEmployeeDeduction(req: any, res: Response, next: NextFunction): Promise<void> {
     try {
       const { id } = req.params;
-      const { removed_by, removal_reason } = req.body;
+      const { removal_reason } = req.body;
+      const removed_by = req.user?.userId;
       
       const result = await employeeDeductionService.removeEmployeeDeduction(id, removed_by, removal_reason);
+      
+      if (result.success) {
+        res.status(200).json(result);
+      } else {
+        res.status(400).json(result);
+      }
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Hard delete employee deduction (permanent deletion)
+   */
+  async hardDeleteEmployeeDeduction(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const deleted_by = req.user?.userId;
+      
+      const result = await employeeDeductionService.hardDeleteEmployeeDeduction(id, deleted_by);
+      
+      if (result.success) {
+        res.status(200).json(result);
+      } else {
+        res.status(400).json(result);
+      }
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Reactivate employee deduction
+   */
+  async reactivateEmployeeDeduction(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const reactivated_by = req.user?.userId;
+      
+      const result = await employeeDeductionService.reactivateEmployeeDeduction(id, reactivated_by);
       
       if (result.success) {
         res.status(200).json(result);

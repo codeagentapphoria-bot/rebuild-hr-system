@@ -13,9 +13,12 @@ export class BenefitTypeController {
   /**
    * Create benefit type
    */
-  async createBenefitType(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async createBenefitType(req: any, res: Response, next: NextFunction): Promise<void> {
     try {
-      const data: CreateBenefitTypeRequest = req.body;
+      const data: CreateBenefitTypeRequest = {
+        ...req.body,
+        created_by: req.user?.userId
+      };
       
       const result = await benefitTypeService.createBenefitType(data);
       

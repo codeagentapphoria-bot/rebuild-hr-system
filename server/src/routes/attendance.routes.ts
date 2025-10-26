@@ -11,7 +11,10 @@ import { jwtAuthMiddleware } from '../middleware/auth/jwt-auth.middleware';
 
 const router = Router();
 
-// Apply authentication middleware to all attendance routes
+// Public kiosk route (no authentication required)
+router.post('/kiosk/attendance', attendanceController.kioskAttendance.bind(attendanceController));
+
+// Apply authentication middleware to all other attendance routes
 router.use(jwtAuthMiddleware.authenticate as any);
 
 // Attendance recording routes
@@ -19,6 +22,7 @@ router.post('/clock-in', attendanceController.clockIn.bind(attendanceController)
 router.post('/clock-out', attendanceController.clockOut.bind(attendanceController));
 
 // Attendance retrieval routes
+router.get('/', attendanceController.getAttendanceRecords.bind(attendanceController));
 router.get('/record/:date', attendanceController.getAttendanceRecord.bind(attendanceController));
 router.get('/records', attendanceController.getAttendanceRecords.bind(attendanceController));
 router.get('/summary', attendanceController.getAttendanceSummary.bind(attendanceController));

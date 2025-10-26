@@ -25,6 +25,16 @@ export interface EmployeeLeaveBalance {
   remaining_days: number;
   is_unlimited: boolean;
   year: number;
+  
+  // Soft Delete Fields
+  is_active: boolean;
+  deleted_by?: string;
+  deleted_at?: Date;
+  deletion_reason?: string;
+  reactivated_by?: string;
+  reactivated_at?: Date;
+  
+  // Timestamps
   created_at: Date;
   updated_at: Date;
 }

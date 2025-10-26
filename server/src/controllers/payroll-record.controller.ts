@@ -6,6 +6,8 @@
 
 import { Request, Response } from 'express';
 import { payrollRecordService } from '../services/payroll-record.service';
+import { payrollBenefitService } from '../services/payroll-benefit.service';
+import { payrollDeductionService } from '../services/payroll-deduction.service';
 import { validatePayrollRecord } from '../middleware/validation/payroll-validation.middleware';
 import { jwtAuthMiddleware } from '../middleware/auth/jwt-auth.middleware';
 
@@ -116,6 +118,39 @@ export class PayrollRecordController {
       }
     } catch (error) {
       console.error('Error in getPayrollRecordsByStatus controller:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+        timestamp: new Date().toISOString()
+      });
+    }
+  }
+
+  /**
+   * Get all payroll records with optional filtering
+   */
+  async getAllPayrollRecords(req: Request, res: Response): Promise<void> {
+    try {
+      const { period_id, user_id, status } = req.query;
+      
+      let result;
+      if (period_id) {
+        result = await payrollRecordService.getPayrollRecordsByPeriod(period_id as string);
+      } else if (user_id) {
+        result = await payrollRecordService.getPayrollRecordsByUser(user_id as string);
+      } else if (status) {
+        result = await payrollRecordService.getPayrollRecordsByStatus(status as string);
+      } else {
+        result = await payrollRecordService.getAllPayrollRecords();
+      }
+      
+      if (result.success) {
+        res.status(200).json(result);
+      } else {
+        res.status(500).json(result);
+      }
+    } catch (error) {
+      console.error('Error in getAllPayrollRecords controller:', error);
       res.status(500).json({
         success: false,
         message: 'Internal server error',
@@ -282,6 +317,52 @@ export class PayrollRecordController {
       }
     } catch (error) {
       console.error('Error in markAsDistributed controller:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+        timestamp: new Date().toISOString()
+      });
+    }
+  }
+
+  /**
+   * Get payroll benefits for a specific record
+   */
+  async getPayrollBenefits(req: Request, res: Response): Promise<void> {
+    try {
+      const { recordId } = req.params;
+      const result = await payrollBenefitService.getPayrollBenefitsByRecord(recordId);
+
+      if (result.success) {
+        res.status(200).json(result);
+      } else {
+        res.status(400).json(result);
+      }
+    } catch (error: any) {
+      console.error('Error in getPayrollBenefits:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+        timestamp: new Date().toISOString()
+      });
+    }
+  }
+
+  /**
+   * Get payroll deductions for a specific record
+   */
+  async getPayrollDeductions(req: Request, res: Response): Promise<void> {
+    try {
+      const { recordId } = req.params;
+      const result = await payrollDeductionService.getPayrollDeductionsByRecord(recordId);
+
+      if (result.success) {
+        res.status(200).json(result);
+      } else {
+        res.status(400).json(result);
+      }
+    } catch (error: any) {
+      console.error('Error in getPayrollDeductions:', error);
       res.status(500).json({
         success: false,
         message: 'Internal server error',

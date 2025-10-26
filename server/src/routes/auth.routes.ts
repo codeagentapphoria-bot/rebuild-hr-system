@@ -6,6 +6,7 @@
 
 import { Router } from 'express';
 import { loginController } from '../controllers/auth/login.controller';
+import { setupPasswordController } from '../controllers/auth/setup-password.controller';
 import { jwtAuthMiddleware } from '../middleware/auth/jwt-auth.middleware';
 
 const router = Router();
@@ -134,6 +135,8 @@ router.post('/refresh-token', loginController.refreshToken.bind(loginController)
  *               $ref: '#/components/schemas/Error'
  */
 router.get('/profile', jwtAuthMiddleware.authenticate as any, loginController.getProfile.bind(loginController));
+router.put('/profile', jwtAuthMiddleware.authenticate as any, loginController.updateProfile.bind(loginController));
+router.put('/change-password', jwtAuthMiddleware.authenticate as any, loginController.changePassword.bind(loginController));
 
 /**
  * @swagger
@@ -244,6 +247,58 @@ router.post('/password-reset', loginController.requestPasswordReset.bind(loginCo
  *         description: Unauthorized
  */
 router.put('/password', jwtAuthMiddleware.authenticate as any, loginController.changePassword.bind(loginController));
+
+/**
+ * @swagger
+ * /api/auth/setup-password:
+ *   get:
+ *     summary: Verify setup token
+ *     tags: [Authentication]
+ *     parameters:
+ *       - in: query
+ *         name: token
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Setup token from email
+ *     responses:
+ *       200:
+ *         description: Setup token is valid
+ *       400:
+ *         description: Invalid or expired token
+ */
+router.get('/setup-password', setupPasswordController.verifySetupToken.bind(setupPasswordController));
+
+/**
+ * @swagger
+ * /api/auth/setup-password:
+ *   post:
+ *     summary: Complete account setup with password
+ *     tags: [Authentication]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - token
+ *               - password
+ *             properties:
+ *               token:
+ *                 type: string
+ *                 description: Setup token from email
+ *               password:
+ *                 type: string
+ *                 minLength: 8
+ *                 description: New password for the account
+ *     responses:
+ *       200:
+ *         description: Account setup completed successfully
+ *       400:
+ *         description: Invalid token or validation error
+ */
+router.post('/setup-password', setupPasswordController.completeSetup.bind(setupPasswordController));
 
 // Health check route
 router.get('/health', (req, res) => {
