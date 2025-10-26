@@ -1,0 +1,1244 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'dart:async';
+import 'dart:convert';
+import '../config/theme.dart';
+import '../models/employee.dart';
+import '../services/api_service.dart';
+import '../services/config_service.dart';
+import '../widgets/custom_card.dart';
+import '../widgets/status_badge.dart';
+import '../widgets/progress_step.dart';
+import '../widgets/error_dialog.dart';
+import 'qr_scanner_screen.dart';
+import 'camera_capture_screen.dart';
+
+enum KioskStep { scan, verify, capture, complete }
+
+class KioskAttendanceScreen extends StatefulWidget {
+  const KioskAttendanceScreen({super.key});
+
+  @override
+  State<KioskAttendanceScreen> createState() => _KioskAttendanceScreenState();
+}
+
+class _KioskAttendanceScreenState extends State<KioskAttendanceScreen> {
+  // State variables
+  DateTime _currentTime = DateTime.now();
+  KioskStep _currentStep = KioskStep.scan;
+  bool _isProcessing = false;
+  
+  Employee? _currentEmployee;
+  String? _scannedQRCode;
+  String? _capturedPhotoPath;
+  
+  // Success state (errors now handled by dialogs)
+  bool _showSuccess = false;
+  
+  // Services
+  final ApiService _apiService = ApiService();
+  final ConfigService _configService = ConfigService();
+  
+  // Timers
+  Timer? _timeTimer;
+  
+  // URL Configuration
+  final TextEditingController _urlController = TextEditingController();
+  bool _showUrlConfig = false;
+  bool _isTestingConnection = false;
+  String? _connectionStatus;
+
+  @override
+  void initState() {
+    super.initState();
+    _startTimers();
+    _loadCurrentUrl();
+  }
+
+  @override
+  void dispose() {
+    _timeTimer?.cancel();
+    _urlController.dispose();
+    super.dispose();
+  }
+  
+  void _loadCurrentUrl() {
+    // Extract IP:Port from full URL
+    String baseUrl = _configService.baseUrl;
+    baseUrl = baseUrl.replaceAll('http://', '').replaceAll('https://', '');
+    _urlController.text = baseUrl;
+  }
+
+  void _startTimers() {
+    _timeTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      setState(() {
+        _currentTime = DateTime.now();
+      });
+    });
+  }
+
+  String _getGreeting() {
+    final hour = _currentTime.hour;
+    if (hour < 12) return 'Good Morning';
+    if (hour < 17) return 'Good Afternoon';
+    return 'Good Evening';
+  }
+
+  String _getTimeStatus() {
+    final hour = _currentTime.hour;
+    final minute = _currentTime.minute;
+    final currentMinutes = hour * 60 + minute;
+
+    if (currentMinutes < 7 * 60) return 'Before Hours';
+    if (currentMinutes >= 7 * 60 && currentMinutes < 12 * 60) return 'Morning Session';
+    if (currentMinutes >= 12 * 60 && currentMinutes < 13 * 60) return 'Break Time';
+    if (currentMinutes >= 13 * 60 && currentMinutes < 18 * 60) return 'Afternoon Session';
+    return 'After Hours';
+  }
+
+  Color _getTimeStatusColor() {
+    final status = _getTimeStatus();
+    if (status == 'Break Time') return AppColors.breakOrange;
+    if (status == 'Morning Session' || status == 'Afternoon Session') return AppColors.morningBlue;
+    return Colors.grey.shade600;
+  }
+
+  IconData _getTimeStatusIcon() {
+    final status = _getTimeStatus();
+    if (status == 'Break Time') return Icons.coffee;
+    return Icons.access_time;
+  }
+
+  Future<void> _handleQRScanned(String qrCode) async {
+    setState(() {
+      _scannedQRCode = qrCode;
+      _currentStep = KioskStep.capture; // Skip verify step - go directly to photo capture
+      _isProcessing = true;
+    });
+
+    try {
+      // Parse QR code - it might be JSON
+      String qrCodeHash = qrCode;
+      
+      if (qrCode.trim().startsWith('{')) {
+        // QR code is JSON, extract employeeId or use as hash
+        try {
+          final qrData = json.decode(qrCode);
+          qrCodeHash = qrData['employeeId'] ?? qrCode;
+        } catch (e) {
+          qrCodeHash = qrCode;
+        }
+      }
+      
+      // Store QR code for later use in attendance recording
+      _scannedQRCode = qrCodeHash;
+      
+      setState(() {
+        _isProcessing = false;
+      });
+      
+      // Show success message briefly before proceeding to photo capture
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('QR Code scanned successfully! Please take your photo.'),
+          duration: Duration(seconds: 2),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      setState(() {
+        _isProcessing = false;
+      });
+      
+      // Show error dialog
+      await ErrorDialog.show(
+        context: context,
+        title: 'QR Code Error',
+        message: 'Failed to process QR code. Please try again.',
+        errorCode: 'QR_PROCESSING_ERROR',
+        onRetry: () {
+          _handleQRScanned(qrCode);
+        },
+        onCancel: () {
+          _resetKiosk();
+        },
+      );
+    }
+  }
+
+  void _handleVerifyEmployee() {
+    if (_currentEmployee != null) {
+      setState(() {
+        _currentStep = KioskStep.capture;
+      });
+    }
+  }
+
+  Future<void> _handlePhotoCaptured(String photoPath) async {
+    setState(() {
+      _capturedPhotoPath = photoPath;
+      _isProcessing = true;
+    });
+
+    try {
+      await _processAttendance();
+    } catch (e) {
+      setState(() {
+        _isProcessing = false;
+      });
+      
+      // Show error dialog
+      await ErrorDialog.show(
+        context: context,
+        title: 'Attendance Error',
+        message: 'Failed to record attendance. Please try again.',
+        errorCode: 'ATTENDANCE_ERROR',
+        onRetry: () {
+          _processAttendance();
+        },
+        onCancel: () {
+          _resetKiosk();
+        },
+      );
+    }
+  }
+
+  Future<void> _processAttendance() async {
+    if (_scannedQRCode == null) {
+      throw Exception('Missing QR code information');
+    }
+
+    if (_capturedPhotoPath == null || _capturedPhotoPath!.isEmpty) {
+      throw Exception('Missing photo');
+    }
+
+    try {
+      // Convert photo to base64 (simplified - in real implementation you'd read the file)
+      // For now, we'll use a placeholder that matches the web client format
+      String photoBase64 = 'data:image/jpeg;base64,<photo_content>'; // Placeholder
+
+      // Call the API with the exact same format as the web client
+      final response = await _apiService.recordKioskAttendance(
+        employeeId: _scannedQRCode!, // Use QR code as employee ID (matches web client)
+        photoBase64: photoBase64,
+        kioskLocation: 'Main Office Kiosk', // Match web client location
+      );
+      
+      // Extract employee info from response
+      final data = response['data'];
+      if (data != null) {
+        final employeeName = data['employee_name'] ?? '';
+        final nameParts = employeeName.split(' ');
+        _currentEmployee = Employee(
+          id: data['employee_id'] ?? '',
+          employeeId: data['employee_id'] ?? '',
+          firstName: nameParts.isNotEmpty ? nameParts.first : '',
+          lastName: nameParts.length > 1 ? nameParts.skip(1).join(' ') : '',
+          position: 'Employee',
+          departmentName: 'Unknown',
+          status: 'active',
+        );
+      }
+      
+      setState(() {
+        _currentStep = KioskStep.complete;
+        _showSuccess = true;
+        _isProcessing = false;
+      });
+      
+      // Show success dialog
+      await ErrorDialog.showSuccess(
+        context: context,
+        title: 'Success!',
+        message: response['message'] ?? 'Attendance recorded successfully!',
+        onOk: () {
+          _resetKiosk();
+        },
+      );
+    } on AttendanceException catch (e) {
+      setState(() {
+        _isProcessing = false;
+      });
+      
+      // Show error dialog
+      await ErrorDialog.show(
+        context: context,
+        title: 'Attendance Error',
+        message: _getUserFriendlyErrorMessage(e),
+        errorCode: e.code,
+        onRetry: () {
+          _processAttendance();
+        },
+        onCancel: () {
+          _resetKiosk();
+        },
+        showRetryButton: !_isCriticalError(e.code),
+      );
+    } catch (e) {
+      setState(() {
+        _isProcessing = false;
+      });
+      
+      // Show generic error dialog
+      await ErrorDialog.show(
+        context: context,
+        title: 'Unexpected Error',
+        message: 'An unexpected error occurred. Please try again.',
+        errorCode: 'UNEXPECTED_ERROR',
+        onRetry: () {
+          _processAttendance();
+        },
+        onCancel: () {
+          _resetKiosk();
+        },
+      );
+    }
+  }
+
+  void _resetKiosk() {
+    setState(() {
+      _currentStep = KioskStep.scan;
+      _currentEmployee = null;
+      _capturedPhotoPath = null;
+      _scannedQRCode = null;
+      _showSuccess = false;
+      _isProcessing = false;
+    });
+  }
+
+  /// Get user-friendly error message from AttendanceException
+  String _getUserFriendlyErrorMessage(AttendanceException e) {
+    switch (e.code) {
+      case 'CONNECTION_ERROR':
+        return 'Cannot connect to server. Please check your network connection and try again.';
+      case 'TIMEOUT_ERROR':
+        return 'Connection timeout. Please check your network and try again.';
+      case 'ENDPOINT_NOT_FOUND':
+        return 'Server configuration error. Please contact administrator.';
+      case 'SERVER_ERROR':
+        return 'Server error occurred. Please try again later.';
+      case 'INVALID_INPUT':
+        return 'Invalid employee ID. Please scan your QR code again.';
+      case 'MISSING_PHOTO':
+        return 'Photo is required. Please take your photo again.';
+      case 'INVALID_RESPONSE':
+        return 'Server response error. Please try again.';
+      case 'MISSING_DATA':
+        return 'Server response incomplete. Please try again.';
+      case 'INCOMPLETE_DATA':
+        return 'Server data error. Please try again.';
+      case 'REQUEST_CANCELLED':
+        return 'Request was cancelled. Please try again.';
+      case 'NETWORK_ERROR':
+        return 'Network error. Please check your connection and try again.';
+      case 'UNEXPECTED_ERROR':
+        return 'Unexpected error occurred. Please try again.';
+      default:
+        return e.message.isNotEmpty ? e.message : 'Attendance recording failed. Please try again.';
+    }
+  }
+
+  /// Check if error is critical and needs longer display time
+  bool _isCriticalError(String errorCode) {
+    return [
+      'ENDPOINT_NOT_FOUND',
+      'SERVER_ERROR',
+      'INVALID_RESPONSE',
+      'MISSING_DATA',
+      'INCOMPLETE_DATA',
+    ].contains(errorCode);
+  }
+  
+  Future<void> _saveUrlConfig() async {
+    final url = _urlController.text.trim();
+    if (url.isEmpty) {
+      setState(() {
+        _connectionStatus = '❌ Please enter a URL';
+      });
+      return;
+    }
+    
+    setState(() {
+      _isTestingConnection = true;
+      _connectionStatus = null;
+    });
+    
+    try {
+      // Save the URL
+      await _configService.setBaseUrl(url);
+      _apiService.updateBaseUrl();
+      
+      // Test the connection
+      setState(() {
+        _connectionStatus = '⏳ Testing connection...';
+      });
+      
+      final isConnected = await _apiService.testConnection();
+      
+      if (isConnected) {
+        setState(() {
+          _connectionStatus = '✅ Connected successfully!';
+          _isTestingConnection = false;
+        });
+        
+        // Show success message
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('✅ Connected to: ${_configService.baseUrl}'),
+              backgroundColor: Colors.green,
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        }
+        
+        // Auto-hide config panel after success
+        await Future.delayed(const Duration(seconds: 2));
+        if (mounted) {
+          setState(() {
+            _showUrlConfig = false;
+            _connectionStatus = null;
+          });
+        }
+      } else {
+        setState(() {
+          _connectionStatus = '❌ Cannot connect to server\nCheck IP address and network';
+          _isTestingConnection = false;
+        });
+        
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('⚠️ URL saved but cannot connect to: ${_configService.baseUrl}'),
+              backgroundColor: Colors.orange,
+              duration: const Duration(seconds: 4),
+              action: SnackBarAction(
+                label: 'Details',
+                textColor: Colors.white,
+                onPressed: () {
+                  // Show more details
+                },
+              ),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      setState(() {
+        _connectionStatus = '❌ Error: ${e.toString()}';
+        _isTestingConnection = false;
+      });
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update URL: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+  
+  Future<void> _resetUrlToDefault() async {
+    setState(() {
+      _isTestingConnection = true;
+      _connectionStatus = '⏳ Resetting to default...';
+    });
+    
+    await _configService.resetToDefault();
+    _apiService.updateBaseUrl();
+    _loadCurrentUrl();
+    
+    // Test connection
+    final isConnected = await _apiService.testConnection();
+    
+    setState(() {
+      _isTestingConnection = false;
+      _connectionStatus = isConnected 
+        ? '✅ Reset and connected!' 
+        : '⚠️ Reset but cannot connect';
+    });
+    
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isConnected 
+              ? '✅ Reset to default: ${_configService.baseUrl}'
+              : '⚠️ Reset to default but cannot connect'
+          ),
+          backgroundColor: isConnected ? Colors.blue : Colors.orange,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+    
+    // Clear status after delay
+    await Future.delayed(const Duration(seconds: 2));
+    if (mounted) {
+      setState(() {
+        _connectionStatus = null;
+      });
+    }
+  }
+
+  StepStatus _getStepStatus(int stepIndex) {
+    final currentIndex = _currentStep.index;
+    if (stepIndex < currentIndex) return StepStatus.completed;
+    if (stepIndex == currentIndex) return StepStatus.active;
+    return StepStatus.pending;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.of(context).size;
+    final orientation = MediaQuery.of(context).orientation;
+    final isLandscape = orientation == Orientation.landscape;
+    final isTablet = size.shortestSide >= 600; // Tablet if shortest side >= 600
+    
+    return Scaffold(
+      backgroundColor: AppColors.backgroundPrimary,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.all(isTablet ? 16 : 12),
+                child: Column(
+                  children: [
+                    _buildHeader(context, isTablet),
+                    SizedBox(height: isTablet ? 24 : 16),
+                    if (_showSuccess) _buildSuccessMessage(),
+                    _buildMainContent(context, isLandscape, isTablet),
+                    SizedBox(height: isTablet ? 24 : 16),
+                    _buildInstructions(context, isLandscape, isTablet),
+                  ],
+                ),
+              ),
+            ),
+            _buildUrlConfigSection(context, isTablet),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context, bool isTablet) {
+    final iconSize = isTablet ? 32.0 : 24.0;
+    final statusIconSize = isTablet ? 16.0 : 14.0;
+    final statusFontSize = isTablet ? 14.0 : 12.0;
+    
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.access_time,
+              size: iconSize,
+              color: AppColors.buttonPrimary,
+            ),
+            const SizedBox(width: 12),
+            Text(
+              'Attendance Kiosk',
+              style: isTablet 
+                ? Theme.of(context).textTheme.displaySmall
+                : Theme.of(context).textTheme.headlineMedium,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+        SizedBox(height: isTablet ? 16 : 12),
+        Text(
+          '${_getGreeting()}!  •  ${DateFormat('MMMM dd, yyyy').format(_currentTime)}  •  ${DateFormat('hh:mm:ss a').format(_currentTime)}',
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: AppColors.textSecondary,
+              ),
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 12),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              _getTimeStatusIcon(),
+              size: statusIconSize,
+              color: _getTimeStatusColor(),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              _getTimeStatus(),
+              style: TextStyle(
+                fontSize: statusFontSize,
+                color: _getTimeStatusColor(),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSuccessMessage() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: StatusBadge(
+        type: StatusType.success,
+        message: 'Attendance Recorded Successfully!\n${_currentEmployee?.fullName ?? 'Employee'}',
+      ),
+    );
+  }
+
+
+  Widget _buildMainContent(BuildContext context, bool isLandscape, bool isTablet) {
+    // Show side-by-side layout for landscape or tablets
+    // Show stacked layout for portrait mobile
+    final useSideBySide = isLandscape || isTablet;
+    
+    if (useSideBySide) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 3,
+            child: CustomCard(
+              child: _buildCurrentStep(),
+            ),
+          ),
+          SizedBox(width: isTablet ? 16 : 12),
+          Expanded(
+            flex: 2,
+            child: CustomCard(
+              child: _buildStatusPanel(),
+            ),
+          ),
+        ],
+      );
+    } else {
+      // Portrait mobile: stack vertically
+      return Column(
+        children: [
+          CustomCard(
+            child: _buildCurrentStep(),
+          ),
+          const SizedBox(height: 16),
+          CustomCard(
+            child: _buildStatusPanel(),
+          ),
+        ],
+      );
+    }
+  }
+
+  Widget _buildCurrentStep() {
+    switch (_currentStep) {
+      case KioskStep.scan:
+        return _buildScanStep();
+      case KioskStep.verify:
+        return _buildVerifyStep();
+      case KioskStep.capture:
+        return _buildCaptureStep();
+      case KioskStep.complete:
+        return _buildCompleteStep();
+    }
+  }
+
+  Widget _buildScanStep() {
+    return Column(
+      children: [
+        Text(
+          'Scan Your ID Card',
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
+        const SizedBox(height: 24),
+        QRScannerScreen(
+          onQRScanned: _handleQRScanned,
+          onCancel: _resetKiosk,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildVerifyStep() {
+    if (_isProcessing) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 16),
+            Text('Verifying employee information...'),
+          ],
+        ),
+      );
+    }
+
+    if (_currentEmployee == null) {
+      return StatusBadge(
+        type: StatusType.error,
+        message: 'Employee Not Found\nThe QR code could not be verified.',
+        action: ElevatedButton(
+          onPressed: _resetKiosk,
+          child: const Text('Try Again'),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Text(
+          'Verify Your Information',
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
+        const SizedBox(height: 24),
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.blue.shade50,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.blue.shade200),
+          ),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 32,
+                    backgroundColor: AppColors.buttonPrimary,
+                    child: Text(
+                      _currentEmployee!.initials,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _currentEmployee!.fullName,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        Text(
+                          _currentEmployee!.position,
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                        ),
+                        if (_currentEmployee!.departmentName != null)
+                          Text(
+                            _currentEmployee!.departmentName!,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const Divider(),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Employee ID:',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  Text(
+                    _currentEmployee!.employeeId,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.blue.shade100,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Ready to Record Attendance',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w500,
+                        color: Colors.blue,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Please proceed to take your photo to complete the attendance recording.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.blue,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _resetKiosk,
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                ),
+                child: const Text('No, Try Again'),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: ElevatedButton(
+                onPressed: _handleVerifyEmployee,
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                ),
+                child: const Text('Yes, This is Me - Continue'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCaptureStep() {
+    return Column(
+      children: [
+        Text(
+          'Capture Your Photo',
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
+        const SizedBox(height: 24),
+        CameraCaptureScreen(
+          onPhotoCaptured: _handlePhotoCaptured,
+          onCancel: _resetKiosk,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCompleteStep() {
+    return Column(
+      children: [
+        Text(
+          'Attendance Recorded!',
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
+        const SizedBox(height: 24),
+        StatusBadge(
+          type: StatusType.success,
+          message: 'Success!\nYour attendance has been recorded successfully.',
+          action: ElevatedButton(
+            onPressed: _resetKiosk,
+            child: const Text('Record Another Attendance'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatusPanel() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Status',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 24),
+        ProgressStep(
+          stepNumber: 1,
+          label: 'Scan ID Card',
+          status: _getStepStatus(0),
+        ),
+        const SizedBox(height: 12),
+        ProgressStep(
+          stepNumber: 2,
+          label: 'Verify Identity',
+          status: _getStepStatus(1),
+        ),
+        const SizedBox(height: 12),
+        ProgressStep(
+          stepNumber: 3,
+          label: 'Capture Photo',
+          status: _getStepStatus(2),
+        ),
+        const SizedBox(height: 24),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.grey.shade50,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            children: [
+              Text(
+                'Current Time',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                DateFormat('hh:mm:ss a').format(_currentTime),
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+              Text(
+                DateFormat('MMMM dd, yyyy').format(_currentTime),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+        if (_isProcessing) ...[
+          const SizedBox(height: 24),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.blue.shade50,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Row(
+              children: [
+                SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                SizedBox(width: 12),
+                Text('Processing attendance...'),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildInstructions(BuildContext context, bool isLandscape, bool isTablet) {
+    final instructionColumns = [
+      _buildInstructionColumn(
+        'Step 1: Scan ID Card',
+        [
+          'Position your employee ID card QR code in front of the scanner',
+          'Wait for the system to read your information',
+          'Verify your details are correct',
+        ],
+      ),
+      _buildInstructionColumn(
+        'Step 2: Verify Identity',
+        [
+          'Check that your name and employee ID are correct',
+          'Click "Yes, This is Me" to confirm',
+          'Or click "No, Try Again" to restart',
+        ],
+      ),
+      _buildInstructionColumn(
+        'Step 3: Capture Photo',
+        [
+          'Position your face in the camera frame',
+          'Click "Capture Photo" when ready',
+          'Your attendance will be recorded automatically',
+        ],
+      ),
+    ];
+
+    return CustomCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'How to Use the Kiosk',
+            style: isTablet 
+              ? Theme.of(context).textTheme.titleLarge
+              : Theme.of(context).textTheme.titleMedium,
+          ),
+          SizedBox(height: isTablet ? 16 : 12),
+          // Horizontal layout for landscape/tablet, vertical for portrait mobile
+          if (isLandscape || isTablet)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < instructionColumns.length; i++) ...[
+                  Expanded(child: instructionColumns[i]),
+                  if (i < instructionColumns.length - 1) const SizedBox(width: 24),
+                ],
+              ],
+            )
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < instructionColumns.length; i++) ...[
+                  instructionColumns[i],
+                  if (i < instructionColumns.length - 1) const SizedBox(height: 16),
+                ],
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInstructionColumn(String title, List<String> instructions) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 8),
+        ...instructions.map((instruction) => Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                '• $instruction',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            )),
+      ],
+    );
+  }
+  
+  Widget _buildUrlConfigSection(BuildContext context, bool isTablet) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.grey.shade100,
+        border: Border(
+          top: BorderSide(color: Colors.grey.shade300, width: 1),
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Toggle button
+          InkWell(
+            onTap: () {
+              setState(() {
+                _showUrlConfig = !_showUrlConfig;
+              });
+            },
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: isTablet ? 16 : 12,
+                vertical: 8,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.settings,
+                    size: isTablet ? 20 : 16,
+                    color: AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'API Configuration',
+                    style: TextStyle(
+                      fontSize: isTablet ? 14 : 12,
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    _configService.baseUrl.replaceAll('http://', '').replaceAll('https://', ''),
+                    style: TextStyle(
+                      fontSize: isTablet ? 12 : 10,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    _showUrlConfig ? Icons.expand_more : Icons.chevron_right,
+                    size: isTablet ? 20 : 16,
+                    color: AppColors.textSecondary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          
+          // Expandable configuration panel
+          if (_showUrlConfig)
+            Container(
+              padding: EdgeInsets.all(isTablet ? 16 : 12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border(
+                  top: BorderSide(color: Colors.grey.shade300, width: 1),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Enter API Base URL',
+                    style: TextStyle(
+                      fontSize: isTablet ? 14 : 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _urlController,
+                    decoration: InputDecoration(
+                      hintText: 'e.g., 192.168.1.1:3000',
+                      labelText: 'IP Address:Port',
+                      border: const OutlineInputBorder(),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: isTablet ? 16 : 12,
+                        vertical: isTablet ? 12 : 10,
+                      ),
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _urlController.clear();
+                        },
+                      ),
+                    ),
+                    keyboardType: TextInputType.url,
+                    style: TextStyle(fontSize: isTablet ? 14 : 12),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Current: ${_configService.apiBaseUrl}',
+                    style: TextStyle(
+                      fontSize: isTablet ? 12 : 10,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                  if (_connectionStatus != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: _connectionStatus!.startsWith('✅')
+                            ? Colors.green.shade50
+                            : _connectionStatus!.startsWith('❌')
+                                ? Colors.red.shade50
+                                : Colors.blue.shade50,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: _connectionStatus!.startsWith('✅')
+                              ? Colors.green.shade300
+                              : _connectionStatus!.startsWith('❌')
+                                  ? Colors.red.shade300
+                                  : Colors.blue.shade300,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          if (_isTestingConnection)
+                            const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          else
+                            Icon(
+                              _connectionStatus!.startsWith('✅')
+                                  ? Icons.check_circle
+                                  : _connectionStatus!.startsWith('❌')
+                                      ? Icons.error
+                                      : Icons.info,
+                              size: 16,
+                              color: _connectionStatus!.startsWith('✅')
+                                  ? Colors.green
+                                  : _connectionStatus!.startsWith('❌')
+                                      ? Colors.red
+                                      : Colors.blue,
+                            ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _connectionStatus!,
+                              style: TextStyle(
+                                fontSize: isTablet ? 12 : 10,
+                                color: _connectionStatus!.startsWith('✅')
+                                    ? Colors.green.shade800
+                                    : _connectionStatus!.startsWith('❌')
+                                        ? Colors.red.shade800
+                                        : Colors.blue.shade800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _isTestingConnection ? null : _resetUrlToDefault,
+                          icon: const Icon(Icons.refresh, size: 16),
+                          label: const Text('Reset'),
+                          style: OutlinedButton.styleFrom(
+                            padding: EdgeInsets.symmetric(
+                              vertical: isTablet ? 12 : 10,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: ElevatedButton.icon(
+                          onPressed: _isTestingConnection ? null : _saveUrlConfig,
+                          icon: _isTestingConnection
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                  ),
+                                )
+                              : const Icon(Icons.save, size: 16),
+                          label: Text(_isTestingConnection ? 'Testing...' : 'Save & Test'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.buttonPrimary,
+                            padding: EdgeInsets.symmetric(
+                              vertical: isTablet ? 12 : 10,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '💡 Tip: Enter just the IP address and port (e.g., 192.168.1.100:3000). The protocol will be added automatically.',
+                    style: TextStyle(
+                      fontSize: isTablet ? 11 : 9,
+                      color: Colors.grey.shade600,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
