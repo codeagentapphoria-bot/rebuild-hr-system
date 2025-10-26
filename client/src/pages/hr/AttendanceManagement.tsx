@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Search, Download, Clock, Users, Building, Calendar, X, Camera, MapPin, RefreshCw } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Search, Download, Clock, Users, Building, Calendar, X, Camera, RefreshCw } from 'lucide-react';
 
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Alert } from '../../components/ui/Alert';
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
 import { api } from '../../services/api';
+import { getAssetUrl } from '../../utils/server-urls';
 import type { AttendanceRecord, Employee, Department } from '../../types';
 
 export const AttendanceManagement: React.FC = () => {
@@ -15,7 +16,6 @@ export const AttendanceManagement: React.FC = () => {
   const [selectedDepartment, setSelectedDepartment] = useState<string>('');
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<AttendanceRecord | null>(null);
-  const queryClient = useQueryClient();
 
   // Fetch attendance records
   const { data: attendanceRecords, isLoading, error, refetch } = useQuery({
@@ -450,7 +450,7 @@ export const AttendanceManagement: React.FC = () => {
                   <div>
                     <p className="text-sm text-textSecondary">Late Deduction</p>
                     <p className="font-semibold text-textPrimary">
-                      {selectedRecord.afternoon_late_deduction_hours || 0} hours
+                      {selectedRecord.afternoon_late_deduction_hours || 0} hours                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        
                     </p>
                   </div>
                 </div>
@@ -504,7 +504,7 @@ export const AttendanceManagement: React.FC = () => {
                       <div className="bg-white rounded-lg p-3">
                         <h5 className="text-sm font-medium text-textPrimary mb-2">Morning Clock In</h5>
                         <img
-                          src={`http://localhost:3000${selectedRecord.morning_login_captured_image}`}
+                          src={getAssetUrl(selectedRecord.morning_login_captured_image)}
                           alt="Morning clock in capture"
                           className="w-full h-48 object-cover rounded-lg shadow-sm"
                           onError={(e) => {
@@ -520,7 +520,7 @@ export const AttendanceManagement: React.FC = () => {
                       <div className="bg-white rounded-lg p-3">
                         <h5 className="text-sm font-medium text-textPrimary mb-2">Morning Clock Out</h5>
                         <img
-                          src={`http://localhost:3000${selectedRecord.morning_logout_captured_image}`}
+                          src={getAssetUrl(selectedRecord.morning_logout_captured_image)}
                           alt="Morning clock out capture"
                           className="w-full h-48 object-cover rounded-lg shadow-sm"
                           onError={(e) => {
@@ -536,7 +536,7 @@ export const AttendanceManagement: React.FC = () => {
                       <div className="bg-white rounded-lg p-3">
                         <h5 className="text-sm font-medium text-textPrimary mb-2">Afternoon Clock In</h5>
                         <img
-                          src={`http://localhost:3000${selectedRecord.afternoon_login_captured_image}`}
+                          src={getAssetUrl(selectedRecord.afternoon_login_captured_image)}
                           alt="Afternoon clock in capture"
                           className="w-full h-48 object-cover rounded-lg shadow-sm"
                           onError={(e) => {
@@ -552,7 +552,7 @@ export const AttendanceManagement: React.FC = () => {
                       <div className="bg-white rounded-lg p-3">
                         <h5 className="text-sm font-medium text-textPrimary mb-2">Afternoon Clock Out</h5>
                         <img
-                          src={`http://localhost:3000${selectedRecord.afternoon_logout_captured_image}`}
+                          src={getAssetUrl(selectedRecord.afternoon_logout_captured_image)}
                           alt="Afternoon clock out capture"
                           className="w-full h-48 object-cover rounded-lg shadow-sm"
                           onError={(e) => {
