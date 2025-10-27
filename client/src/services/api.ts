@@ -19,9 +19,6 @@ apiClient.interceptors.request.use(
     const token = localStorage.getItem('auth_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
-      console.log('API Request with token:', config.url, 'Token present:', !!token);
-    } else {
-      console.log('API Request without token:', config.url);
     }
     return config;
   },
@@ -253,13 +250,6 @@ export const api = {
       apiClient.get(`/reports/${reportId}/export/${format}`),
   },
 
-  // Settings endpoints
-  settings: {
-    getAll: () => apiClient.get('/settings'),
-    update: (data: any) => apiClient.put('/settings', data),
-    getByKey: (key: string) => apiClient.get(`/settings/${key}`),
-  },
-
   // Department Head endpoints
   departmentHead: {
     getDepartmentStats: () => apiClient.get('/department-head/stats'),
@@ -288,10 +278,10 @@ export const api = {
     getAttendanceSummary: () => apiClient.get('/employees/attendance-summary'),
     getLeaveBalance: () => apiClient.get('/employees/leave-balance'),
     getPendingRequests: () => apiClient.get('/employees/pending-requests'),
-    getOvertimeRequests: () => apiClient.get('/employees/overtime-requests'),
-    getOvertimeHistory: () => apiClient.get('/employees/overtime-requests'),
-    submitOvertimeRequest: (data: any) => apiClient.post('/employees/overtime-requests', data),
-    updateOvertimeRequest: (id: string, data: any) => apiClient.put(`/employees/overtime-requests/${id}`, data),
+    getOvertimeRequests: () => apiClient.get('/overtime/my'),
+    getOvertimeHistory: () => apiClient.get('/overtime/my'),
+    submitOvertimeRequest: (data: any) => apiClient.post('/overtime', data),
+    updateOvertimeRequest: (id: string, data: any) => apiClient.put(`/overtime/${id}`, data),
     cancelOvertimeRequest: (id: string) => apiClient.delete(`/employees/overtime-requests/${id}`),
     getTimeCorrections: () => apiClient.get('/employees/time-corrections'),
     submitTimeCorrectionRequest: (data: any) => apiClient.post('/employees/time-corrections', data),
@@ -312,6 +302,21 @@ export const api = {
     deactivate: (employeeId: string) => apiClient.patch(`/id-cards/deactivate/${employeeId}`),
     download: (employeeId: string) => apiClient.get(`/id-cards/download/${employeeId}`, { responseType: 'blob' }),
     preview: (employeeId: string) => apiClient.get(`/id-cards/preview/${employeeId}`),
+  },
+
+  // Notification endpoints
+  notifications: {
+    getAll: (params?: { limit?: number; offset?: number; unread_only?: boolean }) =>
+      apiClient.get('/notifications', { params }),
+    getUnreadCount: () => apiClient.get('/notifications/unread-count'),
+    markAsRead: (notificationId: string) => apiClient.patch(`/notifications/${notificationId}/read`),
+    markAllAsRead: () => apiClient.patch('/notifications/mark-all-read'),
+    delete: (notificationId: string) => apiClient.delete(`/notifications/${notificationId}`),
+    // Admin endpoints
+    create: (data: any) => apiClient.post('/notifications', data),
+    createBulk: (data: any) => apiClient.post('/notifications/bulk', data),
+    notifyDepartmentHeads: (data: any) => apiClient.post('/notifications/notify-department-heads', data),
+    notifyHRUsers: (data: any) => apiClient.post('/notifications/notify-hr-users', data),
   },
 };
 

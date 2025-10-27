@@ -14,14 +14,16 @@ const router = Router();
 // Apply authentication middleware to all overtime routes
 router.use(jwtAuthMiddleware.authenticate as any);
 
-// Overtime request routes
+// Specific routes (must come before /:id to avoid conflicts)
 router.post('/', overtimeController.createOvertimeRequest.bind(overtimeController));
 router.get('/my', overtimeController.getMyOvertimeRequests.bind(overtimeController));
-router.get('/:id', overtimeController.getOvertimeRequest.bind(overtimeController));
+router.get('/pending/list', jwtAuthMiddleware.requireRole(['hr', 'department_head']), overtimeController.getPendingOvertimeRequests.bind(overtimeController));
 
 // HR and Department Head only routes
 router.get('/', jwtAuthMiddleware.requireRole(['hr', 'department_head']), overtimeController.getAllOvertimeRequests.bind(overtimeController));
-router.get('/pending/list', jwtAuthMiddleware.requireRole(['hr', 'department_head']), overtimeController.getPendingOvertimeRequests.bind(overtimeController));
+
+// ID-based routes (must come last)
+router.get('/:id', overtimeController.getOvertimeRequest.bind(overtimeController));
 router.put('/:id', jwtAuthMiddleware.requireRole(['hr', 'department_head']), overtimeController.updateOvertimeRequest.bind(overtimeController));
 
 // Approval workflow routes

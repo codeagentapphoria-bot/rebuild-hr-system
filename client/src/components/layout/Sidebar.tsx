@@ -9,7 +9,6 @@ import {
   Calendar, 
   Clock, 
   DollarSign,
-  User,
   CheckCircle,
   Edit,
   QrCode,
@@ -131,12 +130,6 @@ const navigationItems: NavigationItem[] = [
     path: '/employee/dashboard',
     label: 'Dashboard',
     icon: Home,
-    roles: ['employee'],
-  },
-  {
-    path: '/employee/profile',
-    label: 'My Profile',
-    icon: User,
     roles: ['employee'],
   },
   {

@@ -44,6 +44,8 @@ export interface Employee {
   is_active: boolean;
   created_at: string;
   updated_at: string;
+  // Additional fields from API responses
+  department_name?: string;
 }
 
 export interface DepartmentHead {
@@ -154,14 +156,33 @@ export interface EmployeeLeaveBalance {
   id: string;
   user_id: string;
   leave_type_id: string;
+  year: number;
+  total_days: number;
+  used_days: number;
   remaining_days: number;
   is_unlimited: boolean;
-  year: number;
+  is_active: boolean;
   created_at: string;
   updated_at: string;
+  leave_type?: LeaveType;
   // Additional fields for display
   employee_name?: string;
   leave_type_name?: string;
+}
+
+export interface EmployeeLeaveBalanceResponse {
+  success: boolean;
+  message: string;
+  data: {
+    total_remaining: number;
+    vacation_remaining: number;
+    sick_remaining: number;
+    emergency_remaining: number;
+    maternity_remaining: number;
+    paternity_remaining: number;
+    balances: EmployeeLeaveBalance[];
+  };
+  timestamp: string;
 }
 
 export interface IDCard {

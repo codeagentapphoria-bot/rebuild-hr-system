@@ -8,7 +8,7 @@ import { Alert } from '../../components/ui/Alert';
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
 import { TimeCorrectionForm } from '../../components/forms/TimeCorrectionForm';
 import { api } from '../../services/api';
-import type { AttendanceRecord, Employee, Department } from '../../types';
+import type { AttendanceRecord, Employee } from '../../types';
 
 export const EmployeeAttendance: React.FC = () => {
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
@@ -22,21 +22,15 @@ export const EmployeeAttendance: React.FC = () => {
     queryFn: () => api.attendance.getMyRecords(),
   });
 
-  // Debug logging
-  console.log('Attendance records response:', attendanceRecords);
-  console.log('Attendance records data:', attendanceRecords?.data);
-
   // Fetch employee data
   const { data: employeeData } = useQuery({
     queryKey: ['employee', 'me'],
     queryFn: () => api.employees.getMe(),
   });
 
-  // Fetch departments
-  const { data: departments } = useQuery({
-    queryKey: ['departments'],
-    queryFn: () => api.departments.getAll(),
-  });
+  // Department information is already included in the user profile
+
+  // Debug logging removed - issue identified and fixed
 
   // Filter records by selected date
   const filteredRecords = Array.isArray(attendanceRecords?.data?.data) 
@@ -53,8 +47,8 @@ export const EmployeeAttendance: React.FC = () => {
   });
 
   const getDepartmentName = () => {
-    const department = departments?.data?.data?.find((dept: Department) => dept.id === employeeData?.data?.data?.department_id);
-    return department?.name || 'No Department';
+    // The user profile includes department object with name property
+    return employeeData?.data?.data?.department?.name || 'No Department';
   };
 
   const formatTime = (timeString?: string) => {

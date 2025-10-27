@@ -9,6 +9,7 @@ import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
 import { BenefitTypeForm } from '../../components/forms/BenefitTypeForm';
 import { BenefitCategoryForm } from '../../components/forms/BenefitCategoryForm';
 import { EmployeeBenefitForm } from '../../components/forms/EmployeeBenefitForm';
+import { EmployeeBenefitsModal } from '../../components/forms/EmployeeBenefitsModal';
 import { api } from '../../services/api';
 import type { BenefitType, Employee, EmployeeBenefit, BenefitCategory } from '../../types';
 
@@ -21,6 +22,7 @@ export const BenefitsManagement: React.FC = () => {
   const [editingCategory, setEditingCategory] = useState<BenefitCategory | null>(null);
   const [editingType, setEditingType] = useState<BenefitType | null>(null);
   const [editingAssignment, setEditingAssignment] = useState<EmployeeBenefit | null>(null);
+  const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [deleteType, setDeleteType] = useState<'soft' | 'hard' | null>(null);
   const queryClient = useQueryClient();
@@ -164,22 +166,6 @@ export const BenefitsManagement: React.FC = () => {
     },
   });
 
-  // Reactivate assignment mutation
-  const reactivateAssignmentMutation = useMutation({
-    mutationFn: (id: string) => {
-      console.log('Attempting to reactivate employee benefit assignment with ID:', id);
-      return api.benefits.reactivateAssignment(id);
-    },
-    onSuccess: () => {
-      console.log('Employee benefit assignment reactivated successfully');
-      queryClient.invalidateQueries({ queryKey: ['employee-benefits'] });
-    },
-    onError: (error: any) => {
-      console.error('Employee benefit assignment reactivation error:', error);
-      console.error('Error response:', error.response?.data);
-    },
-  });
-
   // Filter benefit categories
   const filteredCategories = benefitCategories?.data?.data?.filter((category: BenefitCategory) =>
     category.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -205,6 +191,20 @@ export const BenefitsManagement: React.FC = () => {
     
     return matchesSearch;
   }) || [];
+
+  // Group assignments by employee
+  const groupedAssignments = filteredAssignments.reduce((acc: Record<string, { employee: Employee; benefits: EmployeeBenefit[] }>, assignment: EmployeeBenefit) => {
+    const employee = employees?.data?.data?.find((emp: Employee) => emp.id === assignment.user_id);
+    if (!employee) return acc;
+    
+    if (!acc[employee.id]) {
+      acc[employee.id] = { employee, benefits: [] };
+    }
+    acc[employee.id].benefits.push(assignment);
+    return acc;
+  }, {});
+
+  const groupedAssignmentsList: { employee: Employee; benefits: EmployeeBenefit[] }[] = Object.values(groupedAssignments);
 
   const handleCreateCategory = (data: any) => {
     createCategoryMutation.mutate(data);
@@ -246,19 +246,18 @@ export const BenefitsManagement: React.FC = () => {
   };
 
 
-  const getEmployeeName = (userId: string) => {
-    const employee = employees?.data?.data?.find((emp: Employee) => emp.id === userId);
-    return employee ? employee.full_name : 'Unknown Employee';
-  };
-
-  const getBenefitTypeName = (typeId: string) => {
-    const type = benefitTypes?.data?.data?.find((t: BenefitType) => t.id === typeId);
-    return type?.name || 'Unknown Type';
-  };
 
   const getCategoryName = (categoryId: string) => {
     const category = benefitCategories?.data?.data?.find((c: BenefitCategory) => c.id === categoryId);
     return category?.name || 'Unknown Category';
+  };
+
+  const getEmployeeTotalBenefitValue = (benefits: EmployeeBenefit[]) => {
+    return benefits.reduce((total, benefit) => {
+      const benefitType = benefitTypes?.data?.data?.find((bt: BenefitType) => bt.id === benefit.benefit_type_id);
+      const value = Number(benefitType?.value || 0);
+      return total + (benefit.is_active ? value : 0);
+    }, 0);
   };
 
   const isLoading = categoriesLoading || typesLoading || assignmentsLoading;
@@ -457,7 +456,7 @@ export const BenefitsManagement: React.FC = () => {
                         </p>
                       )}
                       <div className="flex items-center gap-4 mt-2 text-sm text-textSecondary">
-                        <span>Value: ${type.value}</span>
+                        <span>Value: ₱{type.value}</span>
                         <span>Frequency: {type.frequency}</span>
                         <span>Category: {getCategoryName(type.category_id)}</span>
                         <span className={`px-2 py-1 rounded-full text-xs ${
@@ -497,11 +496,11 @@ export const BenefitsManagement: React.FC = () => {
         <div className="bg-white rounded-lg shadow-sm border border-gray-200">
           <div className="px-6 py-4 border-b border-gray-200">
             <h3 className="text-lg font-semibold text-textPrimary">
-              Employee Benefit Assignments ({filteredAssignments.length})
+              Employee Benefit Assignments ({groupedAssignmentsList.length} employees)
             </h3>
           </div>
           
-          {filteredAssignments.length === 0 ? (
+          {groupedAssignmentsList.length === 0 ? (
             <div className="p-8 text-center">
               <Users className="h-12 w-12 text-gray-400 mx-auto mb-4" />
               <p className="text-textSecondary">
@@ -510,58 +509,53 @@ export const BenefitsManagement: React.FC = () => {
             </div>
           ) : (
             <div className="divide-y divide-gray-200">
-              {filteredAssignments.map((assignment: EmployeeBenefit) => (
-                <div key={assignment.id} className="p-6 hover:bg-gray-50">
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1">
-                      <h4 className="text-lg font-semibold text-textPrimary">
-                        {getEmployeeName(assignment.user_id)}
-                      </h4>
-                      <p className="text-textSecondary">
-                        {getBenefitTypeName(assignment.benefit_type_id)}
-                      </p>
-                      <div className="flex items-center gap-4 mt-2 text-sm text-textSecondary">
-                        <span>Assigned: {new Date(assignment.assigned_at).toLocaleDateString()}</span>
-                        <span className={`px-2 py-1 rounded-full text-xs ${
-                          assignment.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                        }`}>
-                          {assignment.is_active ? 'Active' : 'Inactive'}
-                        </span>
+              {groupedAssignmentsList.map(({ employee, benefits }: { employee: Employee; benefits: EmployeeBenefit[] }) => {
+                const activeBenefits = benefits.filter((b: EmployeeBenefit) => b.is_active);
+                const totalValue = getEmployeeTotalBenefitValue(benefits);
+                
+                return (
+                  <div 
+                    key={employee.id} 
+                    className="p-6 hover:bg-gray-50 cursor-pointer transition-colors"
+                    onClick={() => setSelectedEmployee(employee)}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1">
+                        <h4 className="text-lg font-semibold text-textPrimary">
+                          {employee.full_name}
+                        </h4>
+                        <p className="text-textSecondary">
+                          {employee.employee_id} • {employee.department_name}
+                        </p>
+                        <div className="flex items-center gap-4 mt-2 text-sm text-textSecondary">
+                          <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-xs">
+                            {activeBenefits.length} Active Benefits
+                          </span>
+                          <span className="px-2 py-1 bg-gray-100 text-gray-800 rounded-full text-xs">
+                            {benefits.length - activeBenefits.length} Inactive
+                          </span>
+                          <span className="font-medium text-green-600">
+                            Total: ₱{totalValue.toLocaleString()}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                    
-                    <div className="flex items-center gap-2">
-                      {!assignment.is_active ? (
+                      
+                      <div className="flex items-center gap-2">
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => reactivateAssignmentMutation.mutate(assignment.id)}
-                          isLoading={reactivateAssignmentMutation.isPending}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedEmployee(employee);
+                          }}
                         >
-                          Reactivate
+                          View Details
                         </Button>
-                      ) : (
-                        <>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setEditingAssignment(assignment)}
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="danger"
-                            size="sm"
-                            onClick={() => setDeleteConfirm(assignment.id)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </>
-                      )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -740,6 +734,16 @@ export const BenefitsManagement: React.FC = () => {
             )}
           </div>
         </div>
+      )}
+
+      {/* Employee Benefits Modal */}
+      {selectedEmployee && (
+        <EmployeeBenefitsModal
+          employee={selectedEmployee}
+          benefits={groupedAssignments[selectedEmployee.id]?.benefits || []}
+          benefitTypes={benefitTypes?.data?.data || []}
+          onClose={() => setSelectedEmployee(null)}
+        />
       )}
     </div>
   );

@@ -44,8 +44,9 @@ export class LeaveRequestService {
       }
 
       // Validate date range
-      const startDate = new Date(start_date);
-      const endDate = new Date(end_date);
+      // Create dates explicitly to avoid timezone issues
+      const startDate = new Date(start_date + 'T12:00:00.000Z');
+      const endDate = new Date(end_date + 'T12:00:00.000Z');
 
       if (startDate > endDate) {
         return {
@@ -109,7 +110,11 @@ export class LeaveRequestService {
       
       if (!allowsShortNotice) {
         // Check if request is for future dates
-        if (startDate < today) {
+        // Use date string comparison to avoid timezone issues
+        const todayString = today.toISOString().split('T')[0];
+        const startDateString = startDate.toISOString().split('T')[0];
+        
+        if (startDateString < todayString) {
           return {
             success: false,
             message: 'Leave requests cannot be made for past dates',
@@ -130,7 +135,11 @@ export class LeaveRequestService {
         }
       } else {
         // For sick leave and emergency leave, allow same-day requests but not past dates
-        if (startDate < today) {
+        // Use date string comparison to avoid timezone issues
+        const todayString = today.toISOString().split('T')[0];
+        const startDateString = startDate.toISOString().split('T')[0];
+        
+        if (startDateString < todayString) {
           const leaveTypeName = isSickLeave ? 'Sick' : 'Emergency';
           return {
             success: false,
@@ -432,9 +441,9 @@ export class LeaveRequestService {
                 dateString, 
                 leaveRequest.id, 
                 leaveTypeName, // Fixed: Use leave type name instead of ID
-                8, // morning_hours_worked (8 hours for leave)
+                4, // morning_hours_worked (4 hours for leave - max allowed)
                 0, // morning_late_deduction_hours (no deduction for leave)
-                0, // afternoon_hours_worked (already included in morning for leave)
+                4, // afternoon_hours_worked (4 hours for leave - max allowed)
                 0, // afternoon_late_deduction_hours (no deduction for leave)
                 8, // total_hours_worked (8 hours for leave)
                 0, // total_late_deduction_hours (no deduction for leave)
@@ -625,10 +634,25 @@ export class LeaveRequestService {
    * Calculate working days between two dates (excluding weekends)
    */
   private calculateWorkingDays(startDate: Date, endDate: Date): number {
+    // Convert to date strings to avoid timezone issues
+    const startStr = startDate.toISOString().split('T')[0];
+    const endStr = endDate.toISOString().split('T')[0];
+    
+    // If same date, check if it's a weekday
+    if (startStr === endStr) {
+      const dayOfWeek = startDate.getDay();
+      return (dayOfWeek >= 1 && dayOfWeek <= 5) ? 1 : 0; // Monday = 1, Friday = 5
+    }
+    
     let count = 0;
     const currentDate = new Date(startDate);
+    const endDateCopy = new Date(endDate);
+    
+    // Set time to noon to avoid timezone issues
+    currentDate.setHours(12, 0, 0, 0);
+    endDateCopy.setHours(12, 0, 0, 0);
 
-    while (currentDate <= endDate) {
+    while (currentDate <= endDateCopy) {
       // Skip weekends (0 = Sunday, 6 = Saturday)
       if (currentDate.getDay() !== 0 && currentDate.getDay() !== 6) {
         count++;
@@ -678,7 +702,7 @@ export class LeaveRequestService {
 
       const updatedRequest = result.rows[0];
 
-      // Send notification to HR
+      // Send notification to HR for final review (don't send approval notification yet)
       await notificationService.sendHRReviewNotification(updatedRequest);
 
       return {
@@ -707,11 +731,15 @@ export class LeaveRequestService {
     comments?: string
   ): Promise<LeaveRequestResponse> {
     try {
+      console.log('Service approveByHR called with:', { requestId, approvedBy, comments });
+      
       // Check if request exists
       const checkRequest = await query(
         'SELECT * FROM leave_requests WHERE id = $1',
         [requestId]
       );
+
+      console.log('Database query result:', checkRequest.rows.length > 0 ? checkRequest.rows[0] : 'No rows found');
 
       if (checkRequest.rows.length === 0) {
         return {
@@ -722,6 +750,7 @@ export class LeaveRequestService {
       }
 
       const existingRequest = checkRequest.rows[0];
+      console.log('Existing request status:', existingRequest.status);
 
       // Check if already approved by HR
       if (existingRequest.status === 'approved_hr') {
@@ -945,6 +974,12 @@ export class LeaveRequestService {
           timestamp: new Date().toISOString()
         };
       }
+
+      // Delete related notifications first (to avoid orphaned notifications)
+      await query(
+        'DELETE FROM notifications WHERE related_entity_type = $1 AND related_entity_id = $2',
+        ['leave_request', id]
+      );
 
       // Hard delete the leave request
       const deleteResult = await query(

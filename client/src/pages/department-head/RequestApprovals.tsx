@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import { Search, Clock, Calendar } from 'lucide-react';
 
 import { Button } from '../../components/ui/Button';
@@ -12,8 +13,22 @@ import { TimeCorrectionApprovalForm } from '../../components/forms/TimeCorrectio
 import { api } from '../../services/api';
 
 export const RequestApprovals: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const tabFromUrl = searchParams.get('tab');
   const [searchTerm, setSearchTerm] = useState('');
-  const [activeTab, setActiveTab] = useState<'leave' | 'overtime' | 'time-corrections'>('leave');
+  const [activeTab, setActiveTab] = useState<'leave' | 'overtime' | 'time-corrections'>(
+    (tabFromUrl === 'overtime' || tabFromUrl === 'time-corrections') ? tabFromUrl : 'leave'
+  );
+
+  // Update active tab when URL changes
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab === 'overtime' || tab === 'time-corrections') {
+      setActiveTab(tab);
+    } else if (tab === null || tab === 'leave') {
+      setActiveTab('leave');
+    }
+  }, [searchParams]);
   const [showApprovalForm, setShowApprovalForm] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState<any>(null);
   const queryClient = useQueryClient();

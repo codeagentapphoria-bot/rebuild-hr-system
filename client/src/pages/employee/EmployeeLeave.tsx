@@ -25,11 +25,6 @@ export const EmployeeLeave: React.FC = () => {
     queryFn: () => api.leave.getMyRequests(),
   });
 
-  // Debug logging
-  console.log('Leave requests response:', leaveRequests);
-  console.log('Leave requests data:', leaveRequests?.data);
-  console.log('Is data an array?', Array.isArray(leaveRequests?.data?.data));
-
   // Fetch leave types
   const { data: leaveTypes } = useQuery({
     queryKey: ['leave-types'],
@@ -47,7 +42,8 @@ export const EmployeeLeave: React.FC = () => {
   const getAvailableLeaveTypes = () => {
     if (!leaveTypes?.data?.data || !leaveBalances?.data?.data) return [];
     
-    const balances = Array.isArray(leaveBalances.data.data) ? leaveBalances.data.data : [];
+    // The leave balances are in the 'balances' field of the response
+    const balances = Array.isArray(leaveBalances.data.data.balances) ? leaveBalances.data.data.balances : [];
     const types = Array.isArray(leaveTypes.data.data) ? leaveTypes.data.data : [];
     
     return types.filter((leaveType: any) => {
@@ -88,21 +84,25 @@ export const EmployeeLeave: React.FC = () => {
 
   const handleCreate = (data: any) => {
     // For employee self-service, automatically set the user_id
-    const formData = {
-      ...data,
+    // Remove total_days as it's calculated by the backend
+    const { total_days, ...formData } = data;
+    const requestData = {
+      ...formData,
       user_id: user?.id || data.user_id, // Use current user ID or fallback to form data
     };
-    createMutation.mutate(formData);
+    createMutation.mutate(requestData);
   };
 
   const handleUpdate = (data: any) => {
     if (editingRequest) {
       // For employee self-service, automatically set the user_id
-      const formData = {
-        ...data,
+      // Remove total_days as it's calculated by the backend
+      const { total_days, ...formData } = data;
+      const requestData = {
+        ...formData,
         user_id: user?.id || data.user_id, // Use current user ID or fallback to form data
       };
-      updateMutation.mutate({ id: editingRequest.id, data: formData });
+      updateMutation.mutate({ id: editingRequest.id, data: requestData });
     }
   };
 
@@ -346,7 +346,7 @@ export const EmployeeLeave: React.FC = () => {
         <LeaveRequestForm
           employees={[]} // Empty for employee self-service
           leaveTypes={getAvailableLeaveTypes()}
-          leaveBalances={Array.isArray(leaveBalances?.data?.data) ? leaveBalances.data.data : []}
+          leaveBalances={Array.isArray(leaveBalances?.data?.data?.balances) ? leaveBalances.data.data.balances : []}
           onSubmit={handleCreate}
           onCancel={() => setShowForm(false)}
           isLoading={createMutation.isPending}
@@ -359,7 +359,7 @@ export const EmployeeLeave: React.FC = () => {
         <LeaveRequestForm
           employees={[]} // Empty for employee self-service
           leaveTypes={getAvailableLeaveTypes()}
-          leaveBalances={Array.isArray(leaveBalances?.data?.data) ? leaveBalances.data.data : []}
+          leaveBalances={Array.isArray(leaveBalances?.data?.data?.balances) ? leaveBalances.data.data.balances : []}
           initialData={editingRequest}
           onSubmit={handleUpdate}
           onCancel={() => setEditingRequest(null)}

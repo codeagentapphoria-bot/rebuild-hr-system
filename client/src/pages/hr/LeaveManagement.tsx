@@ -10,6 +10,7 @@ import { LeaveApprovalForm } from '../../components/forms/LeaveApprovalForm';
 import { LeaveTypeForm } from '../../components/forms/LeaveTypeForm';
 import { LeaveBalanceForm } from '../../components/forms/LeaveBalanceForm';
 import { InitializeBalancesModal } from '../../components/forms/InitializeBalancesModal';
+import { EmployeeLeaveBalancesModal } from '../../components/forms/EmployeeLeaveBalancesModal';
 import { api } from '../../services/api';
 import type { LeaveRequest, Employee, LeaveType, EmployeeLeaveBalance } from '../../types';
 
@@ -24,9 +25,13 @@ export const LeaveManagement: React.FC = () => {
   const [editingType, setEditingType] = useState<LeaveType | null>(null);
   const [showBalanceForm, setShowBalanceForm] = useState(false);
   const [editingBalance, setEditingBalance] = useState<EmployeeLeaveBalance | null>(null);
+  const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [deleteType, setDeleteType] = useState<'soft' | 'hard' | null>(null);
   const [showInitializeModal, setShowInitializeModal] = useState(false);
+  const [isInitializing, setIsInitializing] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
   // Helper function to safely extract array data from API response
@@ -127,15 +132,6 @@ export const LeaveManagement: React.FC = () => {
     },
   });
 
-  // Initialize balances mutation
-  const initializeBalancesMutation = useMutation({
-    mutationFn: (data: any) => api.leaveBalances.initialize(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['leave-balances'] });
-      setShowInitializeModal(false);
-    },
-  });
-
   const deleteTypeMutation = useMutation({
     mutationFn: (id: string) => api.leaveTypes.delete(id),
     onSuccess: () => {
@@ -152,6 +148,32 @@ export const LeaveManagement: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['leave-requests'] });
       setShowApprovalForm(false);
       setSelectedRequest(null);
+      setSuccessMessage('Leave request approved successfully');
+      setErrorMessage(null); // Clear any previous errors
+    },
+    onError: (error: any) => {
+      console.error('Approval error details:', {
+        error,
+        response: error.response,
+        data: error.response?.data,
+        status: error.response?.status,
+        message: error.response?.data?.message
+      });
+      
+      const errorMessage = error.response?.data?.message || error.message || 'Failed to approve leave request';
+      
+      // Check if it's an "already approved" error - treat as success
+      if (errorMessage.includes('already been approved') || errorMessage.includes('already approved by HR')) {
+        queryClient.invalidateQueries({ queryKey: ['leave-requests'] });
+        setShowApprovalForm(false);
+        setSelectedRequest(null);
+        setSuccessMessage('Leave request was already approved');
+        setErrorMessage(null);
+        console.log('Request already approved, treating as success');
+      } else {
+        setErrorMessage(`Approval failed: ${errorMessage}`);
+        console.error('Approval error:', error);
+      }
     },
   });
 
@@ -163,6 +185,32 @@ export const LeaveManagement: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['leave-requests'] });
       setShowApprovalForm(false);
       setSelectedRequest(null);
+      setSuccessMessage('Leave request denied successfully');
+      setErrorMessage(null); // Clear any previous errors
+    },
+    onError: (error: any) => {
+      console.error('Denial error details:', {
+        error,
+        response: error.response,
+        data: error.response?.data,
+        status: error.response?.status,
+        message: error.response?.data?.message
+      });
+      
+      const errorMessage = error.response?.data?.message || error.message || 'Failed to deny leave request';
+      
+      // Check if it's an "already processed" error - treat as success
+      if (errorMessage.includes('already been') || errorMessage.includes('already processed')) {
+        queryClient.invalidateQueries({ queryKey: ['leave-requests'] });
+        setShowApprovalForm(false);
+        setSelectedRequest(null);
+        setSuccessMessage('Leave request was already processed');
+        setErrorMessage(null);
+        console.log('Request already processed, treating as success');
+      } else {
+        setErrorMessage(`Denial failed: ${errorMessage}`);
+        console.error('Denial error:', error);
+      }
     },
   });
 
@@ -181,8 +229,10 @@ export const LeaveManagement: React.FC = () => {
 
 
   const handleApprove = (data: any) => {
-    if (selectedRequest) {
+    if (selectedRequest && !approveMutation.isPending && !denyMutation.isPending) {
       approveMutation.mutate({ id: selectedRequest.id, data });
+    } else if (approveMutation.isPending || denyMutation.isPending) {
+      console.log('Approval already in progress, ignoring duplicate request');
     }
   };
 
@@ -220,13 +270,67 @@ export const LeaveManagement: React.FC = () => {
     }
   };
 
-  const handleInitializeBalances = (data: any) => {
-    initializeBalancesMutation.mutate(data);
+  const handleInitializeBalances = async (data: { year: number }) => {
+    // Get all employees
+    const employeesData = getArrayData(employees);
+    
+    setIsInitializing(true);
+    setSuccessMessage(null);
+    setErrorMessage(null);
+    
+    try {
+      let successCount = 0;
+      let errorCount = 0;
+      
+      // Initialize balances for all employees sequentially
+      for (const employee of employeesData) {
+        try {
+          await api.leaveBalances.initialize({
+            user_id: employee.id,
+            year: data.year
+          });
+          successCount++;
+        } catch (error) {
+          console.error(`Error initializing balances for ${employee.full_name}:`, error);
+          errorCount++;
+        }
+      }
+      
+      // Show success message
+      if (successCount > 0) {
+        setSuccessMessage(`Successfully initialized leave balances for ${successCount} employee${successCount !== 1 ? 's' : ''} for year ${data.year}.`);
+      }
+      
+      // Show error message if there were any errors
+      if (errorCount > 0) {
+        setErrorMessage(`Failed to initialize balances for ${errorCount} employee${errorCount !== 1 ? 's' : ''}. Please check the console for details.`);
+      }
+      
+      // Invalidate queries after all operations complete
+      queryClient.invalidateQueries({ queryKey: ['employee-leave-balances'] });
+      queryClient.invalidateQueries({ queryKey: ['leave-balances'] });
+      setShowInitializeModal(false);
+      
+      // Auto-hide messages after 5 seconds
+      setTimeout(() => {
+        setSuccessMessage(null);
+        setErrorMessage(null);
+      }, 5000);
+      
+    } catch (error) {
+      console.error('Error initializing balances:', error);
+      setErrorMessage('Failed to initialize leave balances. Please try again.');
+      setTimeout(() => setErrorMessage(null), 5000);
+    } finally {
+      setIsInitializing(false);
+    }
   };
 
   const handleDeny = (data: any) => {
-    if (selectedRequest) {
+    if (selectedRequest && !approveMutation.isPending && !denyMutation.isPending) {
       denyMutation.mutate({ id: selectedRequest.id, data });
+    } else if (approveMutation.isPending || denyMutation.isPending) {
+      console.log('Denial already in progress, ignoring duplicate request');
     }
   };
 
@@ -309,6 +413,20 @@ export const LeaveManagement: React.FC = () => {
           </Button>
         )}
       </div>
+
+      {/* Success Message */}
+      {successMessage && (
+        <Alert variant="success" title="Leave Balances Initialized" onClose={() => setSuccessMessage(null)}>
+          {successMessage}
+        </Alert>
+      )}
+
+      {/* Error Message */}
+      {errorMessage && (
+        <Alert variant="error" title="Initialization Failed" onClose={() => setErrorMessage(null)}>
+          {errorMessage}
+        </Alert>
+      )}
 
       {/* Tabs */}
       <div className="flex space-x-1 bg-gray-100 p-1 rounded-lg">
@@ -484,6 +602,8 @@ export const LeaveManagement: React.FC = () => {
               onCancel={() => {
                 setShowApprovalForm(false);
                 setSelectedRequest(null);
+                setErrorMessage(null);
+                setSuccessMessage(null);
               }}
               isLoading={approveMutation.isPending || denyMutation.isPending}
             />
@@ -653,7 +773,27 @@ export const LeaveManagement: React.FC = () => {
           <div className="bg-white rounded-lg shadow-sm border border-gray-200">
             <div className="px-6 py-4 border-b border-gray-200">
               <h3 className="text-lg font-semibold text-textPrimary">
-                Employee Leave Balances ({getArrayData(leaveBalances).length})
+                Employee Leave Balances ({(() => {
+                  // Group balances by employee
+                  const balancesData = getArrayData(leaveBalances);
+                  const groupedBalances = balancesData.reduce((acc: Record<string, { employee: any; balances: any[] }>, balance: any) => {
+                    const employeeId = balance.user_id;
+                    if (!acc[employeeId]) {
+                      acc[employeeId] = { 
+                        employee: { 
+                          id: employeeId, 
+                          full_name: balance.employee_name || 'Unknown Employee',
+                          employee_id: balance.employee_id,
+                          department_name: balance.department_name
+                        }, 
+                        balances: [] 
+                      };
+                    }
+                    acc[employeeId].balances.push(balance);
+                    return acc;
+                  }, {});
+                  return Object.keys(groupedBalances).length;
+                })()} employees)
               </h3>
             </div>
             
@@ -669,65 +809,83 @@ export const LeaveManagement: React.FC = () => {
                   No leave balances found. Initialize balances for employees.
                 </p>
               </div>
-            ) : (
-              <div className="divide-y divide-gray-200">
-                {getArrayData(leaveBalances).map((balance: any) => (
-                  <div key={balance.id} className="p-6 hover:bg-gray-50">
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1">
-                        <h4 className="text-lg font-semibold text-textPrimary">
-                          {balance.employee_name || 'Unknown Employee'}
-                        </h4>
-                        <p className="text-textSecondary">
-                          {balance.leave_type_name} • {balance.year}
-                        </p>
-                        <div className="flex items-center gap-4 mt-2 text-sm text-textSecondary">
-                          <span>Remaining: {balance.is_unlimited ? 'Unlimited' : balance.remaining_days} days</span>
-                          <span className={`px-2 py-1 rounded-full text-xs ${
-                            balance.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                          }`}>
-                            {balance.is_active ? 'Active' : 'Inactive'}
-                          </span>
-                        </div>
-                      </div>
-                      
-                      <div className="flex items-center gap-2">
-                        {!balance.is_active ? (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => reactivateBalanceMutation.mutate(balance.id)}
-                            isLoading={reactivateBalanceMutation.isPending}
-                          >
-                            Reactivate
-                          </Button>
-                        ) : (
-                          <>
+            ) : (() => {
+              // Group balances by employee
+              const balancesData = getArrayData(leaveBalances);
+              const groupedBalances = balancesData.reduce((acc: Record<string, { employee: any; balances: any[] }>, balance: any) => {
+                const employeeId = balance.user_id;
+                if (!acc[employeeId]) {
+                  acc[employeeId] = { 
+                    employee: { 
+                      id: employeeId, 
+                      full_name: balance.employee_name || 'Unknown Employee',
+                      employee_id: balance.employee_id,
+                      department_name: balance.department_name
+                    }, 
+                    balances: [] 
+                  };
+                }
+                acc[employeeId].balances.push(balance);
+                return acc;
+              }, {});
+              
+              const groupedBalancesList = Object.values(groupedBalances);
+              
+              return (
+                <div className="divide-y divide-gray-200">
+                  {groupedBalancesList.map(({ employee, balances }: { employee: any; balances: any[] }) => {
+                    const activeBalances = balances.filter((b: any) => b.is_active);
+                    const totalDays = activeBalances.reduce((sum: number, b: any) => {
+                      const days = b.is_unlimited ? 999 : Number(b.remaining_days || 0);
+                      return sum + days;
+                    }, 0);
+                    
+                    return (
+                      <div 
+                        key={employee.id} 
+                        className="p-6 hover:bg-gray-50 cursor-pointer transition-colors"
+                        onClick={() => setSelectedEmployee(employee)}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex-1">
+                            <h4 className="text-lg font-semibold text-textPrimary">
+                              {employee.full_name}
+                            </h4>
+                            <p className="text-textSecondary">
+                              {employee.employee_id} • {employee.department_name}
+                            </p>
+                            <div className="flex items-center gap-4 mt-2 text-sm text-textSecondary">
+                              <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-xs">
+                                {activeBalances.length} Active Balances
+                              </span>
+                              <span className="px-2 py-1 bg-gray-100 text-gray-800 rounded-full text-xs">
+                                {balances.length - activeBalances.length} Inactive
+                              </span>
+                              <span className="font-medium text-green-600">
+                                Total: {totalDays >= 999 ? 'Unlimited' : `${totalDays} days`}
+                              </span>
+                            </div>
+                          </div>
+                          
+                          <div className="flex items-center gap-2">
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => {
-                                setEditingBalance(balance);
-                                setShowBalanceForm(true);
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedEmployee(employee);
                               }}
                             >
-                              <Edit className="h-4 w-4" />
+                              View Details
                             </Button>
-                            <Button
-                              variant="danger"
-                              size="sm"
-                              onClick={() => setDeleteConfirm(balance.id)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </>
-                        )}
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
@@ -848,7 +1006,16 @@ export const LeaveManagement: React.FC = () => {
           employees={getArrayData(employees)}
           onConfirm={handleInitializeBalances}
           onCancel={() => setShowInitializeModal(false)}
-          isLoading={initializeBalancesMutation.isPending}
+          isLoading={isInitializing}
+        />
+      )}
+
+      {/* Employee Leave Balances Modal */}
+      {selectedEmployee && (
+        <EmployeeLeaveBalancesModal
+          employee={selectedEmployee}
+          leaveTypes={getArrayData(leaveTypes)}
+          onClose={() => setSelectedEmployee(null)}
         />
       )}
     </div>

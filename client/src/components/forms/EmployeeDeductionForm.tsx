@@ -45,8 +45,16 @@ export const EmployeeDeductionForm: React.FC<EmployeeDeductionFormProps> = ({
     reset,
   } = useForm<EmployeeDeductionFormData>({
     resolver: zodResolver(employeeDeductionSchema),
-    defaultValues: initialData || {
-      user_id: '',
+    defaultValues: initialData ? {
+      user_id: initialData.user_id,
+      deduction_type_id: initialData.deduction_type_id,
+      original_amount: initialData.original_amount,
+      remaining_balance: initialData.remaining_balance,
+      monthly_deduction: initialData.monthly_deduction,
+      loan_start_date: initialData.loan_start_date ? new Date(initialData.loan_start_date).toISOString().split('T')[0] : '',
+      loan_end_date: initialData.loan_end_date ? new Date(initialData.loan_end_date).toISOString().split('T')[0] : '',
+    } : {
+      user_id: employees.length === 1 ? employees[0].id : '',
       deduction_type_id: '',
       original_amount: 0,
       remaining_balance: 0,
@@ -79,25 +87,39 @@ export const EmployeeDeductionForm: React.FC<EmployeeDeductionFormProps> = ({
         </div>
 
         <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-textPrimary mb-1">
-              Employee *
-            </label>
-            <select
-              {...register('user_id')}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-            >
-              <option value="">Select an employee</option>
-              {Array.isArray(employees) && employees.map((employee) => (
-                <option key={employee.id} value={employee.id}>
-                  {employee.full_name} ({employee.employee_id})
-                </option>
-              ))}
-            </select>
-            {errors.user_id && (
-              <p className="text-red-500 text-sm mt-1">{errors.user_id.message}</p>
-            )}
-          </div>
+          {employees.length > 1 && (
+            <div>
+              <label className="block text-sm font-medium text-textPrimary mb-1">
+                Employee *
+              </label>
+              <select
+                {...register('user_id')}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+              >
+                <option value="">Select an employee</option>
+                {Array.isArray(employees) && employees.map((employee) => (
+                  <option key={employee.id} value={employee.id}>
+                    {employee.full_name} ({employee.employee_id})
+                  </option>
+                ))}
+              </select>
+              {errors.user_id && (
+                <p className="text-red-500 text-sm mt-1">{errors.user_id.message}</p>
+              )}
+            </div>
+          )}
+          
+          {employees.length === 1 && (
+            <div>
+              <label className="block text-sm font-medium text-textPrimary mb-1">
+                Employee
+              </label>
+              <div className="w-full px-3 py-2 bg-gray-100 border border-gray-300 rounded-md text-textPrimary">
+                {employees[0].full_name} ({employees[0].employee_id})
+              </div>
+              <input type="hidden" {...register('user_id')} value={employees[0].id} />
+            </div>
+          )}
 
           <div>
             <label className="block text-sm font-medium text-textPrimary mb-1">

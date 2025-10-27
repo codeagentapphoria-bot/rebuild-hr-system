@@ -31,7 +31,7 @@ INSERT INTO users (
     is_active, 
     email_verified
 ) VALUES (
-    'hr.admin@company.com',
+    'hr@company.com',
     '$2b$12$75IkvGnLA4gVeYCYyTxEiu61/1BzDl4w2RgVkZVo4e1poX9UDt8hW', -- admin123
     'HR Administrator',
     'hr',
@@ -182,27 +182,17 @@ INSERT INTO users (
     true
 );
 
--- Update departments with department heads
-UPDATE departments 
-SET department_head_id = (SELECT id FROM users WHERE email = 'it.head@company.com')
-WHERE name = 'Information Technology';
-
-UPDATE departments 
-SET department_head_id = (SELECT id FROM users WHERE email = 'finance.head@company.com')
-WHERE name = 'Finance';
-
-UPDATE departments 
-SET department_head_id = (SELECT id FROM users WHERE email = 'operations.head@company.com')
-WHERE name = 'Operations';
+-- Department heads are assigned through the users table with department_id foreign key
+-- No need to update departments table as it doesn't have department_head_id column
 
 -- ===========================================
 -- LEAVE BALANCES SEED DATA
 -- ===========================================
 
 -- Create leave balances for all employees for 2025
-INSERT INTO employee_leave_balances (employee_id, leave_type_id, year, remaining_days, is_unlimited)
+INSERT INTO employee_leave_balances (user_id, leave_type_id, year, remaining_days, is_unlimited)
 SELECT 
-    u.id as employee_id,
+    u.id as user_id,
     lt.id as leave_type_id,
     2025 as year,
     CASE 
@@ -228,9 +218,9 @@ WHERE u.role = 'employee' AND u.is_active = true;
 -- ===========================================
 
 -- Assign default benefits to all employees
-INSERT INTO employee_benefits (employee_id, benefit_type_id, is_active, assigned_by)
+INSERT INTO employee_benefits (user_id, benefit_type_id, is_active, assigned_by)
 SELECT 
-    u.id as employee_id,
+    u.id as user_id,
     bt.id as benefit_type_id,
     true as is_active,
     (SELECT id FROM users WHERE role = 'hr' LIMIT 1) as assigned_by
@@ -252,7 +242,7 @@ AND bt.is_active = true;
 
 -- Insert sample attendance records for January 2025
 INSERT INTO attendance_records (
-    employee_id, 
+    user_id, 
     date, 
     morning_login_time, 
     morning_logout_time, 
@@ -264,7 +254,7 @@ INSERT INTO attendance_records (
     status
 )
 SELECT 
-    u.id as employee_id,
+    u.id as user_id,
     '2025-01-15'::date as date,
     '08:00:00'::time as morning_login_time,
     '12:00:00'::time as morning_logout_time,
@@ -279,7 +269,7 @@ WHERE u.role = 'employee' AND u.is_active = true;
 
 -- Insert sample attendance records for January 16, 2025
 INSERT INTO attendance_records (
-    employee_id, 
+    user_id, 
     date, 
     morning_login_time, 
     morning_logout_time, 
@@ -291,7 +281,7 @@ INSERT INTO attendance_records (
     status
 )
 SELECT 
-    u.id as employee_id,
+    u.id as user_id,
     '2025-01-16'::date as date,
     '08:15:00'::time as morning_login_time,
     '12:00:00'::time as morning_logout_time,
@@ -310,40 +300,43 @@ WHERE u.role = 'employee' AND u.is_active = true;
 
 -- Insert sample leave requests
 INSERT INTO leave_requests (
-    employee_id,
+    user_id,
     leave_type_id,
     start_date,
     end_date,
     total_days,
     reason,
     status,
-    requested_by,
-    approved_by,
-    approved_at
+    department_head_approved_by,
+    department_head_approved_at,
+    hr_approved_by,
+    hr_approved_at
 )
 VALUES 
 (
     (SELECT id FROM users WHERE email = 'developer1@company.com'),
     (SELECT id FROM leave_types WHERE name = 'Vacation Leave'),
-    '2025-02-15'::date,
-    '2025-02-17'::date,
-    3.0,
+    CURRENT_DATE - INTERVAL '5 days',
+    CURRENT_DATE - INTERVAL '3 days',
+    3,
     'Family vacation',
-    'approved',
-    (SELECT id FROM users WHERE email = 'developer1@company.com'),
+    'approved_hr',
     (SELECT id FROM users WHERE email = 'it.head@company.com'),
+    CURRENT_TIMESTAMP,
+    (SELECT id FROM users WHERE email = 'hr@company.com'),
     CURRENT_TIMESTAMP
 ),
 (
     (SELECT id FROM users WHERE email = 'accountant1@company.com'),
     (SELECT id FROM leave_types WHERE name = 'Sick Leave'),
-    '2025-01-20'::date,
-    '2025-01-20'::date,
-    1.0,
+    CURRENT_DATE - INTERVAL '2 days',
+    CURRENT_DATE - INTERVAL '2 days',
+    1,
     'Medical appointment',
-    'approved',
-    (SELECT id FROM users WHERE email = 'accountant1@company.com'),
+    'approved_hr',
     (SELECT id FROM users WHERE email = 'finance.head@company.com'),
+    CURRENT_TIMESTAMP,
+    (SELECT id FROM users WHERE email = 'hr@company.com'),
     CURRENT_TIMESTAMP
 );
 
@@ -353,7 +346,7 @@ VALUES
 
 -- Insert sample overtime requests
 INSERT INTO overtime_requests (
-    employee_id,
+    user_id,
     date,
     requested_hours,
     approved_hours,

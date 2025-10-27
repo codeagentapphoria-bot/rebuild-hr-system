@@ -6,6 +6,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { employeeService } from '../services/employee.service';
+import { notificationService } from '../services/notification.service';
 import { CreateEmployeeRequest, UpdateEmployeeRequest } from '../types/employee';
 import { CustomError } from '../utils/errors';
 import { query } from '../config/database/connection';
@@ -826,6 +827,14 @@ export class EmployeeController {
       );
 
       console.log('Time correction request inserted successfully:', result.rows[0]);
+
+      // Send notification to department head
+      try {
+        await notificationService.sendTimeCorrectionNotification(result.rows[0]);
+      } catch (notificationError) {
+        console.error('Failed to send time correction notification:', notificationError);
+        // Don't fail the request if notification fails
+      }
 
       res.status(201).json({
         success: true,

@@ -200,6 +200,18 @@ export class TimeCorrectionService {
         await this.applyTimeCorrection(timeCorrection);
       }
 
+      // Send notification to employee
+      try {
+        if (status === 'approved') {
+          await notificationService.sendTimeCorrectionApprovalNotification(result.rows[0]);
+        } else if (status === 'denied') {
+          await notificationService.sendTimeCorrectionDenialNotification(result.rows[0]);
+        }
+      } catch (notificationError) {
+        console.error('Failed to send time correction notification:', notificationError);
+        // Don't fail the request if notification fails
+      }
+
       return {
         success: true,
         data: result.rows[0],
@@ -468,7 +480,7 @@ export class TimeCorrectionService {
       const updatedRequest = result.rows[0];
 
       // Send approval notification to employee
-      await notificationService.sendApprovalNotification(updatedRequest);
+      await notificationService.sendTimeCorrectionApprovalNotification(updatedRequest);
 
       return {
         success: true,
@@ -528,7 +540,7 @@ export class TimeCorrectionService {
       const updatedRequest = result.rows[0];
 
       // Send denial notification to employee
-      await notificationService.sendDenialNotification(updatedRequest);
+      await notificationService.sendTimeCorrectionDenialNotification(updatedRequest);
 
       return {
         success: true,

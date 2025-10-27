@@ -15,7 +15,6 @@ import { BenefitsManagement } from '../../pages/hr/BenefitsManagement';
 import { DeductionsManagement } from '../../pages/hr/DeductionsManagement';
 import { PayrollManagement } from '../../pages/hr/PayrollManagement';
 import { ReportsDashboard } from '../../pages/hr/ReportsDashboard';
-import { SystemSettings } from '../../pages/admin/SystemSettings';
 import { DepartmentHeadDashboard } from '../../pages/department-head/DepartmentHeadDashboard';
 import { DepartmentInfo } from '../../pages/department-head/DepartmentInfo';
 import { DepartmentEmployees } from '../../pages/department-head/DepartmentEmployees';
@@ -79,7 +78,6 @@ export const MainLayout: React.FC = () => {
               <Route path="/hr/deductions" element={<DeductionsManagement />} />
               <Route path="/hr/payroll" element={<PayrollManagement />} />
               <Route path="/hr/reports" element={<ReportsDashboard />} />
-              <Route path="/admin/settings" element={<SystemSettings />} />
               
               {/* Department Head routes */}
               <Route path="/dept-head/dashboard" element={<DepartmentHeadDashboard />} />

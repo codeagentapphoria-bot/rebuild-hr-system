@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Clock, Calendar, Plus, Search, Filter, CheckCircle, XCircle, AlertCircle, Edit } from 'lucide-react';
 
 import { Button } from '../../components/ui/Button';
@@ -20,6 +20,7 @@ interface TimeCorrectionRequest {
 }
 
 export const EmployeeTimeCorrections: React.FC = () => {
+  const queryClient = useQueryClient();
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -92,7 +93,9 @@ export const EmployeeTimeCorrections: React.FC = () => {
         reason: '',
       });
       setFormErrors({});
-      // Refetch data
+      
+      // Invalidate and refetch the time corrections data
+      await queryClient.invalidateQueries({ queryKey: ['employee-time-corrections'] });
     } catch (error) {
       console.error('Failed to submit time correction request:', error);
     }

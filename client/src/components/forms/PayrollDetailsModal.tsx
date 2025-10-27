@@ -437,44 +437,44 @@ export const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
         {/* Summary Cards */}
         <div className="px-6 py-4 border-b border-gray-200">
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-            <div className="bg-blue-50 p-4 rounded-lg">
+            <div className="bg-gray-50 p-4 rounded-lg">
               <div className="flex items-center gap-2">
-                <Users className="h-5 w-5 text-blue-600" />
-                <span className="text-sm font-medium text-blue-800">Total Employees</span>
+                <Users className="h-5 w-5 text-textSecondary" />
+                <span className="text-sm font-medium text-textSecondary">Total Employees</span>
               </div>
-              <p className="text-2xl font-bold text-blue-900">{records.length}</p>
+              <p className="text-2xl font-bold text-textPrimary">{records.length}</p>
             </div>
             
-            <div className="bg-green-50 p-4 rounded-lg">
+            <div className="bg-gray-50 p-4 rounded-lg">
               <div className="flex items-center gap-2">
-                <Clock className="h-5 w-5 text-green-600" />
-                <span className="text-sm font-medium text-green-800">Total Hours</span>
+                <Clock className="h-5 w-5 text-textSecondary" />
+                <span className="text-sm font-medium text-textSecondary">Total Hours</span>
               </div>
-              <p className="text-2xl font-bold text-green-900">{formatHours(totalHours)}</p>
+              <p className="text-2xl font-bold text-textPrimary">{formatHours(totalHours)}</p>
             </div>
             
-            <div className="bg-purple-50 p-4 rounded-lg">
+            <div className="bg-gray-50 p-4 rounded-lg">
               <div className="flex items-center gap-2">
-                <DollarSign className="h-5 w-5 text-purple-600" />
-                <span className="text-sm font-medium text-purple-800">Gross Pay</span>
+                <DollarSign className="h-5 w-5 text-textSecondary" />
+                <span className="text-sm font-medium text-textSecondary">Gross Pay</span>
               </div>
-              <p className="text-2xl font-bold text-purple-900">{formatCurrency(totalGrossPay)}</p>
+              <p className="text-2xl font-bold text-textPrimary">{formatCurrency(totalGrossPay)}</p>
             </div>
             
-            <div className="bg-orange-50 p-4 rounded-lg">
+            <div className="bg-gray-50 p-4 rounded-lg">
               <div className="flex items-center gap-2">
-                <TrendingUp className="h-5 w-5 text-orange-600" />
-                <span className="text-sm font-medium text-orange-800">Benefits</span>
+                <TrendingUp className="h-5 w-5 text-textSecondary" />
+                <span className="text-sm font-medium text-textSecondary">Benefits</span>
               </div>
-              <p className="text-2xl font-bold text-orange-900">{formatCurrency(totalBenefits)}</p>
+              <p className="text-2xl font-bold text-textPrimary">{formatCurrency(totalBenefits)}</p>
             </div>
             
-            <div className="bg-red-50 p-4 rounded-lg">
+            <div className="bg-gray-50 p-4 rounded-lg">
               <div className="flex items-center gap-2">
-                <TrendingDown className="h-5 w-5 text-red-600" />
-                <span className="text-sm font-medium text-red-800">Deductions</span>
+                <TrendingDown className="h-5 w-5 text-textSecondary" />
+                <span className="text-sm font-medium text-textSecondary">Deductions</span>
               </div>
-              <p className="text-2xl font-bold text-red-900">{formatCurrency(totalDeductions)}</p>
+              <p className="text-2xl font-bold text-textPrimary">{formatCurrency(totalDeductions)}</p>
             </div>
           </div>
           
@@ -539,10 +539,10 @@ export const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
                         </td>
                         <td className="py-3 px-3 text-center">
                           <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                            record.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                            record.status === 'approved_by_department' ? 'bg-blue-100 text-blue-800' :
-                            record.status === 'approved_by_hr' ? 'bg-green-100 text-green-800' :
-                            record.status === 'distributed' ? 'bg-purple-100 text-purple-800' :
+                            record.status === 'pending' ? 'bg-gray-100 text-gray-800' :
+                            record.status === 'approved_by_department' ? 'bg-gray-100 text-gray-800' :
+                            record.status === 'approved_by_hr' ? 'bg-gray-100 text-gray-800' :
+                            record.status === 'distributed' ? 'bg-gray-100 text-gray-800' :
                             'bg-gray-100 text-gray-800'
                           }`}>
                             {record.status?.replace('_', ' ').toUpperCase() || 'PENDING'}
