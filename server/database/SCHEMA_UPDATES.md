@@ -118,3 +118,37 @@ To rollback these changes:
 
 **Note**: This will permanently lose any soft delete data that has been recorded.
 
+## Database Cleanup Scripts
+
+### Delete Requests Script
+
+Added comprehensive cleanup script for request-related data:
+
+#### Script: `npm run db:delete-requests`
+
+**Purpose**: Permanently deletes all request-related data including:
+- Leave requests
+- Overtime requests  
+- Time correction requests
+- Related notifications
+- Related attendance records
+- Related audit logs
+
+**Features**:
+- Transaction safety with rollback on errors
+- Confirmation prompt to prevent accidental deletion
+- Detailed deletion statistics and verification
+- Maintains referential integrity
+
+**Usage**:
+```bash
+npm run db:delete-requests
+```
+
+**Safety**: 
+- Requires explicit "yes" confirmation
+- All operations within database transaction
+- Comprehensive verification after deletion
+
+**Documentation**: See `DELETE_REQUESTS_DOCUMENTATION.md` for complete details.
+

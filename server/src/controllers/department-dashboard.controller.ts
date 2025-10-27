@@ -874,6 +874,168 @@ export class DepartmentDashboardController {
   }
 
   /**
+   * Get pending approvals summary
+   */
+  async getPendingApprovals(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user?.userId;
+
+      if (!userId) {
+        throw new CustomError('User ID not found', 401);
+      }
+
+      // Get department head's department
+      const userResult = await query(
+        'SELECT department_id FROM users WHERE id = $1',
+        [userId]
+      );
+
+      if (userResult.rows.length === 0) {
+        throw new CustomError('User not found', 404);
+      }
+
+      const departmentId = userResult.rows[0].department_id;
+
+      if (!departmentId) {
+        throw new CustomError('Department not assigned', 400);
+      }
+
+      // Get pending approvals counts
+      const [pendingLeave, pendingOvertime, pendingTimeCorrections] = await Promise.all([
+        // Pending leave requests
+        query(
+          `SELECT COUNT(*) as count FROM leave_requests lr 
+           JOIN users u ON lr.user_id = u.id 
+           WHERE u.department_id = $1 AND lr.status = 'pending_department_head'`,
+          [departmentId]
+        ),
+        // Pending overtime requests
+        query(
+          `SELECT COUNT(*) as count FROM overtime_requests ot 
+           JOIN users u ON ot.user_id = u.id 
+           WHERE u.department_id = $1 AND ot.status = 'pending'`,
+          [departmentId]
+        ),
+        // Pending time correction requests
+        query(
+          `SELECT COUNT(*) as count FROM time_correction_requests tcr 
+           JOIN users u ON tcr.user_id = u.id 
+           WHERE u.department_id = $1 AND tcr.status = 'pending'`,
+          [departmentId]
+        )
+      ]);
+
+      const result = {
+        pending_leave_requests: parseInt(pendingLeave.rows[0].count),
+        pending_overtime_requests: parseInt(pendingOvertime.rows[0].count),
+        pending_time_corrections: parseInt(pendingTimeCorrections.rows[0].count),
+        total_pending: parseInt(pendingLeave.rows[0].count) + parseInt(pendingOvertime.rows[0].count) + parseInt(pendingTimeCorrections.rows[0].count)
+      };
+
+      res.status(200).json({
+        success: true,
+        message: 'Pending approvals retrieved successfully',
+        data: result,
+        timestamp: new Date().toISOString()
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Get recent activities
+   */
+  async getRecentActivities(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user?.userId;
+
+      if (!userId) {
+        throw new CustomError('User ID not found', 401);
+      }
+
+      // Get department head's department
+      const userResult = await query(
+        'SELECT department_id FROM users WHERE id = $1',
+        [userId]
+      );
+
+      if (userResult.rows.length === 0) {
+        throw new CustomError('User not found', 404);
+      }
+
+      const departmentId = userResult.rows[0].department_id;
+
+      if (!departmentId) {
+        throw new CustomError('Department not assigned', 400);
+      }
+
+      // Get recent activities (last 7 days)
+      const activities = await query(
+        `SELECT 
+           'leave_request' as type,
+           lr.id,
+           u.full_name as employee_name,
+           lt.name as leave_type_name,
+           lr.status,
+           lr.created_at,
+           lr.start_date,
+           lr.end_date
+         FROM leave_requests lr
+         JOIN users u ON lr.user_id = u.id
+         JOIN leave_types lt ON lr.leave_type_id = lt.id
+         WHERE u.department_id = $1 AND lr.created_at >= CURRENT_DATE - INTERVAL '7 days'
+         
+         UNION ALL
+         
+         SELECT 
+           'overtime_request' as type,
+           ot.id,
+           u.full_name as employee_name,
+           'Overtime' as leave_type_name,
+           ot.status,
+           ot.created_at,
+           ot.date as start_date,
+           ot.date as end_date
+         FROM overtime_requests ot
+         JOIN users u ON ot.user_id = u.id
+         WHERE u.department_id = $1 AND ot.created_at >= CURRENT_DATE - INTERVAL '7 days'
+         
+         UNION ALL
+         
+         SELECT 
+           'time_correction' as type,
+           tcr.id,
+           u.full_name as employee_name,
+           'Time Correction' as leave_type_name,
+           tcr.status,
+           tcr.created_at,
+           ar.date as start_date,
+           ar.date as end_date
+         FROM time_correction_requests tcr
+         JOIN users u ON tcr.user_id = u.id
+         JOIN attendance_records ar ON tcr.attendance_record_id = ar.id
+         WHERE u.department_id = $1 AND tcr.created_at >= CURRENT_DATE - INTERVAL '7 days'
+         
+         ORDER BY created_at DESC
+         LIMIT 20`,
+        [departmentId]
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Recent activities retrieved successfully',
+        data: activities.rows,
+        timestamp: new Date().toISOString()
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
    * Request HR review for payroll
    */
   async requestHRReview(req: any, res: Response, next: NextFunction): Promise<void> {

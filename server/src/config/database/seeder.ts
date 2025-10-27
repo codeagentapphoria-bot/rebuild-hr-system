@@ -150,11 +150,12 @@ class DatabaseSeeder {
         await client.query('DELETE FROM time_correction_requests');
         await client.query('DELETE FROM attendance_records');
         await client.query('DELETE FROM leave_requests');
-        await client.query('DELETE FROM leave_balances');
+        await client.query('DELETE FROM employee_leave_balances');
         await client.query('DELETE FROM employee_deductions');
         await client.query('DELETE FROM employee_benefits');
         await client.query('DELETE FROM id_cards');
         await client.query('DELETE FROM users WHERE role != \'hr\'');
+        await client.query('UPDATE users SET department_id = NULL WHERE role = \'hr\'');
         await client.query('DELETE FROM departments');
       });
       

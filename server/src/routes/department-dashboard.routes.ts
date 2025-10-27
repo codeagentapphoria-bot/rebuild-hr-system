@@ -13,6 +13,8 @@ router.get('/stats', jwtAuthMiddleware.requireRole(['department_head']), dashboa
 router.get('/department-info', jwtAuthMiddleware.requireRole(['department_head']), dashboardController.getDepartmentInfo.bind(dashboardController));
 router.get('/employees', jwtAuthMiddleware.requireRole(['department_head']), dashboardController.getDepartmentEmployees.bind(dashboardController));
 router.get('/attendance', jwtAuthMiddleware.requireRole(['department_head']), dashboardController.getDepartmentAttendance.bind(dashboardController));
+router.get('/pending-approvals', jwtAuthMiddleware.requireRole(['department_head']), dashboardController.getPendingApprovals.bind(dashboardController));
+router.get('/recent-activities', jwtAuthMiddleware.requireRole(['department_head']), dashboardController.getRecentActivities.bind(dashboardController));
 router.get('/pending-requests/leave', jwtAuthMiddleware.requireRole(['department_head']), dashboardController.getLeaveRequests.bind(dashboardController));
 router.get('/pending-requests/overtime', jwtAuthMiddleware.requireRole(['department_head']), dashboardController.getPendingOvertimeRequests.bind(dashboardController));
 router.get('/pending-requests/time-corrections', jwtAuthMiddleware.requireRole(['department_head']), dashboardController.getPendingTimeCorrectionRequests.bind(dashboardController));

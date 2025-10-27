@@ -19,6 +19,7 @@
     "db:status": "ts-node src/scripts/status.ts",
     "db:delete-attendance": "ts-node src/scripts/delete-attendance.ts",
     "db:delete-payroll": "ts-node src/scripts/delete-payroll.ts",
+    "db:delete-requests": "ts-node src/scripts/delete-requests.ts",
     "test:payroll-scheduler": "ts-node src/scripts/test-payroll-scheduler.ts",
     "db:setup": "npm run db:migrate && npm run db:seed",
     "test:connection": "ts-node src/scripts/test-connection.ts",

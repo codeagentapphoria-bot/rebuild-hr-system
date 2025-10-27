@@ -41,13 +41,7 @@ export class LeaveRequestController {
         throw new CustomError('Start date cannot be after end date', 400);
       }
 
-      // Check if request is for future dates (except sick leave)
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-
-      if (startDate < today) {
-        throw new CustomError('Leave requests cannot be made for past dates', 400);
-      }
+      // Date validation is handled by the service layer with proper leave type logic
 
       const createData: CreateLeaveRequestRequest = {
         user_id: req.user.userId,
@@ -305,6 +299,13 @@ export class LeaveRequestController {
    */
   async approveByHR(req: AuthMiddlewareRequest, res: Response, next: NextFunction): Promise<void> {
     try {
+      console.log('HR Approval Request:', {
+        userId: req.user?.userId,
+        userRole: req.user?.role,
+        requestId: req.params.id,
+        body: req.body
+      });
+
       if (!req.user) {
         throw new CustomError('Authentication required', 401);
       }
@@ -316,11 +317,15 @@ export class LeaveRequestController {
         throw new CustomError('Leave request ID is required', 400);
       }
 
+      console.log('Calling leaveRequestService.approveByHR with:', { id, approvedBy: req.user.userId, comments });
+
       const result = await leaveRequestService.approveByHR(
         id,
         req.user.userId,
         comments
       );
+
+      console.log('HR Approval Result:', result);
 
       if (result.success) {
         res.status(200).json(result);
@@ -328,6 +333,7 @@ export class LeaveRequestController {
         res.status(400).json(result);
       }
     } catch (error) {
+      console.error('HR Approval Error:', error);
       next(error);
     }
   }
@@ -369,6 +375,13 @@ export class LeaveRequestController {
    */
   async denyByHR(req: AuthMiddlewareRequest, res: Response, next: NextFunction): Promise<void> {
     try {
+      console.log('HR Denial Request:', {
+        userId: req.user?.userId,
+        userRole: req.user?.role,
+        requestId: req.params.id,
+        body: req.body
+      });
+
       if (!req.user) {
         throw new CustomError('Authentication required', 401);
       }
@@ -380,11 +393,15 @@ export class LeaveRequestController {
         throw new CustomError('Leave request ID is required', 400);
       }
 
+      console.log('Calling leaveRequestService.denyByHR with:', { id, deniedBy: req.user.userId, comments });
+
       const result = await leaveRequestService.denyByHR(
         id,
         req.user.userId,
         comments
       );
+
+      console.log('HR Denial Result:', result);
 
       if (result.success) {
         res.status(200).json(result);
@@ -392,6 +409,7 @@ export class LeaveRequestController {
         res.status(400).json(result);
       }
     } catch (error) {
+      console.error('HR Denial Error:', error);
       next(error);
     }
   }

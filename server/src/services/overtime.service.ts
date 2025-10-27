@@ -78,7 +78,14 @@ export class OvertimeService {
       );
 
       // Send notification to department head
-      await notificationService.sendOvertimeRequestNotification(result.rows[0]);
+      console.log('[OVERTIME] Sending notification for overtime request:', result.rows[0].id);
+      try {
+        await notificationService.sendOvertimeRequestNotification(result.rows[0]);
+        console.log('[OVERTIME] Notification sent successfully');
+      } catch (notifError) {
+        console.error('[OVERTIME] Error sending notification:', notifError);
+        // Don't fail the request if notification fails
+      }
 
       return {
         success: true,
@@ -196,13 +203,13 @@ export class OvertimeService {
   async getOvertimeRequest(id: string): Promise<OvertimeResponse> {
     try {
       const result = await query(
-        `SELECT or.*, u.full_name, u.employee_id, d.name as department_name,
+        `SELECT ot.*, u.full_name, u.employee_id, d.name as department_name,
                 approver.full_name as approver_name
-         FROM overtime_requests or
-         JOIN users u ON or.user_id = u.id
+         FROM overtime_requests ot
+         JOIN users u ON ot.user_id = u.id
          LEFT JOIN departments d ON u.department_id = d.id
-         LEFT JOIN users approver ON or.approved_by = approver.id
-         WHERE or.id = $1`,
+         LEFT JOIN users approver ON ot.approved_by = approver.id
+         WHERE ot.id = $1`,
         [id]
       );
 
@@ -237,22 +244,22 @@ export class OvertimeService {
   async getOvertimeRequestsByUser(user_id: string, start_date?: string, end_date?: string): Promise<OvertimesResponse> {
     try {
       let queryText = `
-        SELECT or.*, u.full_name, u.employee_id, d.name as department_name,
+        SELECT ot.*, u.full_name, u.employee_id, d.name as department_name,
                approver.full_name as approver_name
-        FROM overtime_requests or
-        JOIN users u ON or.user_id = u.id
+        FROM overtime_requests ot
+        JOIN users u ON ot.user_id = u.id
         LEFT JOIN departments d ON u.department_id = d.id
-        LEFT JOIN users approver ON or.approved_by = approver.id
-        WHERE or.user_id = $1
+        LEFT JOIN users approver ON ot.approved_by = approver.id
+        WHERE ot.user_id = $1
       `;
       const queryParams: any[] = [user_id];
 
       if (start_date && end_date) {
-        queryText += ` AND or.date BETWEEN $2 AND $3`;
+        queryText += ` AND ot.date BETWEEN $2 AND $3`;
         queryParams.push(start_date, end_date);
       }
 
-      queryText += ` ORDER BY or.date DESC, or.created_at DESC`;
+      queryText += ` ORDER BY ot.date DESC, ot.created_at DESC`;
 
       const result = await query(queryText, queryParams);
 
@@ -279,22 +286,22 @@ export class OvertimeService {
   async getAllOvertimeRequests(start_date?: string, end_date?: string): Promise<OvertimesResponse> {
     try {
       let queryText = `
-        SELECT or.*, u.full_name, u.employee_id, d.name as department_name,
+        SELECT ot.*, u.full_name, u.employee_id, d.name as department_name,
                approver.full_name as approver_name
-        FROM overtime_requests or
-        JOIN users u ON or.user_id = u.id
+        FROM overtime_requests ot
+        JOIN users u ON ot.user_id = u.id
         LEFT JOIN departments d ON u.department_id = d.id
-        LEFT JOIN users approver ON or.approved_by = approver.id
+        LEFT JOIN users approver ON ot.approved_by = approver.id
         WHERE 1=1
       `;
       const queryParams: any[] = [];
 
       if (start_date && end_date) {
-        queryText += ` AND or.date BETWEEN $1 AND $2`;
+        queryText += ` AND ot.date BETWEEN $1 AND $2`;
         queryParams.push(start_date, end_date);
       }
 
-      queryText += ` ORDER BY or.date DESC, or.created_at DESC`;
+      queryText += ` ORDER BY ot.date DESC, ot.created_at DESC`;
 
       const result = await query(queryText, queryParams);
 
@@ -321,12 +328,12 @@ export class OvertimeService {
   async getPendingOvertimeRequests(): Promise<OvertimesResponse> {
     try {
       const result = await query(
-        `SELECT or.*, u.full_name, u.employee_id, d.name as department_name
-         FROM overtime_requests or
-         JOIN users u ON or.user_id = u.id
+        `SELECT ot.*, u.full_name, u.employee_id, d.name as department_name
+         FROM overtime_requests ot
+         JOIN users u ON ot.user_id = u.id
          LEFT JOIN departments d ON u.department_id = d.id
-         WHERE or.status = 'pending'
-         ORDER BY or.created_at ASC`,
+         WHERE ot.status = 'pending'
+         ORDER BY ot.created_at ASC`,
         []
       );
 
@@ -389,7 +396,14 @@ export class OvertimeService {
       const updatedRequest = result.rows[0];
 
       // Send approval notification to employee
-      await notificationService.sendApprovalNotification(updatedRequest);
+      console.log('[OVERTIME] Sending approval notification for request:', updatedRequest.id);
+      try {
+        await notificationService.sendOvertimeApprovalNotification(updatedRequest);
+        console.log('[OVERTIME] Approval notification sent successfully');
+      } catch (notifError) {
+        console.error('[OVERTIME] Error sending approval notification:', notifError);
+        // Don't fail the approval if notification fails
+      }
 
       return {
         success: true,
@@ -449,7 +463,14 @@ export class OvertimeService {
       const updatedRequest = result.rows[0];
 
       // Send denial notification to employee
-      await notificationService.sendDenialNotification(updatedRequest);
+      console.log('[OVERTIME] Sending denial notification for request:', updatedRequest.id);
+      try {
+        await notificationService.sendOvertimeDenialNotification(updatedRequest);
+        console.log('[OVERTIME] Denial notification sent successfully');
+      } catch (notifError) {
+        console.error('[OVERTIME] Error sending denial notification:', notifError);
+        // Don't fail the denial if notification fails
+      }
 
       return {
         success: true,

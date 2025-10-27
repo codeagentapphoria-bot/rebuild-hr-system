@@ -1,228 +1,648 @@
-/**
- * Notification Service
- * 
- * This service handles notifications for various HR Management System operations.
- */
-
-import { emailService } from './email/email.service';
+import { query } from '../config/database';
+import { Notification, CreateNotificationData, NotificationResponse, NotificationsResponse } from '../types/notification';
 
 export class NotificationService {
   /**
-   * Send leave request notification to department head
+   * Create a new notification
    */
+  async createNotification(data: CreateNotificationData): Promise<NotificationResponse> {
+    try {
+      const result = await query(
+        `INSERT INTO notifications (
+          user_id, title, message, type, related_entity_type, 
+          related_entity_id, is_important, action_url, action_text
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        RETURNING *`,
+        [
+          data.user_id,
+          data.title,
+          data.message,
+          data.type,
+          data.related_entity_type || null,
+          data.related_entity_id || null,
+          data.is_important || false,
+          data.action_url || null,
+          data.action_text || null
+        ]
+      );
+
+      const notification = result.rows[0];
+
+      return {
+        success: true,
+        data: notification,
+        message: 'Notification created successfully',
+        timestamp: new Date().toISOString()
+      };
+    } catch (error: any) {
+      throw new Error(`Failed to create notification: ${error.message}`);
+    }
+  }
+
+  /**
+   * Get notifications for a user
+   */
+  async getNotificationsByUser(
+    userId: string,
+    limit: number = 50,
+    offset: number = 0,
+    unreadOnly: boolean = false
+  ): Promise<NotificationsResponse> {
+    try {
+      let whereClause = 'WHERE user_id = $1';
+      const params: any[] = [userId];
+      let paramIndex = 2;
+
+      if (unreadOnly) {
+        whereClause += ` AND is_read = $${paramIndex}`;
+        params.push(false);
+        paramIndex++;
+      }
+
+      // Get notifications
+      const notificationsResult = await query(
+        `SELECT * FROM notifications 
+         ${whereClause}
+         ORDER BY created_at DESC 
+         LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`,
+        [...params, limit, offset]
+      );
+
+      // Get unread count
+      const unreadResult = await query(
+        'SELECT COUNT(*) as count FROM notifications WHERE user_id = $1 AND is_read = false',
+        [userId]
+      );
+
+      // Get total count
+      const totalResult = await query(
+        'SELECT COUNT(*) as count FROM notifications WHERE user_id = $1',
+        [userId]
+      );
+
+      return {
+        success: true,
+        data: {
+          notifications: notificationsResult.rows,
+          unread_count: parseInt(unreadResult.rows[0].count),
+          total_count: parseInt(totalResult.rows[0].count)
+        },
+        message: 'Notifications retrieved successfully',
+        timestamp: new Date().toISOString()
+      };
+    } catch (error: any) {
+      throw new Error(`Failed to get notifications: ${error.message}`);
+    }
+  }
+
+  /**
+   * Mark notification as read
+   */
+  async markAsRead(notificationId: string, userId: string): Promise<NotificationResponse> {
+    try {
+      const result = await query(
+        `UPDATE notifications 
+         SET is_read = true, read_at = CURRENT_TIMESTAMP 
+         WHERE id = $1 AND user_id = $2 
+         RETURNING *`,
+        [notificationId, userId]
+      );
+
+      if (result.rows.length === 0) {
+        throw new Error('Notification not found or access denied');
+      }
+
+      return {
+        success: true,
+        data: result.rows[0],
+        message: 'Notification marked as read',
+        timestamp: new Date().toISOString()
+      };
+    } catch (error: any) {
+      throw new Error(`Failed to mark notification as read: ${error.message}`);
+    }
+  }
+
+  /**
+   * Mark all notifications as read for a user
+   */
+  async markAllAsRead(userId: string): Promise<{ success: boolean; message: string; timestamp: string }> {
+    try {
+      await query(
+        `UPDATE notifications 
+         SET is_read = true, read_at = CURRENT_TIMESTAMP 
+         WHERE user_id = $1 AND is_read = false`,
+        [userId]
+      );
+
+      return {
+        success: true,
+        message: 'All notifications marked as read',
+        timestamp: new Date().toISOString()
+      };
+    } catch (error: any) {
+      throw new Error(`Failed to mark all notifications as read: ${error.message}`);
+    }
+  }
+
+  /**
+   * Delete notification
+   */
+  async deleteNotification(notificationId: string, userId: string): Promise<{ success: boolean; message: string; timestamp: string }> {
+    try {
+      const result = await query(
+        'DELETE FROM notifications WHERE id = $1 AND user_id = $2',
+        [notificationId, userId]
+      );
+
+      if (result.rowCount === 0) {
+        return {
+          success: false,
+          message: 'Notification not found or access denied',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      return {
+        success: true,
+        message: 'Notification deleted successfully',
+        timestamp: new Date().toISOString()
+      };
+    } catch (error: any) {
+      console.error('Error deleting notification:', error);
+      return {
+        success: false,
+        message: 'Failed to delete notification',
+        timestamp: new Date().toISOString()
+      };
+    }
+  }
+
+  /**
+   * Get unread count for a user
+   */
+  async getUnreadCount(userId: string): Promise<number> {
+    try {
+      const result = await query(
+        'SELECT COUNT(*) as count FROM notifications WHERE user_id = $1 AND is_read = false',
+        [userId]
+      );
+
+      return parseInt(result.rows[0].count);
+    } catch (error: any) {
+      throw new Error(`Failed to get unread count: ${error.message}`);
+    }
+  }
+
+  /**
+   * Create notification for multiple users (bulk notification)
+   */
+  async createBulkNotification(
+    userIds: string[],
+    title: string,
+    message: string,
+    type: string,
+    options?: {
+      related_entity_type?: string;
+      related_entity_id?: string;
+      is_important?: boolean;
+      action_url?: string;
+      action_text?: string;
+    }
+  ): Promise<{ success: boolean; message: string; timestamp: string }> {
+    try {
+      if (userIds.length === 0) {
+        return {
+          success: true,
+          message: 'No users to notify',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Create bulk insert query
+      const values = userIds.map((userId, index) => {
+        const baseIndex = index * 8;
+        return `($${baseIndex + 1}, $${baseIndex + 2}, $${baseIndex + 3}, $${baseIndex + 4}, $${baseIndex + 5}, $${baseIndex + 6}, $${baseIndex + 7}, $${baseIndex + 8})`;
+      }).join(', ');
+
+      const params = userIds.flatMap(userId => [
+        userId,
+        title,
+        message,
+        type,
+        options?.related_entity_type || null,
+        options?.related_entity_id || null,
+        options?.is_important || false,
+        options?.action_url || null,
+        options?.action_text || null
+      ]);
+
+      await query(
+        `INSERT INTO notifications (
+          user_id, title, message, type, related_entity_type, 
+          related_entity_id, is_important, action_url, action_text
+        ) VALUES ${values}`,
+        params
+      );
+
+      return {
+        success: true,
+        message: `Notifications created for ${userIds.length} users`,
+        timestamp: new Date().toISOString()
+      };
+    } catch (error: any) {
+      throw new Error(`Failed to create bulk notifications: ${error.message}`);
+    }
+  }
+
+  /**
+   * Create notification for department heads
+   */
+  async notifyDepartmentHeads(
+    title: string,
+    message: string,
+    type: string,
+    options?: {
+      related_entity_type?: string;
+      related_entity_id?: string;
+      is_important?: boolean;
+      action_url?: string;
+      action_text?: string;
+    }
+  ): Promise<{ success: boolean; message: string; timestamp: string }> {
+    try {
+      // Get all department heads
+      const result = await query(
+        'SELECT id FROM users WHERE role = $1 AND is_active = true',
+        ['department_head']
+      );
+
+      const departmentHeadIds = result.rows.map((row: any) => row.id);
+
+      if (departmentHeadIds.length === 0) {
+        return {
+          success: true,
+          message: 'No department heads found to notify',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      return await this.createBulkNotification(departmentHeadIds, title, message, type, options);
+    } catch (error: any) {
+      throw new Error(`Failed to notify department heads: ${error.message}`);
+    }
+  }
+
+  /**
+   * Create notification for HR users
+   */
+  async notifyHRUsers(
+    title: string,
+    message: string,
+    type: string,
+    options?: {
+      related_entity_type?: string;
+      related_entity_id?: string;
+      is_important?: boolean;
+      action_url?: string;
+      action_text?: string;
+    }
+  ): Promise<{ success: boolean; message: string; timestamp: string }> {
+    try {
+      // Get all HR users
+      const result = await query(
+        'SELECT id FROM users WHERE role = $1 AND is_active = true',
+        ['hr']
+      );
+
+      const hrUserIds = result.rows.map((row: any) => row.id);
+
+      if (hrUserIds.length === 0) {
+        return {
+          success: true,
+          message: 'No HR users found to notify',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      return await this.createBulkNotification(hrUserIds, title, message, type, options);
+    } catch (error: any) {
+      throw new Error(`Failed to notify HR users: ${error.message}`);
+    }
+  }
+
+  // Legacy methods for backward compatibility
   async sendLeaveRequestNotification(leaveRequest: any): Promise<void> {
     try {
-      // Get department head information
-      const departmentHead = await this.getDepartmentHead(leaveRequest.user_id);
+      // Get department head for the employee
+      const userResult = await query(
+        'SELECT department_id FROM users WHERE id = $1',
+        [leaveRequest.user_id]
+      );
       
-      if (departmentHead) {
-        // Send email notification to department head
-        await emailService.sendLeaveRequestNotification({
-          departmentHeadEmail: departmentHead.email,
-          employeeName: leaveRequest.employee_name,
-          leaveType: leaveRequest.leave_type,
-          startDate: leaveRequest.start_date,
-          endDate: leaveRequest.end_date,
-          totalDays: leaveRequest.total_days,
-          reason: leaveRequest.reason,
-          requestId: leaveRequest.id
-        });
-        
-        console.log(`📧 Email notification sent to Department Head: New leave request from ${leaveRequest.employee_name}`);
-      }
+      if (userResult.rows.length === 0) return;
+      
+      const departmentId = userResult.rows[0].department_id;
+      if (!departmentId) return;
+      
+      // Get department head
+      const deptHeadResult = await query(
+        'SELECT id FROM users WHERE department_id = $1 AND role = $2',
+        [departmentId, 'department_head']
+      );
+      
+      if (deptHeadResult.rows.length === 0) return;
+      
+      const departmentHeadId = deptHeadResult.rows[0].id;
+      
+      // Get employee name
+      const employeeResult = await query(
+        'SELECT full_name FROM users WHERE id = $1',
+        [leaveRequest.user_id]
+      );
+      
+      const employeeName = employeeResult.rows[0]?.full_name || 'Employee';
+      
+      // Create notification for department head
+      await this.createNotification({
+        user_id: departmentHeadId,
+        title: 'New Leave Request',
+        message: `${employeeName} has submitted a leave request for ${leaveRequest.total_days} day(s)`,
+        type: 'leave_request',
+        related_entity_type: 'leave_request',
+        related_entity_id: leaveRequest.id,
+        is_important: true,
+        action_url: '/dept-head/approvals',
+        action_text: 'Review Request'
+      });
     } catch (error) {
       console.error('Error sending leave request notification:', error);
     }
   }
 
-  /**
-   * Send HR review notification
-   */
-  async sendHRReviewNotification(leaveRequest: any): Promise<void> {
+  async sendApprovalNotification(request: any): Promise<void> {
     try {
-      // Get HR users
-      const hrUsers = await this.getHRUsers();
+      // Get employee name
+      const employeeResult = await query(
+        'SELECT full_name FROM users WHERE id = $1',
+        [request.user_id]
+      );
       
-      for (const hrUser of hrUsers) {
-        // Send email notification to HR
-        await emailService.sendHRReviewNotification({
-          hrEmail: hrUser.email,
-          employeeName: leaveRequest.employee_name,
-          leaveType: leaveRequest.leave_type,
-          startDate: leaveRequest.start_date,
-          endDate: leaveRequest.end_date,
-          departmentHeadName: leaveRequest.department_head_name,
-          requestId: leaveRequest.id
+      const employeeName = employeeResult.rows[0]?.full_name || 'Employee';
+      
+      // Check if approval notification already exists for this request
+      const existingNotification = await query(
+        'SELECT id FROM notifications WHERE user_id = $1 AND related_entity_type = $2 AND related_entity_id = $3 AND title = $4',
+        [request.user_id, 'leave_request', request.id, 'Leave Request Approved']
+      );
+      
+      if (existingNotification.rows.length === 0) {
+        // Create notification for employee
+        await this.createNotification({
+          user_id: request.user_id,
+          title: 'Leave Request Approved',
+          message: `Your leave request for ${request.total_days} day(s) has been approved`,
+          type: 'success',
+          related_entity_type: 'leave_request',
+          related_entity_id: request.id,
+          is_important: false,
+          action_url: '/employee/leave',
+          action_text: 'View Details'
         });
+      }
+    } catch (error) {
+      console.error('Error sending approval notification:', error);
+    }
+  }
+
+  async sendDenialNotification(request: any): Promise<void> {
+    try {
+      // Get employee name
+      const employeeResult = await query(
+        'SELECT full_name FROM users WHERE id = $1',
+        [request.user_id]
+      );
+      
+      const employeeName = employeeResult.rows[0]?.full_name || 'Employee';
+      
+      // Create notification for employee
+      await this.createNotification({
+        user_id: request.user_id,
+        title: 'Leave Request Denied',
+        message: `Your leave request for ${request.total_days} day(s) has been denied`,
+        type: 'warning',
+        related_entity_type: 'leave_request',
+        related_entity_id: request.id,
+        is_important: true,
+        action_url: '/employee/leave',
+        action_text: 'View Details'
+      });
+    } catch (error) {
+      console.error('Error sending denial notification:', error);
+    }
+  }
+
+  async sendHRReviewNotification(request: any): Promise<void> {
+    try {
+      // Get all HR users
+      const hrResult = await query(
+        'SELECT id FROM users WHERE role = $1',
+        ['hr']
+      );
+      
+      // Get employee name
+      const employeeResult = await query(
+        'SELECT full_name FROM users WHERE id = $1',
+        [request.user_id]
+      );
+      
+      const employeeName = employeeResult.rows[0]?.full_name || 'Employee';
+      
+      // Create notifications for all HR users (check for duplicates first)
+      for (const hr of hrResult.rows) {
+        // Check if notification already exists for this request
+        const existingNotification = await query(
+          'SELECT id FROM notifications WHERE user_id = $1 AND related_entity_type = $2 AND related_entity_id = $3 AND title = $4',
+          [hr.id, 'leave_request', request.id, 'Leave Request Ready for HR Review']
+        );
         
-        console.log(`📧 Email notification sent to HR: Leave request approved by department head from ${leaveRequest.employee_name}`);
+        if (existingNotification.rows.length === 0) {
+          await this.createNotification({
+            user_id: hr.id,
+            title: 'Leave Request Ready for HR Review',
+            message: `${employeeName}'s leave request has been approved by department head and is ready for HR review`,
+            type: 'leave_request',
+            related_entity_type: 'leave_request',
+            related_entity_id: request.id,
+            is_important: true,
+            action_url: '/hr/leave',
+            action_text: 'Review Request'
+          });
+        }
       }
     } catch (error) {
       console.error('Error sending HR review notification:', error);
     }
   }
 
-  /**
-   * Send approval notification to employee
-   */
-  async sendApprovalNotification(leaveRequest: any): Promise<void> {
-    try {
-      // Send email notification to employee
-      await emailService.sendLeaveApprovalNotification({
-        employeeEmail: leaveRequest.employee_email,
-        employeeName: leaveRequest.employee_name,
-        leaveType: leaveRequest.leave_type,
-        startDate: leaveRequest.start_date,
-        endDate: leaveRequest.end_date,
-        approvedBy: leaveRequest.approved_by,
-        comments: leaveRequest.approval_comments
-      });
-      
-      console.log(`📧 Email notification sent to Employee: Your leave request has been approved`);
-    } catch (error) {
-      console.error('Error sending approval notification:', error);
-    }
-  }
-
-  /**
-   * Send denial notification to employee
-   */
-  async sendDenialNotification(leaveRequest: any): Promise<void> {
-    try {
-      // Send email notification to employee
-      await emailService.sendLeaveDenialNotification({
-        employeeEmail: leaveRequest.employee_email,
-        employeeName: leaveRequest.employee_name,
-        leaveType: leaveRequest.leave_type,
-        startDate: leaveRequest.start_date,
-        endDate: leaveRequest.end_date,
-        deniedBy: leaveRequest.denied_by,
-        reason: leaveRequest.denial_reason
-      });
-      
-      console.log(`📧 Email notification sent to Employee: Your leave request has been denied`);
-    } catch (error) {
-      console.error('Error sending denial notification:', error);
-    }
-  }
-
-  /**
-   * Send overtime request notification to department head
-   */
   async sendOvertimeRequestNotification(overtimeRequest: any): Promise<void> {
     try {
-      // Get department head information
-      const departmentHead = await this.getDepartmentHead(overtimeRequest.user_id);
+      console.log('Sending overtime request notification for:', overtimeRequest.id);
       
-      if (departmentHead) {
-        // Send email notification to department head
-        await emailService.sendOvertimeRequestNotification({
-          departmentHeadEmail: departmentHead.email,
-          employeeName: overtimeRequest.employee_name,
-          date: overtimeRequest.date,
-          requestedHours: overtimeRequest.requested_hours,
-          reason: overtimeRequest.reason,
-          requestId: overtimeRequest.id
-        });
-        
-        console.log(`📧 Email notification sent to Department Head: New overtime request from ${overtimeRequest.employee_name}`);
+      // Get employee details
+      const employeeResult = await query(
+        'SELECT full_name, department_id FROM users WHERE id = $1',
+        [overtimeRequest.user_id]
+      );
+      
+      if (employeeResult.rows.length === 0) {
+        console.error('Employee not found for overtime request:', overtimeRequest.user_id);
+        return;
       }
+      
+      const employee = employeeResult.rows[0];
+      
+      // Get department head
+      const departmentHeadResult = await query(
+        `SELECT u.id, u.full_name, u.email 
+         FROM users u 
+         WHERE u.department_id = $1 AND u.role = 'department_head' AND u.is_active = true`,
+        [employee.department_id]
+      );
+      
+      if (departmentHeadResult.rows.length === 0) {
+        console.error('Department head not found for department:', employee.department_id);
+        return;
+      }
+      
+      const departmentHead = departmentHeadResult.rows[0];
+      
+      // Create notification for department head
+      await this.createNotification({
+        user_id: departmentHead.id,
+        title: 'New Overtime Request',
+        message: `${employee.full_name} has submitted an overtime request for ${overtimeRequest.date} (${overtimeRequest.requested_hours} hours)`,
+        type: 'overtime_request',
+        related_entity_type: 'overtime_request',
+        related_entity_id: overtimeRequest.id,
+        is_important: true,
+        action_url: `/dept-head/approvals?tab=overtime`,
+        action_text: 'Review Request'
+      });
+      
+      console.log('Overtime request notification sent to department head:', departmentHead.email);
+      
     } catch (error) {
       console.error('Error sending overtime request notification:', error);
     }
   }
 
-  /**
-   * Send time correction request notification to department head
-   */
+  async sendPayrollNotification(payrollData: any): Promise<void> {
+    // Implementation for payroll notifications
+    console.log('Payroll notification:', payrollData);
+  }
+
   async sendTimeCorrectionNotification(timeCorrectionRequest: any): Promise<void> {
+    // Implementation for time correction notifications
+    console.log('Time correction notification:', timeCorrectionRequest);
+  }
+
+  async sendOvertimeApprovalNotification(overtimeRequest: any): Promise<void> {
     try {
-      // Get department head information
-      const departmentHead = await this.getDepartmentHead(timeCorrectionRequest.user_id);
+      console.log('[NOTIFICATION] Sending overtime approval notification for:', overtimeRequest.id);
       
-      if (departmentHead) {
-        // Send email notification to department head
-        await emailService.sendTimeCorrectionNotification({
-          departmentHeadEmail: departmentHead.email,
-          employeeName: timeCorrectionRequest.employee_name,
-          date: timeCorrectionRequest.date,
-          correctionType: timeCorrectionRequest.correction_type,
-          requestedTime: timeCorrectionRequest.requested_time,
-          reason: timeCorrectionRequest.reason,
-          requestId: timeCorrectionRequest.id
-        });
-        
-        console.log(`📧 Email notification sent to Department Head: New time correction request from ${timeCorrectionRequest.employee_name}`);
-      }
-    } catch (error) {
-      console.error('Error sending time correction notification:', error);
-    }
-  }
-
-  /**
-   * Send payroll notification
-   */
-  async sendPayrollNotification(payrollPeriod: any): Promise<void> {
-    try {
-      // Get department heads
-      const departmentHeads = await this.getDepartmentHeads();
+      // Get employee details
+      const employeeResult = await query(
+        'SELECT full_name, email FROM users WHERE id = $1',
+        [overtimeRequest.user_id]
+      );
       
-      for (const departmentHead of departmentHeads) {
-        // Send email notification to department head
-        await emailService.sendPayrollNotification({
-          departmentHeadEmail: departmentHead.email,
-          periodName: payrollPeriod.period_name,
-          departmentName: departmentHead.department_name,
-          employeeCount: payrollPeriod.employee_count,
-          totalAmount: payrollPeriod.total_amount
-        });
-        
-        console.log(`📧 Email notification sent to Department Head: Payroll generated for ${payrollPeriod.period_name}`);
+      if (employeeResult.rows.length === 0) {
+        console.error('[NOTIFICATION] Employee not found for overtime request:', overtimeRequest.user_id);
+        return;
       }
+      
+      const employee = employeeResult.rows[0];
+      
+      // Check if approval notification already exists for this request
+      const existingNotification = await query(
+        'SELECT id FROM notifications WHERE user_id = $1 AND related_entity_type = $2 AND related_entity_id = $3 AND title = $4',
+        [overtimeRequest.user_id, 'overtime_request', overtimeRequest.id, 'Overtime Request Approved']
+      );
+      
+      if (existingNotification.rows.length > 0) {
+        console.log('[NOTIFICATION] Approval notification already exists, skipping');
+        return;
+      }
+      
+      // Create notification for employee
+      await this.createNotification({
+        user_id: overtimeRequest.user_id,
+        title: 'Overtime Request Approved',
+        message: `Your overtime request for ${overtimeRequest.date} (${overtimeRequest.approved_hours || overtimeRequest.requested_hours} hours) has been approved`,
+        type: 'success',
+        related_entity_type: 'overtime_request',
+        related_entity_id: overtimeRequest.id,
+        is_important: false,
+        action_url: '/employee/overtime',
+        action_text: 'View Details'
+      });
+      
+      console.log('[NOTIFICATION] Overtime approval notification sent to employee:', employee.email);
+      
     } catch (error) {
-      console.error('Error sending payroll notification:', error);
+      console.error('[NOTIFICATION] Error sending overtime approval notification:', error);
     }
   }
 
-  /**
-   * Get department head for a user
-   */
-  private async getDepartmentHead(userId: string): Promise<any> {
+  async sendOvertimeDenialNotification(overtimeRequest: any): Promise<void> {
     try {
-      // TODO: Implement database query to get department head
-      return null;
+      console.log('[NOTIFICATION] Sending overtime denial notification for:', overtimeRequest.id);
+      
+      // Get employee details
+      const employeeResult = await query(
+        'SELECT full_name, email FROM users WHERE id = $1',
+        [overtimeRequest.user_id]
+      );
+      
+      if (employeeResult.rows.length === 0) {
+        console.error('[NOTIFICATION] Employee not found for overtime request:', overtimeRequest.user_id);
+        return;
+      }
+      
+      const employee = employeeResult.rows[0];
+      
+      // Check if denial notification already exists for this request
+      const existingNotification = await query(
+        'SELECT id FROM notifications WHERE user_id = $1 AND related_entity_type = $2 AND related_entity_id = $3 AND title = $4',
+        [overtimeRequest.user_id, 'overtime_request', overtimeRequest.id, 'Overtime Request Denied']
+      );
+      
+      if (existingNotification.rows.length > 0) {
+        console.log('[NOTIFICATION] Denial notification already exists, skipping');
+        return;
+      }
+      
+      // Create notification for employee
+      await this.createNotification({
+        user_id: overtimeRequest.user_id,
+        title: 'Overtime Request Denied',
+        message: `Your overtime request for ${overtimeRequest.date} (${overtimeRequest.requested_hours} hours) has been denied`,
+        type: 'warning',
+        related_entity_type: 'overtime_request',
+        related_entity_id: overtimeRequest.id,
+        is_important: true,
+        action_url: '/employee/overtime',
+        action_text: 'View Details'
+      });
+      
+      console.log('[NOTIFICATION] Overtime denial notification sent to employee:', employee.email);
+      
     } catch (error) {
-      console.error('Error getting department head:', error);
-      return null;
-    }
-  }
-
-  /**
-   * Get HR users
-   */
-  private async getHRUsers(): Promise<any[]> {
-    try {
-      // TODO: Implement database query to get HR users
-      return [];
-    } catch (error) {
-      console.error('Error getting HR users:', error);
-      return [];
-    }
-  }
-
-  /**
-   * Get department heads
-   */
-  private async getDepartmentHeads(): Promise<any[]> {
-    try {
-      // TODO: Implement database query to get department heads
-      return [];
-    } catch (error) {
-      console.error('Error getting department heads:', error);
-      return [];
+      console.error('[NOTIFICATION] Error sending overtime denial notification:', error);
     }
   }
 }
 
-// Export singleton instance
+// Export service instance
 export const notificationService = new NotificationService();
