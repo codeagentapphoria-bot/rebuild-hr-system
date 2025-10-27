@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import '../config/theme.dart';
 import '../models/employee.dart';
 import '../services/api_service.dart';
@@ -213,9 +214,15 @@ class _KioskAttendanceScreenState extends State<KioskAttendanceScreen> {
     }
 
     try {
-      // Convert photo to base64 (simplified - in real implementation you'd read the file)
-      // For now, we'll use a placeholder that matches the web client format
-      String photoBase64 = 'data:image/jpeg;base64,<photo_content>'; // Placeholder
+      // Read the actual image file and convert to base64
+      final file = File(_capturedPhotoPath!);
+      if (!await file.exists()) {
+        throw Exception('Captured photo file does not exist');
+      }
+      
+      final bytes = await file.readAsBytes();
+      final base64String = base64Encode(bytes);
+      String photoBase64 = 'data:image/jpeg;base64,$base64String';
 
       // Call the API with the exact same format as the web client
       final response = await _apiService.recordKioskAttendance(
