@@ -542,9 +542,161 @@ export class NotificationService {
     console.log('Payroll notification:', payrollData);
   }
 
+  async sendTimeCorrectionApprovalNotification(timeCorrectionRequest: any): Promise<void> {
+    try {
+      console.log('[NOTIFICATION] Sending time correction approval notification for:', timeCorrectionRequest.id);
+      
+      // Get employee details and attendance record date
+      const employeeResult = await query(
+        `SELECT u.full_name, ar.date 
+         FROM users u 
+         JOIN attendance_records ar ON ar.id = $1 
+         WHERE u.id = $2`,
+        [timeCorrectionRequest.attendance_record_id, timeCorrectionRequest.user_id]
+      );
+      
+      if (employeeResult.rows.length === 0) {
+        console.error('[NOTIFICATION] Employee or attendance record not found for time correction request:', timeCorrectionRequest.user_id);
+        return;
+      }
+      
+      const employee = employeeResult.rows[0];
+      
+      // Check if approval notification already exists for this request
+      const existingNotification = await query(
+        'SELECT id FROM notifications WHERE user_id = $1 AND related_entity_type = $2 AND related_entity_id = $3 AND title = $4',
+        [timeCorrectionRequest.user_id, 'time_correction_request', timeCorrectionRequest.id, 'Time Correction Request Approved']
+      );
+      
+      if (existingNotification.rows.length > 0) {
+        console.log('[NOTIFICATION] Approval notification already exists, skipping');
+        return;
+      }
+      
+      // Create notification for employee
+      await this.createNotification({
+        user_id: timeCorrectionRequest.user_id,
+        title: 'Time Correction Request Approved',
+        message: `Your time correction request for ${employee.date} has been approved`,
+        type: 'success',
+        related_entity_type: 'time_correction_request',
+        related_entity_id: timeCorrectionRequest.id,
+        is_important: false,
+        action_url: '/employee/time-corrections',
+        action_text: 'View Details'
+      });
+      
+      console.log('[NOTIFICATION] Time correction approval notification sent to employee:', employee.full_name);
+      
+    } catch (error) {
+      console.error('[NOTIFICATION] Error sending time correction approval notification:', error);
+    }
+  }
+
+  async sendTimeCorrectionDenialNotification(timeCorrectionRequest: any): Promise<void> {
+    try {
+      console.log('[NOTIFICATION] Sending time correction denial notification for:', timeCorrectionRequest.id);
+      
+      // Get employee details and attendance record date
+      const employeeResult = await query(
+        `SELECT u.full_name, ar.date 
+         FROM users u 
+         JOIN attendance_records ar ON ar.id = $1 
+         WHERE u.id = $2`,
+        [timeCorrectionRequest.attendance_record_id, timeCorrectionRequest.user_id]
+      );
+      
+      if (employeeResult.rows.length === 0) {
+        console.error('[NOTIFICATION] Employee or attendance record not found for time correction request:', timeCorrectionRequest.user_id);
+        return;
+      }
+      
+      const employee = employeeResult.rows[0];
+      
+      // Check if denial notification already exists for this request
+      const existingNotification = await query(
+        'SELECT id FROM notifications WHERE user_id = $1 AND related_entity_type = $2 AND related_entity_id = $3 AND title = $4',
+        [timeCorrectionRequest.user_id, 'time_correction_request', timeCorrectionRequest.id, 'Time Correction Request Denied']
+      );
+      
+      if (existingNotification.rows.length > 0) {
+        console.log('[NOTIFICATION] Denial notification already exists, skipping');
+        return;
+      }
+      
+      // Create notification for employee
+      await this.createNotification({
+        user_id: timeCorrectionRequest.user_id,
+        title: 'Time Correction Request Denied',
+        message: `Your time correction request for ${employee.date} has been denied`,
+        type: 'warning',
+        related_entity_type: 'time_correction_request',
+        related_entity_id: timeCorrectionRequest.id,
+        is_important: true,
+        action_url: '/employee/time-corrections',
+        action_text: 'View Details'
+      });
+      
+      console.log('[NOTIFICATION] Time correction denial notification sent to employee:', employee.full_name);
+      
+    } catch (error) {
+      console.error('[NOTIFICATION] Error sending time correction denial notification:', error);
+    }
+  }
+
   async sendTimeCorrectionNotification(timeCorrectionRequest: any): Promise<void> {
-    // Implementation for time correction notifications
-    console.log('Time correction notification:', timeCorrectionRequest);
+    try {
+      console.log('[NOTIFICATION] Sending time correction notification for:', timeCorrectionRequest.id);
+      
+      // Get employee details and attendance record date
+      const employeeResult = await query(
+        `SELECT u.full_name, u.department_id, ar.date 
+         FROM users u 
+         JOIN attendance_records ar ON ar.id = $1 
+         WHERE u.id = $2`,
+        [timeCorrectionRequest.attendance_record_id, timeCorrectionRequest.user_id]
+      );
+      
+      if (employeeResult.rows.length === 0) {
+        console.error('[NOTIFICATION] Employee or attendance record not found for time correction request:', timeCorrectionRequest.user_id);
+        return;
+      }
+      
+      const employee = employeeResult.rows[0];
+      
+      // Get department head
+      const departmentHeadResult = await query(
+        `SELECT u.id, u.full_name, u.email 
+         FROM users u 
+         WHERE u.department_id = $1 AND u.role = 'department_head' AND u.is_active = true`,
+        [employee.department_id]
+      );
+      
+      if (departmentHeadResult.rows.length === 0) {
+        console.error('[NOTIFICATION] Department head not found for department:', employee.department_id);
+        return;
+      }
+      
+      const departmentHead = departmentHeadResult.rows[0];
+      
+      // Create notification for department head
+      await this.createNotification({
+        user_id: departmentHead.id,
+        title: 'New Time Correction Request',
+        message: `${employee.full_name} has submitted a time correction request for ${employee.date}`,
+        type: 'time_correction',
+        related_entity_type: 'time_correction_request',
+        related_entity_id: timeCorrectionRequest.id,
+        is_important: true,
+        action_url: `/dept-head/approvals?tab=time-corrections`,
+        action_text: 'Review Request'
+      });
+      
+      console.log('[NOTIFICATION] Time correction notification sent to department head:', departmentHead.email);
+      
+    } catch (error) {
+      console.error('[NOTIFICATION] Error sending time correction notification:', error);
+    }
   }
 
   async sendOvertimeApprovalNotification(overtimeRequest: any): Promise<void> {

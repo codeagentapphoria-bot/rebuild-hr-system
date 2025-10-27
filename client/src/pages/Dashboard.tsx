@@ -132,7 +132,7 @@ const HRDashboard: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Button
             variant="outline"
-            onClick={() => navigate('/hr/employees/create')}
+            onClick={() => navigate('/hr/employees')}
             className="flex items-center justify-start p-4 h-auto"
           >
             <Users className="h-5 w-5 text-buttonPrimary mr-3" />

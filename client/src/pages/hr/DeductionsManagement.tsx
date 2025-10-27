@@ -9,6 +9,7 @@ import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
 import { DeductionTypeForm } from '../../components/forms/DeductionTypeForm';
 import { DeductionCategoryForm } from '../../components/forms/DeductionCategoryForm';
 import { EmployeeDeductionForm } from '../../components/forms/EmployeeDeductionForm';
+import { EmployeeDeductionsModal } from '../../components/forms/EmployeeDeductionsModal';
 import { api } from '../../services/api';
 import type { DeductionType, DeductionCategory, Employee, EmployeeDeduction } from '../../types';
 
@@ -21,6 +22,7 @@ export const DeductionsManagement: React.FC = () => {
   const [editingCategory, setEditingCategory] = useState<DeductionCategory | null>(null);
   const [editingType, setEditingType] = useState<DeductionType | null>(null);
   const [editingAssignment, setEditingAssignment] = useState<EmployeeDeduction | null>(null);
+  const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [deleteType, setDeleteType] = useState<'soft' | 'hard' | null>(null);
   const queryClient = useQueryClient();
@@ -205,6 +207,20 @@ export const DeductionsManagement: React.FC = () => {
     return matchesSearch;
   }) || [];
 
+  // Group assignments by employee
+  const groupedAssignments = filteredAssignments.reduce((acc: Record<string, { employee: Employee; deductions: EmployeeDeduction[] }>, assignment: EmployeeDeduction) => {
+    const employee = employees?.data?.data?.find((emp: Employee) => emp.id === assignment.user_id);
+    if (!employee) return acc;
+    
+    if (!acc[employee.id]) {
+      acc[employee.id] = { employee, deductions: [] };
+    }
+    acc[employee.id].deductions.push(assignment);
+    return acc;
+  }, {});
+
+  const groupedAssignmentsList: { employee: Employee; deductions: EmployeeDeduction[] }[] = Object.values(groupedAssignments);
+
   const handleCreateType = (data: any) => {
     createTypeMutation.mutate(data);
   };
@@ -234,6 +250,12 @@ export const DeductionsManagement: React.FC = () => {
   const getDeductionTypeName = (typeId: string) => {
     const type = deductionTypes?.data?.data?.find((t: DeductionType) => t.id === typeId);
     return type?.name || 'Unknown Type';
+  };
+
+  const getEmployeeTotalDeductionValue = (deductions: EmployeeDeduction[]) => {
+    return deductions.reduce((total, deduction) => {
+      return total + (deduction.is_active ? Number(deduction.monthly_deduction || 0) : 0);
+    }, 0);
   };
 
   const isLoading = typesLoading || assignmentsLoading;
@@ -468,11 +490,11 @@ export const DeductionsManagement: React.FC = () => {
         <div className="bg-white rounded-lg shadow-sm border border-gray-200">
           <div className="px-6 py-4 border-b border-gray-200">
             <h3 className="text-lg font-semibold text-textPrimary">
-              Employee Deduction Assignments ({filteredAssignments.length})
+              Employee Deduction Assignments ({groupedAssignmentsList.length} employees)
             </h3>
           </div>
           
-          {filteredAssignments.length === 0 ? (
+          {groupedAssignmentsList.length === 0 ? (
             <div className="p-8 text-center">
               <Users className="h-12 w-12 text-gray-400 mx-auto mb-4" />
               <p className="text-textSecondary">
@@ -481,64 +503,53 @@ export const DeductionsManagement: React.FC = () => {
             </div>
           ) : (
             <div className="divide-y divide-gray-200">
-              {filteredAssignments.map((assignment: EmployeeDeduction) => (
-                <div key={assignment.id} className="p-6 hover:bg-gray-50">
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1">
-                      <h4 className="text-lg font-semibold text-textPrimary">
-                        {getEmployeeName(assignment.user_id)}
-                      </h4>
-                      <p className="text-textSecondary">
-                        {getDeductionTypeName(assignment.deduction_type_id)}
-                      </p>
-                      <div className="flex items-center gap-4 mt-2 text-sm text-textSecondary">
-                        <span>Original: ${assignment.original_amount}</span>
-                        <span>Balance: ${assignment.remaining_balance}</span>
-                        <span>Monthly: ${assignment.monthly_deduction}</span>
-                        <span>Start: {new Date(assignment.loan_start_date).toLocaleDateString()}</span>
-                        {assignment.loan_end_date && (
-                          <span>End: {new Date(assignment.loan_end_date).toLocaleDateString()}</span>
-                        )}
-                        <span className={`px-2 py-1 rounded-full text-xs ${
-                          assignment.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                        }`}>
-                          {assignment.is_active ? 'Active' : 'Inactive'}
-                        </span>
+              {groupedAssignmentsList.map(({ employee, deductions }: { employee: Employee; deductions: EmployeeDeduction[] }) => {
+                const activeDeductions = deductions.filter((d: EmployeeDeduction) => d.is_active);
+                const totalValue = getEmployeeTotalDeductionValue(deductions);
+                
+                return (
+                  <div 
+                    key={employee.id} 
+                    className="p-6 hover:bg-gray-50 cursor-pointer transition-colors"
+                    onClick={() => setSelectedEmployee(employee)}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1">
+                        <h4 className="text-lg font-semibold text-textPrimary">
+                          {employee.full_name}
+                        </h4>
+                        <p className="text-textSecondary">
+                          {employee.employee_id} • {employee.department_name}
+                        </p>
+                        <div className="flex items-center gap-4 mt-2 text-sm text-textSecondary">
+                          <span className="px-2 py-1 bg-red-100 text-red-800 rounded-full text-xs">
+                            {activeDeductions.length} Active Deductions
+                          </span>
+                          <span className="px-2 py-1 bg-gray-100 text-gray-800 rounded-full text-xs">
+                            {deductions.length - activeDeductions.length} Inactive
+                          </span>
+                          <span className="font-medium text-red-600">
+                            Total: ₱{totalValue.toLocaleString()}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                    
-                    <div className="flex items-center gap-2">
-                      {!assignment.is_active ? (
+                      
+                      <div className="flex items-center gap-2">
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => reactivateAssignmentMutation.mutate(assignment.id)}
-                          isLoading={reactivateAssignmentMutation.isPending}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedEmployee(employee);
+                          }}
                         >
-                          Reactivate
+                          View Details
                         </Button>
-                      ) : (
-                        <>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setEditingAssignment(assignment)}
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="danger"
-                            size="sm"
-                            onClick={() => setDeleteConfirm(assignment.id)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </>
-                      )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -717,6 +728,16 @@ export const DeductionsManagement: React.FC = () => {
             )}
           </div>
         </div>
+      )}
+
+      {/* Employee Deductions Modal */}
+      {selectedEmployee && (
+        <EmployeeDeductionsModal
+          employee={selectedEmployee}
+          deductions={groupedAssignments[selectedEmployee.id]?.deductions || []}
+          deductionTypes={getArrayData(deductionTypes)}
+          onClose={() => setSelectedEmployee(null)}
+        />
       )}
     </div>
   );

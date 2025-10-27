@@ -50,6 +50,7 @@ export const LeaveBalanceForm: React.FC<LeaveBalanceFormProps> = ({
       is_unlimited: initialData.is_unlimited,
       year: initialData.year,
     } : {
+      user_id: employees.length === 1 ? employees[0].id : '',
       year: new Date().getFullYear(),
       is_unlimited: false,
       remaining_days: 0,
@@ -110,25 +111,39 @@ export const LeaveBalanceForm: React.FC<LeaveBalanceFormProps> = ({
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-textPrimary mb-1">
-              Employee
-            </label>
-            <select
-              {...register('user_id')}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-            >
-              <option value="">Select Employee</option>
-              {Array.isArray(employees) && employees.map((employee) => (
-                <option key={employee.id} value={employee.id}>
-                  {employee.full_name} ({employee.employee_id})
-                </option>
-              ))}
-            </select>
-            {errors.user_id && (
-              <p className="text-red-500 text-sm mt-1">{errors.user_id.message}</p>
-            )}
-          </div>
+          {employees.length > 1 && (
+            <div>
+              <label className="block text-sm font-medium text-textPrimary mb-1">
+                Employee
+              </label>
+              <select
+                {...register('user_id')}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+              >
+                <option value="">Select Employee</option>
+                {Array.isArray(employees) && employees.map((employee) => (
+                  <option key={employee.id} value={employee.id}>
+                    {employee.full_name} ({employee.employee_id})
+                  </option>
+                ))}
+              </select>
+              {errors.user_id && (
+                <p className="text-red-500 text-sm mt-1">{errors.user_id.message}</p>
+              )}
+            </div>
+          )}
+          
+          {employees.length === 1 && (
+            <div>
+              <label className="block text-sm font-medium text-textPrimary mb-1">
+                Employee
+              </label>
+              <div className="w-full px-3 py-2 bg-gray-100 border border-gray-300 rounded-md text-textPrimary">
+                {employees[0].full_name} ({employees[0].employee_id})
+              </div>
+              <input type="hidden" {...register('user_id')} value={employees[0].id} />
+            </div>
+          )}
 
           <div>
             <label className="block text-sm font-medium text-textPrimary mb-1">

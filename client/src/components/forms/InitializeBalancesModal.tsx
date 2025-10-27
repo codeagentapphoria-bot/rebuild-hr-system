@@ -7,7 +7,7 @@ import type { Employee } from '../../types';
 
 interface InitializeBalancesModalProps {
   employees: Employee[];
-  onConfirm: (data: { user_id: string; year: number }) => void;
+  onConfirm: (data: { year: number }) => void;
   onCancel: () => void;
   isLoading?: boolean;
 }
@@ -18,17 +18,14 @@ export const InitializeBalancesModal: React.FC<InitializeBalancesModalProps> = (
   onCancel,
   isLoading = false,
 }) => {
-  const [selectedEmployee, setSelectedEmployee] = useState('');
   const [year, setYear] = useState(new Date().getFullYear());
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedEmployee) {
-      alert('Please select an employee.');
-      return;
-    }
-    onConfirm({ user_id: selectedEmployee, year });
+    onConfirm({ year });
   };
+
+  const employeeCount = employees.length;
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
@@ -54,24 +51,19 @@ export const InitializeBalancesModal: React.FC<InitializeBalancesModalProps> = (
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {/* Employee Selection */}
-          <div>
-            <label className="block text-sm font-medium text-textPrimary mb-1">
-              Select Employee *
-            </label>
-            <select
-              value={selectedEmployee}
-              onChange={(e) => setSelectedEmployee(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-              required
-            >
-              <option value="">Choose an employee...</option>
-              {Array.isArray(employees) && employees.map((employee) => (
-                <option key={employee.id} value={employee.id}>
-                  {employee.full_name} ({employee.employee_id})
-                </option>
-              ))}
-            </select>
+          {/* Employee Count Display */}
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+            <div className="flex items-center gap-2">
+              <Users className="h-5 w-5 text-blue-600" />
+              <div>
+                <p className="font-medium text-blue-800">
+                  {employeeCount} Employee{employeeCount !== 1 ? 's' : ''} Found
+                </p>
+                <p className="text-sm text-blue-700">
+                  Leave balances will be initialized for all active employees
+                </p>
+              </div>
+            </div>
           </div>
 
           {/* Year Selection */}
@@ -94,16 +86,17 @@ export const InitializeBalancesModal: React.FC<InitializeBalancesModalProps> = (
           </div>
 
           {/* Information */}
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+          <div className="bg-green-50 border border-green-200 rounded-lg p-4">
             <div className="flex items-start gap-2">
-              <Calendar className="h-4 w-4 text-blue-600 mt-0.5 flex-shrink-0" />
-              <div className="text-sm text-blue-700">
+              <Calendar className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" />
+              <div className="text-sm text-green-700">
                 <p className="font-medium mb-1">What this will do:</p>
                 <ul className="list-disc list-inside space-y-1">
-                  <li>Create leave balances for all available leave types</li>
+                  <li>Create leave balances for ALL employees automatically</li>
+                  <li>Assign all available leave types to each employee</li>
                   <li>Set default days based on leave type configuration</li>
-                  <li>Skip leave types that already have balances for this year</li>
-                  <li>Only create balances for the selected employee</li>
+                  <li>Skip employees/types that already have balances for this year</li>
+                  <li>Process {employeeCount} employee{employeeCount !== 1 ? 's' : ''} in one operation</li>
                 </ul>
               </div>
             </div>
@@ -114,10 +107,10 @@ export const InitializeBalancesModal: React.FC<InitializeBalancesModalProps> = (
             <div className="flex items-start gap-2">
               <AlertCircle className="h-4 w-4 text-yellow-600 mt-0.5 flex-shrink-0" />
               <div className="text-sm text-yellow-700">
-                <p className="font-medium mb-1">Note:</p>
+                <p className="font-medium mb-1">Important:</p>
                 <p>
-                  This will only create balances for leave types that don't already exist for this employee and year.
-                  Existing balances will not be modified.
+                  This will create leave balances for ALL {employeeCount} employee{employeeCount !== 1 ? 's' : ''}. 
+                  Existing balances for this year will not be modified. This operation may take a few moments to complete.
                 </p>
               </div>
             </div>
@@ -135,9 +128,9 @@ export const InitializeBalancesModal: React.FC<InitializeBalancesModalProps> = (
             <Button
               type="submit"
               isLoading={isLoading}
-              disabled={isLoading || !selectedEmployee}
+              disabled={isLoading}
             >
-              Initialize Balances
+              Initialize All Balances
             </Button>
           </div>
         </form>

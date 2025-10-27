@@ -119,15 +119,14 @@ export const PayrollReview: React.FC = () => {
   // Approve payroll mutation
   const approvePayrollMutation = useMutation({
     mutationFn: (data: any) => api.departmentHead.approvePayroll(data),
-    onSuccess: () => {
+    onSuccess: (response) => {
       queryClient.invalidateQueries({ queryKey: ['department-payroll'] });
       queryClient.invalidateQueries({ queryKey: ['payroll-periods'] });
-      console.log('✅ Department payroll approved successfully!');
       
       // Show success alert
       setAlertMessage({
         type: 'success',
-        text: 'Payroll approved successfully! It will be sent to HR for final review.'
+        text: '✅ Payroll approved successfully! It will be sent to HR for final review.'
       });
       
       // Auto-hide after 5 seconds
@@ -139,7 +138,7 @@ export const PayrollReview: React.FC = () => {
       // Show error alert
       setAlertMessage({
         type: 'error',
-        text: error.response?.data?.message || 'Failed to approve payroll. Please try again.'
+        text: `❌ ${error.response?.data?.message || 'Failed to approve payroll. Please try again.'}`
       });
       
       // Auto-hide after 5 seconds
@@ -192,16 +191,35 @@ export const PayrollReview: React.FC = () => {
     ? payrollPeriods.find((p: any) => p.id === selectedPeriod)?.status
     : null;
 
+  // Check if this department's payroll records have been approved
+  const departmentPayrollRecords = departmentPayroll?.data || [];
+  const isDepartmentApproved = departmentPayrollRecords.length > 0 && 
+    departmentPayrollRecords.every((record: any) => record.status === 'approved_by_department');
+
   // Check if buttons should be disabled
-  const isPeriodCompleted = selectedPeriodStatus === 'completed' || 
-                           selectedPeriodStatus === 'distributed' ||
-                           selectedPeriodStatus === 'approved';
+  const isPeriodCompleted = isDepartmentApproved || 
+                           selectedPeriodStatus === 'completed' ||
+                           selectedPeriodStatus === 'distributed';
 
   const handleApprovePayroll = (data: any) => {
     if (isPeriodCompleted) {
-      alert('This payroll has already been completed and cannot be modified.');
+      setAlertMessage({
+        type: 'error',
+        text: 'This payroll has already been completed and cannot be modified.'
+      });
+      setTimeout(() => setAlertMessage(null), 5000);
       return;
     }
+    
+    // Clear any existing alerts
+    setAlertMessage(null);
+    
+    // Show immediate feedback
+    setAlertMessage({
+      type: 'success',
+      text: 'Processing payroll approval...'
+    });
+    
     approvePayrollMutation.mutate(data);
   };
 
@@ -645,7 +663,7 @@ export const PayrollReview: React.FC = () => {
                 <div className="ml-4">
                   <p className="text-sm font-medium text-textSecondary">Total Gross Pay</p>
                   <p className="text-2xl font-bold text-textPrimary">
-                    ${departmentPayroll.summary?.totalGrossPay?.toLocaleString() || 0}
+                    ₱{departmentPayroll.summary?.totalGrossPay?.toLocaleString() || 0}
                   </p>
                 </div>
               </div>
@@ -659,7 +677,7 @@ export const PayrollReview: React.FC = () => {
                 <div className="ml-4">
                   <p className="text-sm font-medium text-textSecondary">Total Benefits</p>
                   <p className="text-2xl font-bold text-textPrimary">
-                    ${departmentPayroll.summary?.totalBenefits?.toLocaleString() || 0}
+                    ₱{departmentPayroll.summary?.totalBenefits?.toLocaleString() || 0}
                   </p>
                 </div>
               </div>
@@ -673,7 +691,7 @@ export const PayrollReview: React.FC = () => {
                 <div className="ml-4">
                   <p className="text-sm font-medium text-textSecondary">Total Deductions</p>
                   <p className="text-2xl font-bold text-textPrimary">
-                    ${departmentPayroll.summary?.totalDeductions?.toLocaleString() || 0}
+                    ₱{departmentPayroll.summary?.totalDeductions?.toLocaleString() || 0}
                   </p>
                 </div>
               </div>
@@ -687,7 +705,7 @@ export const PayrollReview: React.FC = () => {
                 <div className="ml-4">
                   <p className="text-sm font-medium text-textSecondary">Total Net Pay</p>
                   <p className="text-2xl font-bold text-textPrimary">
-                    ${departmentPayroll.summary?.totalNetPay?.toLocaleString() || 0}
+                    ₱{departmentPayroll.summary?.totalNetPay?.toLocaleString() || 0}
                   </p>
                 </div>
               </div>
@@ -699,9 +717,20 @@ export const PayrollReview: React.FC = () => {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-semibold text-textPrimary">Department Payroll Review</h3>
-                <p className="text-textSecondary">
-                  Review and approve payroll for {departmentPayroll.summary?.totalEmployees || 0} employees in your department
-                </p>
+                <div className="flex items-center gap-2 mt-1">
+                  <p className="text-textSecondary">
+                    Review and approve payroll for {departmentPayroll.summary?.totalEmployees || 0} employees in your department
+                  </p>
+                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                    isDepartmentApproved ? 'bg-green-100 text-green-800' :
+                    departmentPayrollRecords.length > 0 ? 'bg-yellow-100 text-yellow-800' :
+                    'bg-gray-100 text-gray-800'
+                  }`}>
+                    {isDepartmentApproved ? 'Department Approved' :
+                     departmentPayrollRecords.length > 0 ? 'Pending Department Approval' :
+                     'No Records'}
+                  </span>
+                </div>
               </div>
               <div className="flex items-center gap-3">
                 <Button
@@ -711,7 +740,7 @@ export const PayrollReview: React.FC = () => {
                   className="flex items-center gap-2"
                 >
                   <CheckCircle className="h-4 w-4" />
-                  Approve Department Payroll
+                  {isDepartmentApproved ? 'Department Already Approved' : 'Approve Department Payroll'}
                 </Button>
                 <Button
                   variant="outline"
@@ -720,7 +749,7 @@ export const PayrollReview: React.FC = () => {
                   className="flex items-center gap-2"
                 >
                   <AlertCircle className="h-4 w-4" />
-                  Request HR Review
+                  {isDepartmentApproved ? 'Sent to HR' : 'Request HR Review'}
                 </Button>
               </div>
             </div>
@@ -779,21 +808,21 @@ export const PayrollReview: React.FC = () => {
                           </div>
                           <div>
                             <span className="text-textSecondary">Gross Pay:</span>
-                            <span className="ml-2 font-medium">${record.gross_pay.toLocaleString()}</span>
+                            <span className="ml-2 font-medium">₱{record.gross_pay.toLocaleString()}</span>
                           </div>
                           <div>
                             <span className="text-textSecondary">Benefits:</span>
-                            <span className="ml-2 font-medium text-green-600">+${record.total_benefits.toLocaleString()}</span>
+                            <span className="ml-2 font-medium text-green-600">+₱{record.total_benefits.toLocaleString()}</span>
                           </div>
                           <div>
                             <span className="text-textSecondary">Deductions:</span>
-                            <span className="ml-2 font-medium text-red-600">-${record.total_deductions.toLocaleString()}</span>
+                            <span className="ml-2 font-medium text-red-600">-₱{record.total_deductions.toLocaleString()}</span>
                           </div>
                         </div>
                         <div className="mt-2 pt-2 border-t border-gray-100">
                           <div className="flex justify-between items-center">
                             <span className="text-textSecondary">Net Pay:</span>
-                            <span className="text-lg font-bold text-primary">${record.net_pay.toLocaleString()}</span>
+                            <span className="text-lg font-bold text-primary">₱{record.net_pay.toLocaleString()}</span>
                           </div>
                         </div>
                       </div>
@@ -900,16 +929,16 @@ export const PayrollReview: React.FC = () => {
                             {selectedPeriod === period.id ? totalEmployees : '-'}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-textPrimary">
-                            {selectedPeriod === period.id ? `$${totalGrossPay.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '-'}
+                            {selectedPeriod === period.id ? `₱${totalGrossPay.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '-'}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-green-600">
-                            {selectedPeriod === period.id ? `+$${totalBenefits.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '-'}
+                            {selectedPeriod === period.id ? `+₱${totalBenefits.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '-'}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-red-600">
-                            {selectedPeriod === period.id ? `-$${totalDeductions.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '-'}
+                            {selectedPeriod === period.id ? `-₱${totalDeductions.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '-'}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-bold text-primary">
-                            {selectedPeriod === period.id ? `$${totalNetPay.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '-'}
+                            {selectedPeriod === period.id ? `₱${totalNetPay.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '-'}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-center text-sm">
                             <div className="flex items-center justify-center gap-2">
@@ -1122,7 +1151,7 @@ export const PayrollReview: React.FC = () => {
                 <div className="space-y-2">
                   <div className="flex justify-between">
                     <span className="text-textSecondary">Monthly Salary:</span>
-                    <span className="font-medium">${(selectedPayroll.monthly_salary || 0).toLocaleString()}</span>
+                    <span className="font-medium">₱{(selectedPayroll.monthly_salary || 0).toLocaleString()}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-textSecondary">Total Work Hours:</span>
@@ -1136,7 +1165,7 @@ export const PayrollReview: React.FC = () => {
                 <div className="space-y-2">
                   <div className="flex justify-between">
                     <span className="text-textSecondary">Gross Pay:</span>
-                    <span className="font-medium text-lg">${selectedPayroll.gross_pay.toLocaleString()}</span>
+                    <span className="font-medium text-lg">₱{selectedPayroll.gross_pay.toLocaleString()}</span>
                   </div>
                 </div>
               </div>
@@ -1160,12 +1189,12 @@ export const PayrollReview: React.FC = () => {
                         <span className="font-medium text-textPrimary">{benefit.benefit_name}</span>
                         <span className="text-sm text-textSecondary ml-2">({benefit.benefit_category})</span>
                       </div>
-                      <span className="font-semibold text-green-600">+${Number(benefit.benefit_amount).toLocaleString()}</span>
+                      <span className="font-semibold text-green-600">+₱{Number(benefit.benefit_amount).toLocaleString()}</span>
                     </div>
                   ))}
                   <div className="flex justify-between items-center pt-2 border-t border-green-200">
                     <span className="font-semibold text-textPrimary">Total Benefits:</span>
-                    <span className="font-bold text-green-600 text-lg">+${selectedPayroll.total_benefits.toLocaleString()}</span>
+                    <span className="font-bold text-green-600 text-lg">+₱{selectedPayroll.total_benefits.toLocaleString()}</span>
                   </div>
                 </div>
               ) : (
@@ -1193,12 +1222,12 @@ export const PayrollReview: React.FC = () => {
                         <span className="font-medium text-textPrimary">{deduction.deduction_name}</span>
                         <span className="text-sm text-textSecondary ml-2">({deduction.deduction_category})</span>
                       </div>
-                      <span className="font-semibold text-red-600">-${Number(deduction.deduction_amount).toLocaleString()}</span>
+                      <span className="font-semibold text-red-600">-₱{Number(deduction.deduction_amount).toLocaleString()}</span>
                     </div>
                   ))}
                   <div className="flex justify-between items-center pt-2 border-t border-red-200">
                     <span className="font-semibold text-textPrimary">Total Deductions:</span>
-                    <span className="font-bold text-red-600 text-lg">-${selectedPayroll.total_deductions.toLocaleString()}</span>
+                    <span className="font-bold text-red-600 text-lg">-₱{selectedPayroll.total_deductions.toLocaleString()}</span>
                   </div>
                 </div>
               ) : (
@@ -1212,7 +1241,7 @@ export const PayrollReview: React.FC = () => {
             <div className="p-6 bg-gray-50">
               <div className="flex justify-between items-center">
                 <span className="text-xl font-semibold text-textPrimary">Net Pay:</span>
-                <span className="text-3xl font-bold text-primary">${selectedPayroll.net_pay.toLocaleString()}</span>
+                <span className="text-3xl font-bold text-primary">₱{selectedPayroll.net_pay.toLocaleString()}</span>
               </div>
               <div className="mt-4 text-sm text-textSecondary">
                 <p>Payment will be processed according to company policy.</p>

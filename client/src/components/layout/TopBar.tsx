@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
-  Bell, 
   User, 
   LogOut, 
-  Settings, 
   ChevronDown 
 } from 'lucide-react';
 import { useAuthStore } from '../../store/auth';
+import { NotificationBell } from '../ui/NotificationBell';
 
 export const TopBar: React.FC = () => {
   const { user, logout } = useAuthStore();
@@ -26,9 +25,14 @@ export const TopBar: React.FC = () => {
   const handleProfileClick = () => {
     if (user?.role === 'employee') {
       navigate('/employee/profile');
-    } else {
-      // For HR and Department Heads, profile management might be different
-      navigate('/profile');
+    } else if (user?.role === 'hr') {
+      // For now, redirect HR to employee profile page
+      // TODO: Create dedicated HR profile page
+      navigate('/employee/profile');
+    } else if (user?.role === 'department_head') {
+      // For now, redirect Department Head to employee profile page
+      // TODO: Create dedicated Department Head profile page
+      navigate('/employee/profile');
     }
   };
 
@@ -43,9 +47,7 @@ export const TopBar: React.FC = () => {
         
         <div className="flex items-center space-x-4">
           {/* Notifications */}
-          <button className="p-2 text-textSecondary hover:text-textPrimary hover:bg-gray-100 rounded-md transition-colors">
-            <Bell className="h-5 w-5" />
-          </button>
+          <NotificationBell />
           
           {/* User Menu */}
           <div className="relative">
@@ -71,17 +73,6 @@ export const TopBar: React.FC = () => {
                 >
                   <User className="mr-3 h-4 w-4" />
                   Profile
-                </button>
-                
-                <button
-                  onClick={() => {
-                    // Navigate to settings
-                    setShowUserMenu(false);
-                  }}
-                  className="flex items-center w-full px-4 py-2 text-sm text-textSecondary hover:bg-gray-100 hover:text-textPrimary transition-colors"
-                >
-                  <Settings className="mr-3 h-4 w-4" />
-                  Settings
                 </button>
                 
                 <hr className="my-1" />

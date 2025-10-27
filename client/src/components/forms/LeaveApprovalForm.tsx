@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -31,6 +31,8 @@ export const LeaveApprovalForm: React.FC<LeaveApprovalFormProps> = ({
   onCancel,
   isLoading = false,
 }) => {
+  const [isActionInProgress, setIsActionInProgress] = useState(false);
+  
   const {
     register,
     handleSubmit,
@@ -44,12 +46,53 @@ export const LeaveApprovalForm: React.FC<LeaveApprovalFormProps> = ({
   });
 
   const handleApprove = (data: ApprovalFormData) => {
-    onSubmit({ ...data, action: 'approve' });
+    if (isActionInProgress || isLoading) {
+      console.log('Action already in progress, ignoring duplicate call');
+      return;
+    }
+    setIsActionInProgress(true);
+    // Only send comments to backend API
+    onSubmit({ comments: data.comments });
   };
 
   const handleDeny = (data: ApprovalFormData) => {
-    onDeny({ ...data, action: 'deny' });
+    if (isActionInProgress || isLoading) {
+      console.log('Action already in progress, ignoring duplicate call');
+      return;
+    }
+    setIsActionInProgress(true);
+    // Only send comments to backend API
+    onDeny({ comments: data.comments });
   };
+
+  // Prevent form submission on button click
+  const handleButtonClick = (action: 'approve' | 'deny', e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    if (isActionInProgress || isLoading) {
+      console.log('Action already in progress, ignoring duplicate call');
+      return;
+    }
+    
+    // Get form data manually - only send comments for backend API
+    const formData = {
+      comments: (document.querySelector('textarea[name="comments"]') as HTMLTextAreaElement)?.value || ''
+    };
+    
+    if (action === 'approve') {
+      handleApprove(formData);
+    } else {
+      handleDeny(formData);
+    }
+  };
+
+  // Reset action state when loading changes or form is closed
+  useEffect(() => {
+    if (!isLoading) {
+      setIsActionInProgress(false);
+    }
+  }, [isLoading]);
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
@@ -118,8 +161,8 @@ export const LeaveApprovalForm: React.FC<LeaveApprovalFormProps> = ({
             <div className="flex items-center gap-3 pt-4">
               <Button
                 type="button"
-                onClick={handleSubmit(handleApprove)}
-                isLoading={isLoading}
+                onClick={(e) => handleButtonClick('approve', e)}
+                isLoading={isLoading || isActionInProgress}
                 className="flex-1 bg-green-600 hover:bg-green-700"
               >
                 <CheckCircle className="h-4 w-4 mr-2" />
@@ -127,8 +170,8 @@ export const LeaveApprovalForm: React.FC<LeaveApprovalFormProps> = ({
               </Button>
               <Button
                 type="button"
-                onClick={handleSubmit(handleDeny)}
-                isLoading={isLoading}
+                onClick={(e) => handleButtonClick('deny', e)}
+                isLoading={isLoading || isActionInProgress}
                 variant="danger"
                 className="flex-1"
               >
@@ -150,8 +193,8 @@ export const LeaveApprovalForm: React.FC<LeaveApprovalFormProps> = ({
             <div className="flex items-center gap-3 pt-4">
               <Button
                 type="button"
-                onClick={handleSubmit(handleApprove)}
-                isLoading={isLoading}
+                onClick={(e) => handleButtonClick('approve', e)}
+                isLoading={isLoading || isActionInProgress}
                 className="flex-1 bg-green-600 hover:bg-green-700"
               >
                 <CheckCircle className="h-4 w-4 mr-2" />
@@ -159,8 +202,8 @@ export const LeaveApprovalForm: React.FC<LeaveApprovalFormProps> = ({
               </Button>
               <Button
                 type="button"
-                onClick={handleSubmit(handleDeny)}
-                isLoading={isLoading}
+                onClick={(e) => handleButtonClick('deny', e)}
+                isLoading={isLoading || isActionInProgress}
                 variant="danger"
                 className="flex-1"
               >
