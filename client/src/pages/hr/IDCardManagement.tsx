@@ -11,6 +11,27 @@ import { ConfirmationModal } from '../../components/ui/ConfirmationModal';
 import { api } from '../../services/api';
 import type { Employee, Department, IDCard } from '../../types';
 
+// ID Card Configuration - Centralized settings
+const ID_CARD_CONFIG = {
+  canvas: {
+    width: 340,
+    height: 220,
+  },
+  layout: {
+    leftSectionWidth: 0.6, // 60% of canvas width
+    rightSectionWidth: 0.4, // 40% of canvas width
+  },
+  qrCode: {
+    // Both canvas and preview use the same size for consistency
+    size: 126, // pixels - same size for both canvas and preview
+    iconSize: 32, // pixels - placeholder icon size
+  },
+  text: {
+    leftMargin: 52, // 20px base + 16px padding + 16px margin (ml-4 = 16px)
+    topMargin: 40,
+  }
+};
+
 export const IDCardManagement: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDepartment, setSelectedDepartment] = useState<string>('');
@@ -207,35 +228,71 @@ export const IDCardManagement: React.FC = () => {
       
       // Create canvas for portrait ID card
       const canvas = document.createElement('canvas');
-      canvas.width = 340;
-      canvas.height = 220;
+      canvas.width = ID_CARD_CONFIG.canvas.width;
+      canvas.height = ID_CARD_CONFIG.canvas.height;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       
-      // Background
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      // Load background image
+      const backgroundImage = new Image();
+      await new Promise((resolve, reject) => {
+        backgroundImage.onload = resolve;
+        backgroundImage.onerror = reject;
+        backgroundImage.src = '/src/assets/pvc_bg_id.png';
+      });
       
-      // Border
-      ctx.strokeStyle = '#000000';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(3, 3, canvas.width - 6, canvas.height - 6);
+      // Draw background image with contain sizing to preserve aspect ratio
+      const bgAspectRatio = backgroundImage.width / backgroundImage.height;
+      const canvasAspectRatio = canvas.width / canvas.height;
       
-      // Left section - Employee information
-      const leftMargin = 20;
-      const topMargin = 40;
-      const leftWidth = canvas.width * 0.6;
+      let bgWidth, bgHeight, bgX, bgY;
       
-      // Employee information
+      if (bgAspectRatio > canvasAspectRatio) {
+        // Background is wider, fit to height
+        bgHeight = canvas.height;
+        bgWidth = bgHeight * bgAspectRatio;
+        bgX = (canvas.width - bgWidth) / 2;
+        bgY = 0;
+      } else {
+        // Background is taller, fit to width
+        bgWidth = canvas.width;
+        bgHeight = bgWidth / bgAspectRatio;
+        bgX = 0;
+        bgY = (canvas.height - bgHeight) / 2;
+      }
+      
+      ctx.drawImage(backgroundImage, bgX, bgY, bgWidth, bgHeight);
+      
+      // Left section - Employee information (matching preview layout)
+      const leftWidth = canvas.width * ID_CARD_CONFIG.layout.leftSectionWidth;
+      const leftMargin = 20; // Base margin (p-4 = 16px + some padding)
+      const topMargin = canvas.height / 2 - 40; // Center vertically like preview (adjusted for text height)
+      
+      // Employee information with better styling for visibility
       ctx.fillStyle = '#000000';
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 1;
       ctx.font = 'bold 16px Arial';
       ctx.textAlign = 'left';
-      ctx.fillText(idCard.full_name || employee.full_name, leftMargin, topMargin);
+      
+      // Add text shadow for better visibility
+      ctx.shadowColor = 'rgba(255, 255, 255, 0.8)';
+      ctx.shadowBlur = 2;
+      ctx.shadowOffsetX = 1;
+      ctx.shadowOffsetY = 1;
+      
+      ctx.fillText((idCard.full_name || employee.full_name).toUpperCase(), leftMargin, topMargin);
       
       ctx.font = '12px Arial';
       ctx.fillText(`Position: ${idCard.position || employee.position}`, leftMargin, topMargin + 25);
       ctx.fillText(`Department: ${idCard.department_name || getDepartmentName(employee.department_id)}`, leftMargin, topMargin + 45);
       ctx.fillText(`ID: ${idCard.employee_id || employee.employee_id}`, leftMargin, topMargin + 65);
+      
+      // Reset shadow
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
       
       // Right section - QR Code (centered vertically on the right)
       const rightStartX = leftWidth;
@@ -251,7 +308,7 @@ export const IDCardManagement: React.FC = () => {
       });
       
       // Draw QR code (centered on the right side)
-      const qrSize = 80;
+      const qrSize = ID_CARD_CONFIG.qrCode.size;
       ctx.drawImage(qrImage, rightCenterX - qrSize / 2, centerY - qrSize / 2, qrSize, qrSize);
       
       // Download
@@ -286,7 +343,13 @@ export const IDCardManagement: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <>
+      <style>{`
+        .text-shadow {
+          text-shadow: 1px 1px 2px rgba(255, 255, 255, 0.8);
+        }
+      `}</style>
+      <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -511,38 +574,53 @@ export const IDCardManagement: React.FC = () => {
               </button>
             </div>
             
-            {/* Portrait ID Card Preview */}
-            <div className="border-2 border-gray-800 rounded overflow-hidden mb-4 w-full max-w-sm mx-auto" style={{ aspectRatio: '340/220' }}>
-              <div className="flex h-full bg-white">
+            {/* Portrait ID Card Preview with PVC Background */}
+            <div className="rounded overflow-hidden mb-4 w-full max-w-sm mx-auto" style={{ aspectRatio: `${ID_CARD_CONFIG.canvas.width}/${ID_CARD_CONFIG.canvas.height}` }}>
+              <div className="relative h-full w-full" style={{ backgroundImage: 'url(/src/assets/pvc_bg_id.png)', backgroundSize: 'contain', backgroundRepeat: 'no-repeat', backgroundPosition: 'center' }}>
                 {/* Left Section - Employee Info */}
-                <div className="w-[60%] p-4 flex items-center">
-                  <div>
-                    <h3 className="text-base font-bold text-textPrimary mb-2">
-                      {previewCard.full_name || 'Employee Name'}
+                <div className={`absolute left-0 top-0 w-[${ID_CARD_CONFIG.layout.leftSectionWidth * 100}%] h-full p-4 flex items-center`}>
+                  <div className="text-black drop-shadow-lg ml-4">
+                    <h3 className="text-base font-bold mb-2 text-shadow">
+                      {(previewCard.full_name || 'Employee Name').toUpperCase()}
                     </h3>
-                    <p className="text-xs text-textSecondary mb-1">
+                    <p className="text-xs mb-1 text-shadow">
                       Position: {previewCard.position || 'Position'}
                     </p>
-                    <p className="text-xs text-textSecondary mb-1">
+                    <p className="text-xs mb-1 text-shadow">
                       Department: {previewCard.department_name || 'Department'}
                     </p>
-                    <p className="text-xs text-textSecondary">
+                    <p className="text-xs text-shadow">
                       ID: {previewCard.employee_id || 'N/A'}
                     </p>
                   </div>
                 </div>
                 
                 {/* Right Section - QR Code */}
-                <div className="w-[40%] flex items-center justify-center">
+                <div className={`absolute right-0 top-0 w-[${ID_CARD_CONFIG.layout.rightSectionWidth * 100}%] h-full flex items-center justify-center`}>
                   {qrCodeImage ? (
                     <img 
                       src={qrCodeImage} 
                       alt="QR Code" 
-                      className="w-20 h-20"
+                      style={{ 
+                        width: `${ID_CARD_CONFIG.qrCode.size}px`, 
+                        height: `${ID_CARD_CONFIG.qrCode.size}px` 
+                      }}
                     />
                   ) : (
-                    <div className="w-20 h-20 bg-gray-100 border border-gray-300 rounded flex items-center justify-center">
-                      <QrCode className="h-10 w-10 text-gray-400" />
+                    <div 
+                      className="flex items-center justify-center"
+                      style={{ 
+                        width: `${ID_CARD_CONFIG.qrCode.size}px`, 
+                        height: `${ID_CARD_CONFIG.qrCode.size}px` 
+                      }}
+                    >
+                      <QrCode 
+                        className="text-gray-400"
+                        style={{ 
+                          width: `${ID_CARD_CONFIG.qrCode.iconSize}px`, 
+                          height: `${ID_CARD_CONFIG.qrCode.iconSize}px` 
+                        }}
+                      />
                     </div>
                   )}
                 </div>
@@ -588,6 +666,7 @@ export const IDCardManagement: React.FC = () => {
         variant="warning"
         isLoading={deactivateMutation.isPending}
       />
-    </div>
+      </div>
+    </>
   );
 };
