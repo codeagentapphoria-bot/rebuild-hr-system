@@ -36,7 +36,7 @@ export class UserService {
           success: false,
           error: {
             code: 'USER_NOT_FOUND',
-            message: 'Invalid email or password'
+            message: 'This email address is not registered in our system'
           },
           message: 'Authentication failed',
           timestamp: new Date().toISOString()
@@ -56,7 +56,7 @@ export class UserService {
           success: false,
           error: {
             code: 'INVALID_PASSWORD',
-            message: 'Invalid email or password'
+            message: 'Incorrect password'
           },
           message: 'Authentication failed',
           timestamp: new Date().toISOString()

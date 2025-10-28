@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { X } from 'lucide-react';
 
 import { Button } from '../ui/Button';
+import { Alert } from '../ui/Alert';
 import { Input } from '../ui/Input';
 import type { Employee, LeaveType, LeaveRequest } from '../../types';
 
@@ -28,6 +29,7 @@ interface LeaveRequestFormProps {
   onCancel: () => void;
   isLoading?: boolean;
   isEmployeeSelfService?: boolean; // New prop to indicate if this is employee self-service
+  submitError?: string | null;
 }
 
 export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
@@ -39,6 +41,7 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
   onCancel,
   isLoading = false,
   isEmployeeSelfService = false,
+  submitError,
 }) => {
   const {
     register,
@@ -131,6 +134,11 @@ export const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          {submitError && (
+            <Alert variant="error" title="Submission Failed">
+              {submitError}
+            </Alert>
+          )}
           {!isEmployeeSelfService && (
             <div>
               <label className="block text-sm font-medium text-textPrimary mb-1">

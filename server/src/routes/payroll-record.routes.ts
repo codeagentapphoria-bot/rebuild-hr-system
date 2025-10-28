@@ -159,4 +159,15 @@ router.get(
   payrollRecordController.getPayrollDeductions.bind(payrollRecordController)
 );
 
+/**
+ * @route GET /api/payroll/records/:recordId/leave-summary
+ * @desc Get leave summary (total leave days and breakdown) for a payroll record
+ * @access HR, Department Head, Employee (own records only)
+ */
+router.get(
+  '/:recordId/leave-summary',
+  jwtAuthMiddleware.requireRole(['hr', 'department_head', 'employee']),
+  payrollRecordController.getPayrollLeaveSummary.bind(payrollRecordController)
+);
+
 export default router;

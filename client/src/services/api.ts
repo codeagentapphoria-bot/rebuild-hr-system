@@ -16,7 +16,7 @@ const apiClient: AxiosInstance = axios.create({
 // Request interceptor to add auth token
 apiClient.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('auth_token');
+    const token = localStorage.getItem('auth_token') || sessionStorage.getItem('auth_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -34,10 +34,15 @@ apiClient.interceptors.response.use(
   },
   (error) => {
     if (error.response?.status === 401) {
-      // Only logout for authentication-related 401s, not for missing permissions
       const errorCode = error.response?.data?.error?.code;
-      console.log('401 Error - Code:', errorCode, 'URL:', error.config?.url);
+      const url = error.config?.url;
       
+      // Don't logout for login endpoint errors - let them be handled by the login component
+      if (url?.includes('/auth/login')) {
+        return Promise.reject(error);
+      }
+      
+      // Only logout for authentication-related 401s, not for missing permissions
       if (errorCode === 'UNAUTHORIZED' || errorCode === 'TOKEN_EXPIRED' || errorCode === 'INVALID_TOKEN') {
         console.log('Logging out due to authentication error');
         localStorage.removeItem('auth_token');
@@ -193,7 +198,7 @@ export const api = {
     deleteType: (id: string) => apiClient.delete(`/deduction-types/${id}`),
     getAllAssignments: () => apiClient.get('/employee-deductions'),
     getEmployeeDeductions: (userId: string) =>
-      apiClient.get(`/employee-deductions?user_id=${userId}`),
+      apiClient.get(`/employee-deductions/user/${userId}`),
     assignDeduction: (data: any) => apiClient.post('/employee-deductions', data),
     updateAssignment: (id: string, data: any) => apiClient.put(`/employee-deductions/${id}`, data),
     removeDeduction: (id: string) => apiClient.delete(`/employee-deductions/${id}`), // Soft delete
@@ -240,6 +245,7 @@ export const api = {
     getRecordDeductions: (recordId: string) => apiClient.get(`/payroll/records/${recordId}/deductions`),
     getPayrollBenefits: (recordId: string) => apiClient.get(`/payroll/records/${recordId}/benefits`),
     getPayrollDeductions: (recordId: string) => apiClient.get(`/payroll/records/${recordId}/deductions`),
+    getLeaveSummary: (recordId: string) => apiClient.get(`/payroll/records/${recordId}/leave-summary`),
   },
 
   // Reports endpoints

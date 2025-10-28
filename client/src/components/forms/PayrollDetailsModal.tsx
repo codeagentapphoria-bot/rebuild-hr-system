@@ -79,213 +79,100 @@ export const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
     return `${Number(hours).toFixed(1)} hrs`;
   };
 
-  // Generate paystub HTML content
-  const generatePaystubHTML = (record: any, benefits: any[], deductions: any[]) => {
+  // Generate paystub HTML content (standardized layout with leave summary)
+  const generatePaystubHTML = (record: any, benefits: any[], deductions: any[], leaveSummary?: any) => {
     return `
       <!DOCTYPE html>
       <html>
         <head>
           <style>
             * { margin: 0; padding: 0; box-sizing: border-box; }
-            body { 
-              font-family: Arial, sans-serif; 
-              padding: 10px; 
-              color: #000;
-              max-width: 800px;
-              margin: 0 auto;
-            }
-            .header { 
-              text-align: center; 
-              margin-bottom: 15px;
-              padding-bottom: 10px;
-              border-bottom: 3px solid #000;
-            }
-            .header h1 { 
-              color: #000; 
-              font-size: 20px;
-              margin-bottom: 5px;
-            }
-            .header h2 { 
-              color: #000; 
-              font-size: 18px;
-              margin-bottom: 8px;
-            }
-            .header p { 
-              color: #000; 
-              font-size: 11px;
-            }
-            .employee-info {
-              background: #f9fafb;
-              padding: 10px;
-              border-radius: 3px;
-              margin-bottom: 15px;
-              border-left: 4px solid #000;
-            }
-            .employee-info h3 {
-              font-size: 13px;
-              color: #000;
-              margin-bottom: 8px;
-            }
-            .employee-info .info-row {
-              display: flex;
-              gap: 20px;
-              margin-bottom: 3px;
-            }
-            .employee-info .info-row span:first-child {
-              font-weight: 600;
-              min-width: 100px;
-            }
-            .section {
-              margin-bottom: 15px;
-            }
-            .section h3 {
-              background: #000;
-              color: white;
-              padding: 6px 10px;
-              font-size: 12px;
-              margin-bottom: 8px;
-              border-radius: 2px;
-            }
-            .section-content {
-              padding: 8px;
-              background: #f9fafb;
-            }
-            .section-content .info-row {
-              display: flex;
-              justify-content: space-between;
-              padding: 4px 0;
-              border-bottom: 1px solid #ccc;
-            }
-            .section-content .info-row:last-child {
-              border-bottom: none;
-            }
-            .amount {
-              font-weight: 600;
-              text-align: right;
-            }
-            .net-pay-section {
-              background: #fff;
-              padding: 10px;
-              border: 2px solid #000;
-              text-align: center;
-              margin: 15px 0;
-            }
-            .net-pay-section h3 {
-              background: #000;
-              color: white;
-              padding: 8px;
-              margin: -10px -10px 8px -10px;
-            }
-            .net-pay-amount {
-              font-size: 24px;
-              font-weight: bold;
-              color: #000;
-            }
-            .footer {
-              margin-top: 20px;
-              padding-top: 8px;
-              border-top: 1px solid #ccc;
-              text-align: center;
-              color: #000;
-              font-size: 9px;
-            }
+            body { font-family: Arial, sans-serif; padding: 24px 20px; max-width: 800px; margin: 0 auto; color: #111827; }
+            .header { text-align: center; margin-bottom: 12px; }
+            .header h1 { font-size: 18px; margin-bottom: 4px; }
+            .header h2 { font-size: 14px; margin-bottom: 2px; }
+            .sub { color: #6b7280; font-size: 12px; }
+            .card { border: 1px solid #e5e7eb; border-radius: 6px; }
+            .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+            .row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 12px; }
+            .label { color: #6b7280; }
+            .val { font-weight: 600; }
+            .section-title { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+            .section { margin-top: 12px; }
+            .p4 { padding: 12px; }
+            .col { display: flex; flex-direction: column; gap: 6px; }
+            .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
           </style>
         </head>
         <body>
           <div class="header">
-            <h1>TITO HR MANAGEMENT SYSTEM</h1>
-            <h2>PAYSTUB</h2>
-            <p>${record.period_name || 'N/A'}</p>
+            <h1>TITO HR Management</h1>
+            <h2>Paystub</h2>
+            <div class="sub">${record.period_name || 'N/A'}</div>
           </div>
 
-          <div class="employee-info">
-            <h3>Employee Information</h3>
-            <div class="info-row">
-              <span>Name:</span>
-              <span>${record.employee_name || 'N/A'}</span>
-            </div>
-            <div class="info-row">
-              <span>Employee ID:</span>
-              <span>${record.employee_id_number || 'N/A'}</span>
-            </div>
-            <div class="info-row">
-              <span>Department:</span>
-              <span>${record.department_name || 'N/A'}</span>
+          <div class="card p4">
+            <div class="grid">
+              <div><div class="label">Employee</div><div class="val">${record.employee_name || 'N/A'}</div></div>
+              <div><div class="label">Employee ID</div><div class="val">${record.employee_id_number || record.employee_id || 'N/A'}</div></div>
+              <div><div class="label">Department</div><div class="val">${record.department_name || 'N/A'}</div></div>
+              <div><div class="label">Pay Date</div><div class="val">${new Date().toLocaleDateString()}</div></div>
             </div>
           </div>
 
           <div class="section">
-            <h3>Salary Details</h3>
-            <div class="section-content">
-              <div class="info-row">
-                <span>Monthly Salary:</span>
-                <span class="amount">₱${Number(record.monthly_salary || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-              </div>
-              <div class="info-row">
-                <span>Total Work Hours:</span>
-                <span class="amount">${Number(record.total_worked_hours || 0).toFixed(2)} hours</span>
-              </div>
-              <div class="info-row">
-                <span>Overtime Hours:</span>
-                <span class="amount">${Number(record.total_overtime_hours || 0).toFixed(2)} hours</span>
-              </div>
-              <div class="info-row">
-                <span>Gross Pay:</span>
-                <span class="amount">₱${Number(record.gross_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-              </div>
+            <div class="section-title">Salary Details</div>
+            <div class="card p4">
+              <div class="row"><span>Monthly Salary</span><span class="val">₱${Number(record.monthly_salary || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+              <div class="row"><span>Total Work Hours</span><span class="val">${Number(record.total_worked_hours || 0).toFixed(2)} hrs</span></div>
+              <div class="row"><span>Overtime Hours</span><span class="val">${Number(record.total_overtime_hours || 0).toFixed(2)} hrs</span></div>
+              <div class="row"><span>Gross Pay</span><span class="val">₱${Number(record.gross_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
             </div>
           </div>
 
-          <div class="section">
-            <h3>Benefits Breakdown</h3>
-            <div class="section-content">
-              ${benefits.length > 0 ? benefits.map((benefit: any) => {
-                const name = benefit.benefit_name || benefit.name || 'Benefit';
-                const amount = Number(benefit.benefit_amount || benefit.amount || 0);
-                return `
-                  <div class="info-row">
-                    <span>${name}:</span>
-                    <span class="amount">+₱${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                  </div>
-                `;
-              }).join('') : '<div class="info-row"><span>No benefits</span></div>'}
-              <div class="info-row" style="border-top: 2px solid #000; margin-top: 10px; padding-top: 10px; font-weight: bold;">
-                <span>Total Benefits:</span>
-                <span class="amount">+₱${Number(record.total_benefits || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          <div class="two-col section">
+            <div>
+              <div class="section-title">Benefits</div>
+              <div class="card p4 col">
+                ${benefits && benefits.length > 0 ? benefits.map((benefit: any) => {
+                  const name = benefit.benefit_name || benefit.name || benefit.benefit_type_name || 'Benefit';
+                  const amount = Number(benefit.benefit_amount || benefit.amount || 0);
+                  return `<div class=\"row\"><span>${name}</span><span class=\"val\">+₱${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>`;
+                }).join('') : `<div class=\"label\">No benefits</div>`}
+                <div class="row" style="border-top:1px solid #e5e7eb; padding-top:8px;"><span>Total Benefits</span><span class="val">+₱${Number(record.total_benefits || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+              </div>
+            </div>
+            <div>
+              <div class="section-title">Deductions</div>
+              <div class="card p4 col">
+                ${deductions && deductions.length > 0 ? deductions.map((deduction: any) => {
+                  const name = deduction.deduction_name || deduction.name || deduction.deduction_type_name || 'Deduction';
+                  const amount = Number(deduction.deduction_amount || deduction.amount || deduction.monthly_deduction || 0);
+                  return `<div class=\"row\"><span>${name}</span><span class=\"val\">-₱${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>`;
+                }).join('') : `<div class=\"label\">No deductions</div>`}
+                <div class="row" style="border-top:1px solid #e5e7eb; padding-top:8px;"><span>Total Deductions</span><span class="val">-₱${Number(record.total_deductions || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
               </div>
             </div>
           </div>
 
           <div class="section">
-            <h3>Deductions Breakdown</h3>
-            <div class="section-content">
-              ${deductions.length > 0 ? deductions.map((deduction: any) => {
-                const name = deduction.deduction_name || deduction.name || 'Deduction';
-                const amount = Number(deduction.deduction_amount || deduction.amount || 0);
-                return `
-                  <div class="info-row">
-                    <span>${name}:</span>
-                    <span class="amount">-₱${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                  </div>
-                `;
-              }).join('') : '<div class="info-row"><span>No deductions</span></div>'}
-              <div class="info-row" style="border-top: 2px solid #000; margin-top: 10px; padding-top: 10px; font-weight: bold;">
-                <span>Total Deductions:</span>
-                <span class="amount">-₱${Number(record.total_deductions || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-              </div>
+            <div class="section-title">Summary</div>
+            <div class="card p4">
+              <div class="row"><span>Gross Pay</span><span class="val">₱${Number(record.gross_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+              <div class="row"><span>Benefits</span><span class="val">+₱${Number(record.total_benefits || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+              <div class="row"><span>Deductions</span><span class="val">-₱${Number(record.total_deductions || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+              <div class="row"><span>Net Pay</span><span class="val">₱${Number(record.net_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+              ${leaveSummary ? `
+                <div style=\"border-top:1px solid #e5e7eb; margin-top:8px; padding-top:8px;\">
+                  <div class=\"row\"><span class=\"label\">Total Leave Days (this period)</span><span class=\"val\">${leaveSummary.total_leave_days || 0}</span></div>
+                  ${Array.isArray(leaveSummary.breakdown) && leaveSummary.breakdown.length > 0 ? `
+                    <div class=\"col\">${leaveSummary.breakdown.map((it: any) => `<div class=\"row\"><span class=\"label\">${it.leave_type_name}</span><span class=\"val\">${it.days} day${it.days === 1 ? '' : 's'}</span></div>`).join('')}</div>
+                  ` : ''}
+                </div>` : ''}
             </div>
           </div>
 
-          <div class="net-pay-section">
-            <h3>Final Calculation</h3>
-            <div class="net-pay-amount">₱${Number(record.net_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-            <p style="margin-top: 10px; color: #000;">Net Pay</p>
-          </div>
-
-          <div class="footer">
-            <p>Generated on: ${new Date().toLocaleString()}</p>
-            <p>This is a computer-generated document. No signature is required.</p>
-          </div>
+          <div class="sub" style="text-align:center; margin-top: 14px;">Generated on: ${new Date().toLocaleString()}</div>
         </body>
       </html>
     `;
@@ -307,17 +194,28 @@ export const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
         let firstPage = true;
 
         for (const record of deptRecords) {
-          // Fetch benefits and deductions for this record
-          const [benefitsRes, deductionsRes] = await Promise.all([
+          // Fetch benefits, deductions, and leave summary for this record
+          const [benefitsRes, deductionsRes, leaveRes] = await Promise.all([
             api.payroll.getPayrollBenefits(record.id),
-            api.payroll.getPayrollDeductions(record.id)
+            api.payroll.getPayrollDeductions(record.id),
+            api.payroll.getLeaveSummary(record.id)
           ]);
 
           const benefits = benefitsRes.data?.data || [];
-          const deductions = deductionsRes.data?.data || [];
+          let deductions = deductionsRes.data?.data || [];
+          // Fallback: if no per-record deductions but total_deductions > 0, fetch employee active deductions
+          if ((!deductions || deductions.length === 0) && Number(record.total_deductions || 0) > 0 && record.user_id) {
+            try {
+              const fallback = await api.deductions.getEmployeeDeductions(record.user_id);
+              deductions = fallback?.data?.data || fallback?.data || [];
+            } catch (_) {
+              // ignore
+            }
+          }
+          const leaveSummary = leaveRes.data?.data || null;
 
-          // Generate paystub HTML
-          const paystubHtml = generatePaystubHTML(record, benefits, deductions);
+          // Generate paystub HTML (standardized)
+          const paystubHtml = generatePaystubHTML(record, benefits, deductions, leaveSummary);
 
           // Convert HTML to image
           const tempDiv = document.createElement('div');

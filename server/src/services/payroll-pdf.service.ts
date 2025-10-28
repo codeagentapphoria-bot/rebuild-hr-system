@@ -109,10 +109,30 @@ export class PayrollPDFService {
         [payrollRecordId]
       );
 
+      // Leave summary within the payroll period (to mirror UI)
+      const leaveTotalResult = await query(
+        `SELECT COUNT(*)::int AS total_leave_days
+         FROM attendance_records
+         WHERE user_id = $1 AND date BETWEEN $2 AND $3 AND status = 'on_leave'`,
+        [payrollRecord.user_id, payrollRecord.start_date, payrollRecord.end_date]
+      );
+      const leaveBreakdownResult = await query(
+        `SELECT COALESCE(leave_type_name, 'Leave') AS leave_type_name, COUNT(*)::int AS days
+         FROM attendance_records
+         WHERE user_id = $1 AND date BETWEEN $2 AND $3 AND status = 'on_leave'
+         GROUP BY COALESCE(leave_type_name, 'Leave')
+         ORDER BY leave_type_name`,
+        [payrollRecord.user_id, payrollRecord.start_date, payrollRecord.end_date]
+      );
+
       return {
         ...payrollRecord,
         benefits: benefitsResult.rows,
-        deductions: deductionsResult.rows
+        deductions: deductionsResult.rows,
+        leave_summary: {
+          total_leave_days: leaveTotalResult.rows[0]?.total_leave_days || 0,
+          breakdown: leaveBreakdownResult.rows || []
+        }
       };
 
     } catch (error) {
@@ -125,66 +145,130 @@ export class PayrollPDFService {
    * Generate paystub content
    */
   private generatePaystubContent(doc: any, payrollRecord: any): void {
+    const formatCurrency = (n: number) => `₱${new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n || 0))}`;
+
     const { employee_name, employee_id, department_name, period_name, start_date, end_date } = payrollRecord;
-    
-    // Header with proper styling
-    doc.fillColor('#1e40af').fontSize(20).text('TITO HR MANAGEMENT SYSTEM', 50, 30, { align: 'center' });
-    doc.fillColor('#1e40af').fontSize(16).text('PAYSTUB', 50, 55, { align: 'center' });
-    doc.fillColor('#374151').fontSize(12).text(`${period_name} (${new Date(start_date).toLocaleDateString()} - ${new Date(end_date).toLocaleDateString()})`, 50, 80, { align: 'center' });
-    
-    // Employee Information
-    doc.fillColor('#1e40af').fontSize(14).text('Employee Information', 50, 120);
+
+    // Header
+    doc.fillColor('#111827').fontSize(18).text('TITO HR Management', 50, 30, { align: 'center' });
+    doc.fillColor('#111827').fontSize(14).text('Paystub', 50, 50, { align: 'center' });
+    doc.fillColor('#6b7280').fontSize(10).text(`${period_name} (${new Date(start_date).toLocaleDateString()} - ${new Date(end_date).toLocaleDateString()})`, 50, 66, { align: 'center' });
+
+    // Employee info block
+    let y = 95;
+    doc.fillColor('#111827').fontSize(12).text('Employee Information', 50, y);
+    y += 16;
     doc.fillColor('#000000').fontSize(10);
-    doc.text(`Name: ${employee_name}`, 50, 140);
-    doc.text(`Employee ID: ${employee_id}`, 50, 155);
-    doc.text(`Department: ${department_name}`, 50, 170);
-    
-    // Pay Period Information
-    doc.fillColor('#1e40af').fontSize(14).text('Pay Period Information', 50, 200);
+    doc.text(`Employee: ${employee_name}`, 50, y);
+    doc.text(`Employee ID: ${employee_id}`, 300, y);
+    y += 14;
+    doc.text(`Department: ${department_name || 'N/A'}`, 50, y);
+    doc.text(`Pay Date: ${new Date().toLocaleDateString()}`, 300, y);
+
+    // Salary details
+    y += 28;
+    doc.fillColor('#111827').fontSize(12).text('Salary Details', 50, y);
+    y += 16;
     doc.fillColor('#000000').fontSize(10);
-    doc.text(`Period: ${period_name}`, 50, 220);
-    doc.text(`Start Date: ${new Date(start_date).toLocaleDateString()}`, 50, 235);
-    doc.text(`End Date: ${new Date(end_date).toLocaleDateString()}`, 50, 250);
-    
-    // Earnings
-    doc.fillColor('#1e40af').fontSize(14).text('Earnings', 50, 280);
+    doc.text(`Monthly Salary`, 50, y, { width: 220 });
+    doc.text(formatCurrency(payrollRecord.monthly_salary), 260, y, { width: 80, align: 'right' });
+    y += 14;
+    doc.text(`Total Work Hours`, 50, y, { width: 220 });
+    doc.text(`${Number(payrollRecord.total_worked_hours || 0).toFixed(2)} hrs`, 260, y, { width: 80, align: 'right' });
+    y += 14;
+    doc.text(`Overtime Hours`, 50, y, { width: 220 });
+    doc.text(`${Number(payrollRecord.total_overtime_hours || 0).toFixed(2)} hrs`, 260, y, { width: 80, align: 'right' });
+    y += 14;
+    doc.text(`Gross Pay`, 50, y, { width: 220 });
+    doc.text(formatCurrency(payrollRecord.gross_pay), 260, y, { width: 80, align: 'right' });
+
+    // Two columns: Benefits (left) and Deductions (right)
+    const colTop = y + 24;
+    const leftX = 50;
+    const rightX = 320;
+    const nameWidth = 160;
+    const amtWidth = 100;
+
+    // Benefits column
+    doc.fillColor('#111827').fontSize(12).text('Benefits', leftX, colTop);
+    let by = colTop + 16;
     doc.fillColor('#000000').fontSize(10);
-    doc.text(`Monthly Salary: $${payrollRecord.monthly_salary.toFixed(2)}`, 50, 300);
-    doc.text(`Hours Worked: ${payrollRecord.total_worked_hours}`, 50, 315);
-    doc.text(`Overtime Hours: ${payrollRecord.total_overtime_hours}`, 50, 330);
-    doc.text(`Gross Pay: $${payrollRecord.gross_pay.toFixed(2)}`, 50, 345);
-    
-    // Benefits
-    if (payrollRecord.benefits && payrollRecord.benefits.length > 0) {
-      doc.fillColor('#1e40af').fontSize(14).text('Benefits', 50, 375);
-      doc.fillColor('#000000').fontSize(10);
-      let yPos = 395;
+    if (Array.isArray(payrollRecord.benefits) && payrollRecord.benefits.length > 0) {
       payrollRecord.benefits.forEach((benefit: any) => {
-        doc.text(`${benefit.benefit_name}: $${benefit.benefit_amount.toFixed(2)}`, 50, yPos);
-        yPos += 15;
+        doc.text(`${benefit.benefit_name}`, leftX, by, { width: nameWidth });
+        doc.text(`+${formatCurrency(benefit.benefit_amount)}`, leftX + nameWidth, by, { width: amtWidth, align: 'right' });
+        by += 14;
       });
-      doc.text(`Total Benefits: $${payrollRecord.total_benefits.toFixed(2)}`, 50, yPos);
+    } else if (Number(payrollRecord.total_benefits || 0) > 0) {
+      doc.text(`Benefits`, leftX, by, { width: nameWidth });
+      doc.text(`+${formatCurrency(payrollRecord.total_benefits)}`, leftX + nameWidth, by, { width: amtWidth, align: 'right' });
+      by += 14;
+    } else {
+      doc.fillColor('#6b7280').text('No benefits', leftX, by);
+      doc.fillColor('#000000');
+      by += 14;
     }
-    
-    // Deductions
-    if (payrollRecord.deductions && payrollRecord.deductions.length > 0) {
-      const deductionsY = payrollRecord.benefits && payrollRecord.benefits.length > 0 ? 450 : 375;
-      doc.fillColor('#1e40af').fontSize(14).text('Deductions', 50, deductionsY);
-      doc.fillColor('#000000').fontSize(10);
-      let yPos = deductionsY + 20;
+    doc.text(`Total Benefits`, leftX, by + 4, { width: nameWidth });
+    doc.text(`+${formatCurrency(payrollRecord.total_benefits)}`, leftX + nameWidth, by + 4, { width: amtWidth, align: 'right' });
+
+    // Deductions column
+    doc.fillColor('#111827').fontSize(12).text('Deductions', rightX, colTop);
+    let dy = colTop + 16;
+    doc.fillColor('#000000').fontSize(10);
+    if (Array.isArray(payrollRecord.deductions) && payrollRecord.deductions.length > 0) {
       payrollRecord.deductions.forEach((deduction: any) => {
-        doc.text(`${deduction.deduction_name}: $${deduction.deduction_amount.toFixed(2)}`, 50, yPos);
-        yPos += 15;
+        doc.text(`${deduction.deduction_name}`, rightX, dy, { width: nameWidth });
+        doc.text(`-${formatCurrency(deduction.deduction_amount)}`, rightX + nameWidth, dy, { width: amtWidth, align: 'right' });
+        dy += 14;
       });
-      doc.text(`Total Deductions: $${payrollRecord.total_deductions.toFixed(2)}`, 50, yPos);
+    } else if (Number(payrollRecord.total_deductions || 0) > 0) {
+      doc.text(`Deductions`, rightX, dy, { width: nameWidth });
+      doc.text(`-${formatCurrency(payrollRecord.total_deductions)}`, rightX + nameWidth, dy, { width: amtWidth, align: 'right' });
+      dy += 14;
+    } else {
+      doc.fillColor('#6b7280').text('No deductions', rightX, dy);
+      doc.fillColor('#000000');
+      dy += 14;
     }
-    
-    // Net Pay
-    const netPayY = payrollRecord.deductions && payrollRecord.deductions.length > 0 ? 500 : 425;
-    doc.fontSize(16).text(`Net Pay: $${payrollRecord.net_pay.toFixed(2)}`, 50, netPayY, { align: 'center' });
-    
+    doc.text(`Total Deductions`, rightX, dy + 4, { width: nameWidth });
+    doc.text(`-${formatCurrency(payrollRecord.total_deductions)}`, rightX + nameWidth, dy + 4, { width: amtWidth, align: 'right' });
+
+    // Move below the lower column
+    y = Math.max(by, dy) + 28;
+
+    // Summary
+    doc.fillColor('#111827').fontSize(12).text('Summary', 50, y);
+    y += 16;
+    doc.fillColor('#000000').fontSize(10);
+    doc.text(`Gross Pay`, 50, y, { width: 220 });
+    doc.text(formatCurrency(payrollRecord.gross_pay), 260, y, { width: 80, align: 'right' });
+    y += 14;
+    doc.text(`Benefits`, 50, y, { width: 220 });
+    doc.text(`+${formatCurrency(payrollRecord.total_benefits)}`, 260, y, { width: 80, align: 'right' });
+    y += 14;
+    doc.text(`Deductions`, 50, y, { width: 220 });
+    doc.text(`-${formatCurrency(payrollRecord.total_deductions)}`, 260, y, { width: 80, align: 'right' });
+    y += 18;
+    doc.fontSize(12).text(`Net Pay`, 50, y, { width: 220 });
+    doc.fontSize(12).text(formatCurrency(payrollRecord.net_pay), 260, y, { width: 80, align: 'right' });
+
+    // Leave summary (optional)
+    if (payrollRecord.leave_summary) {
+      y += 24;
+      doc.fillColor('#111827').fontSize(12).text('Leave Summary (this period)', 50, y);
+      y += 16;
+      doc.fillColor('#000000').fontSize(10).text(`Total Leave Days: ${payrollRecord.leave_summary.total_leave_days}`, 50, y);
+      if (Array.isArray(payrollRecord.leave_summary.breakdown) && payrollRecord.leave_summary.breakdown.length > 0) {
+        y += 14;
+        payrollRecord.leave_summary.breakdown.forEach((item: any) => {
+          doc.text(`${item.leave_type_name}: ${item.days} day${item.days === 1 ? '' : 's'}`, 50, y);
+          y += 12;
+        });
+      }
+    }
+
     // Footer
-    doc.fontSize(8).text('Generated on: ' + new Date().toLocaleString(), 50, 750, { align: 'center' });
+    doc.fillColor('#6b7280').fontSize(8).text('Generated on: ' + new Date().toLocaleString(), 50, 780, { align: 'center' });
   }
 
   /**

@@ -31,8 +31,8 @@ export class OvertimeController {
         throw new CustomError('Missing required fields: date, requested_hours, reason', 400);
       }
 
-      // Validate date format
-      const dateRegex = /^\d{4}-\d{5}-\d{2}$/;
+      // Validate date format (YYYY-MM-DD)
+      const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
       if (!dateRegex.test(date)) {
         throw new CustomError('Date must be in YYYY-MM-DD format', 400);
       }

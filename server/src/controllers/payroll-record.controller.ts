@@ -411,6 +411,62 @@ export class PayrollRecordController {
       });
     }
   }
+
+  /**
+   * Get leave summary for a specific payroll record
+   * Returns total leave days within the payroll period and a simple breakdown by leave type name
+   */
+  async getPayrollLeaveSummary(req: Request, res: Response): Promise<void> {
+    try {
+      const { recordId } = req.params;
+
+      // Find record with user and period
+      const recordResult = await query(
+        `SELECT pr.user_id, pp.start_date, pp.end_date
+         FROM payroll_records pr
+         JOIN payroll_periods pp ON pr.payroll_period_id = pp.id
+         WHERE pr.id = $1`,
+        [recordId]
+      );
+
+      if (recordResult.rows.length === 0) {
+        res.status(404).json({ success: false, message: 'Payroll record not found', timestamp: new Date().toISOString() });
+        return;
+      }
+
+      const { user_id, start_date, end_date } = recordResult.rows[0];
+
+      // Count leave days from attendance records flagged as on_leave within the period
+      const totalResult = await query(
+        `SELECT COUNT(*)::int AS total_leave_days
+         FROM attendance_records
+         WHERE user_id = $1 AND date BETWEEN $2 AND $3 AND status = 'on_leave'`,
+        [user_id, start_date, end_date]
+      );
+
+      const breakdownResult = await query(
+        `SELECT COALESCE(leave_type_name, 'Leave') AS leave_type_name, COUNT(*)::int AS days
+         FROM attendance_records
+         WHERE user_id = $1 AND date BETWEEN $2 AND $3 AND status = 'on_leave'
+         GROUP BY COALESCE(leave_type_name, 'Leave')
+         ORDER BY leave_type_name`,
+        [user_id, start_date, end_date]
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Leave summary retrieved successfully',
+        data: {
+          total_leave_days: totalResult.rows[0]?.total_leave_days || 0,
+          breakdown: breakdownResult.rows || []
+        },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error('Error in getPayrollLeaveSummary:', error);
+      res.status(500).json({ success: false, message: 'Internal server error', timestamp: new Date().toISOString() });
+    }
+  }
 }
 
 // Export controller instance
