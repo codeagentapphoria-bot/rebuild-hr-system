@@ -1,0 +1,2438 @@
+New client connected to database
+Client acquired from pool
+Client acquired from pool
+New client connected to database
+Client acquired from pool
+New client connected to database
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+Client acquired from pool
+{
+  "users": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "email",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "password_hash",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "full_name",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "position",
+        "data_type": "character varying",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "role",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "department_id",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "employee_id",
+        "data_type": "character varying",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "monthly_salary",
+        "data_type": "numeric",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "is_active",
+        "data_type": "boolean",
+        "is_nullable": "YES",
+        "column_default": "true"
+      },
+      {
+        "column_name": "email_verified",
+        "data_type": "boolean",
+        "is_nullable": "YES",
+        "column_default": "false"
+      },
+      {
+        "column_name": "password_reset_token",
+        "data_type": "character varying",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "password_reset_expires",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "setup_token",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "setup_token_expires",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "updated_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "gender",
+        "data_type": "character varying",
+        "is_nullable": "YES",
+        "column_default": null
+      }
+    ],
+    "checks": [
+      {
+        "conname": "users_role_check",
+        "def": "CHECK (((role)::text = ANY ((ARRAY['hr'::character varying, 'department_head'::character varying, 'employee'::character varying])::text[])))"
+      },
+      {
+        "conname": "users_check",
+        "def": "CHECK ((((role)::text = 'employee'::text) OR (employee_id IS NULL)))"
+      },
+      {
+        "conname": "users_check1",
+        "def": "CHECK ((((role)::text = 'employee'::text) OR (monthly_salary IS NULL)))"
+      },
+      {
+        "conname": "check_gender",
+        "def": "CHECK ((((gender)::text = ANY ((ARRAY['male'::character varying, 'female'::character varying])::text[])) OR (gender IS NULL)))"
+      }
+    ],
+    "indexes": [
+      {
+        "indexname": "idx_users_department_id",
+        "indexdef": "CREATE INDEX idx_users_department_id ON public.users USING btree (department_id)"
+      },
+      {
+        "indexname": "idx_users_email",
+        "indexdef": "CREATE INDEX idx_users_email ON public.users USING btree (email)"
+      },
+      {
+        "indexname": "idx_users_employee_id",
+        "indexdef": "CREATE INDEX idx_users_employee_id ON public.users USING btree (employee_id)"
+      },
+      {
+        "indexname": "idx_users_is_active",
+        "indexdef": "CREATE INDEX idx_users_is_active ON public.users USING btree (is_active)"
+      },
+      {
+        "indexname": "idx_users_role",
+        "indexdef": "CREATE INDEX idx_users_role ON public.users USING btree (role)"
+      },
+      {
+        "indexname": "users_email_key",
+        "indexdef": "CREATE UNIQUE INDEX users_email_key ON public.users USING btree (email)"
+      },
+      {
+        "indexname": "users_employee_id_key",
+        "indexdef": "CREATE UNIQUE INDEX users_employee_id_key ON public.users USING btree (employee_id)"
+      },
+      {
+        "indexname": "users_pkey",
+        "indexdef": "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)"
+      }
+    ]
+  },
+  "departments": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "name",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "description",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "updated_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    ],
+    "checks": [],
+    "indexes": [
+      {
+        "indexname": "departments_name_key",
+        "indexdef": "CREATE UNIQUE INDEX departments_name_key ON public.departments USING btree (name)"
+      },
+      {
+        "indexname": "departments_pkey",
+        "indexdef": "CREATE UNIQUE INDEX departments_pkey ON public.departments USING btree (id)"
+      }
+    ]
+  },
+  "attendance_records": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "user_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "date",
+        "data_type": "date",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "morning_login_time",
+        "data_type": "time without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "morning_logout_time",
+        "data_type": "time without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "morning_hours_worked",
+        "data_type": "numeric",
+        "is_nullable": "YES",
+        "column_default": "0"
+      },
+      {
+        "column_name": "morning_late_deduction_hours",
+        "data_type": "numeric",
+        "is_nullable": "YES",
+        "column_default": "0"
+      },
+      {
+        "column_name": "afternoon_login_time",
+        "data_type": "time without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "afternoon_logout_time",
+        "data_type": "time without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "afternoon_hours_worked",
+        "data_type": "numeric",
+        "is_nullable": "YES",
+        "column_default": "0"
+      },
+      {
+        "column_name": "afternoon_late_deduction_hours",
+        "data_type": "numeric",
+        "is_nullable": "YES",
+        "column_default": "0"
+      },
+      {
+        "column_name": "total_hours_worked",
+        "data_type": "numeric",
+        "is_nullable": "YES",
+        "column_default": "0"
+      },
+      {
+        "column_name": "total_late_deduction_hours",
+        "data_type": "numeric",
+        "is_nullable": "YES",
+        "column_default": "0"
+      },
+      {
+        "column_name": "status",
+        "data_type": "character varying",
+        "is_nullable": "YES",
+        "column_default": "'present'::character varying"
+      },
+      {
+        "column_name": "leave_request_id",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "leave_type_name",
+        "data_type": "character varying",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "notes",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "updated_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "morning_login_captured_image",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "morning_logout_captured_image",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "afternoon_login_captured_image",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "afternoon_logout_captured_image",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      }
+    ],
+    "checks": [
+      {
+        "conname": "attendance_records_status_check",
+        "def": "CHECK (((status)::text = ANY ((ARRAY['present'::character varying, 'absent'::character varying, 'late'::character varying, 'half_day'::character varying, 'on_leave'::character varying])::text[])))"
+      },
+      {
+        "conname": "attendance_records_morning_hours_worked_check",
+        "def": "CHECK (((morning_hours_worked >= (0)::numeric) AND (morning_hours_worked <= (4)::numeric)))"
+      },
+      {
+        "conname": "attendance_records_afternoon_hours_worked_check",
+        "def": "CHECK (((afternoon_hours_worked >= (0)::numeric) AND (afternoon_hours_worked <= (4)::numeric)))"
+      },
+      {
+        "conname": "attendance_records_total_hours_worked_check",
+        "def": "CHECK (((total_hours_worked >= (0)::numeric) AND (total_hours_worked <= (8)::numeric)))"
+      }
+    ],
+    "indexes": [
+      {
+        "indexname": "attendance_records_pkey",
+        "indexdef": "CREATE UNIQUE INDEX attendance_records_pkey ON public.attendance_records USING btree (id)"
+      },
+      {
+        "indexname": "attendance_records_user_id_date_key",
+        "indexdef": "CREATE UNIQUE INDEX attendance_records_user_id_date_key ON public.attendance_records USING btree (user_id, date)"
+      },
+      {
+        "indexname": "idx_attendance_records_date",
+        "indexdef": "CREATE INDEX idx_attendance_records_date ON public.attendance_records USING btree (date)"
+      },
+      {
+        "indexname": "idx_attendance_records_user_date",
+        "indexdef": "CREATE INDEX idx_attendance_records_user_date ON public.attendance_records USING btree (user_id, date)"
+      },
+      {
+        "indexname": "idx_attendance_records_user_id",
+        "indexdef": "CREATE INDEX idx_attendance_records_user_id ON public.attendance_records USING btree (user_id)"
+      }
+    ]
+  },
+  "overtime_requests": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "user_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "date",
+        "data_type": "date",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "requested_hours",
+        "data_type": "numeric",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "approved_hours",
+        "data_type": "numeric",
+        "is_nullable": "YES",
+        "column_default": "0"
+      },
+      {
+        "column_name": "start_time",
+        "data_type": "time without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "end_time",
+        "data_type": "time without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "reason",
+        "data_type": "text",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "status",
+        "data_type": "character varying",
+        "is_nullable": "YES",
+        "column_default": "'pending'::character varying"
+      },
+      {
+        "column_name": "requested_by",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "approved_by",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "approved_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "approval_notes",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "updated_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    ],
+    "checks": [
+      {
+        "conname": "overtime_requests_status_check",
+        "def": "CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying, 'denied'::character varying])::text[])))"
+      },
+      {
+        "conname": "overtime_requests_requested_hours_check",
+        "def": "CHECK (((requested_hours > (0)::numeric) AND (requested_hours <= (12)::numeric)))"
+      },
+      {
+        "conname": "overtime_requests_check",
+        "def": "CHECK (((approved_hours >= (0)::numeric) AND (approved_hours <= requested_hours)))"
+      }
+    ],
+    "indexes": [
+      {
+        "indexname": "overtime_requests_pkey",
+        "indexdef": "CREATE UNIQUE INDEX overtime_requests_pkey ON public.overtime_requests USING btree (id)"
+      }
+    ]
+  },
+  "time_correction_requests": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "user_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "attendance_record_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "correction_type",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "requested_time",
+        "data_type": "time without time zone",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "reason",
+        "data_type": "text",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "approved_time",
+        "data_type": "time without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "status",
+        "data_type": "character varying",
+        "is_nullable": "YES",
+        "column_default": "'pending'::character varying"
+      },
+      {
+        "column_name": "approved_by",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "approved_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "approval_comments",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "updated_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    ],
+    "checks": [
+      {
+        "conname": "time_correction_requests_correction_type_check",
+        "def": "CHECK (((correction_type)::text = ANY ((ARRAY['morning_in'::character varying, 'morning_out'::character varying, 'afternoon_in'::character varying, 'afternoon_out'::character varying])::text[])))"
+      },
+      {
+        "conname": "time_correction_requests_status_check",
+        "def": "CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying, 'denied'::character varying])::text[])))"
+      },
+      {
+        "conname": "time_correction_requests_requested_time_check",
+        "def": "CHECK (((requested_time >= '06:00:00'::time without time zone) AND (requested_time <= '20:00:00'::time without time zone)))"
+      }
+    ],
+    "indexes": [
+      {
+        "indexname": "time_correction_requests_pkey",
+        "indexdef": "CREATE UNIQUE INDEX time_correction_requests_pkey ON public.time_correction_requests USING btree (id)"
+      },
+      {
+        "indexname": "time_correction_requests_user_id_attendance_record_id_corre_key",
+        "indexdef": "CREATE UNIQUE INDEX time_correction_requests_user_id_attendance_record_id_corre_key ON public.time_correction_requests USING btree (user_id, attendance_record_id, correction_type)"
+      }
+    ]
+  },
+  "employee_leave_balances": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "user_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "leave_type_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "remaining_days",
+        "data_type": "integer",
+        "is_nullable": "YES",
+        "column_default": "0"
+      },
+      {
+        "column_name": "is_unlimited",
+        "data_type": "boolean",
+        "is_nullable": "YES",
+        "column_default": "false"
+      },
+      {
+        "column_name": "year",
+        "data_type": "integer",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "updated_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "is_active",
+        "data_type": "boolean",
+        "is_nullable": "YES",
+        "column_default": "true"
+      },
+      {
+        "column_name": "deleted_by",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "deleted_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "deletion_reason",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "reactivated_by",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "reactivated_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      }
+    ],
+    "checks": [
+      {
+        "conname": "employee_leave_balances_check",
+        "def": "CHECK (((is_unlimited = true) OR (remaining_days >= 0)))"
+      },
+      {
+        "conname": "check_employee_leave_balances_soft_delete",
+        "def": "CHECK (((is_active = false) OR ((deleted_at IS NULL) AND (deleted_by IS NULL))))"
+      }
+    ],
+    "indexes": [
+      {
+        "indexname": "employee_leave_balances_pkey",
+        "indexdef": "CREATE UNIQUE INDEX employee_leave_balances_pkey ON public.employee_leave_balances USING btree (id)"
+      },
+      {
+        "indexname": "employee_leave_balances_user_id_leave_type_id_year_key",
+        "indexdef": "CREATE UNIQUE INDEX employee_leave_balances_user_id_leave_type_id_year_key ON public.employee_leave_balances USING btree (user_id, leave_type_id, year)"
+      }
+    ]
+  },
+  "leave_requests": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "user_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "leave_type_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "start_date",
+        "data_type": "date",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "end_date",
+        "data_type": "date",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "total_days",
+        "data_type": "integer",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "reason",
+        "data_type": "text",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "status",
+        "data_type": "character varying",
+        "is_nullable": "YES",
+        "column_default": "'pending_department_head'::character varying"
+      },
+      {
+        "column_name": "department_head_approved_by",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "department_head_approved_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "department_head_comments",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "hr_approved_by",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "hr_approved_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "hr_comments",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "updated_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "cancelled_by",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "cancelled_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      }
+    ],
+    "checks": [
+      {
+        "conname": "leave_requests_check",
+        "def": "CHECK ((start_date <= end_date))"
+      },
+      {
+        "conname": "leave_requests_total_days_check",
+        "def": "CHECK ((total_days > 0))"
+      },
+      {
+        "conname": "leave_requests_end_date_check",
+        "def": "CHECK ((end_date >= (CURRENT_DATE - '7 days'::interval)))"
+      },
+      {
+        "conname": "leave_requests_status_check",
+        "def": "CHECK (((status)::text = ANY ((ARRAY['pending_department_head'::character varying, 'approved_department_head'::character varying, 'approved_hr'::character varying, 'denied_department_head'::character varying, 'denied_hr'::character varying, 'cancelled'::character varying])::text[])))"
+      }
+    ],
+    "indexes": [
+      {
+        "indexname": "idx_leave_requests_cancelled_status",
+        "indexdef": "CREATE INDEX idx_leave_requests_cancelled_status ON public.leave_requests USING btree (status) WHERE ((status)::text = 'cancelled'::text)"
+      },
+      {
+        "indexname": "idx_leave_requests_start_date",
+        "indexdef": "CREATE INDEX idx_leave_requests_start_date ON public.leave_requests USING btree (start_date)"
+      },
+      {
+        "indexname": "idx_leave_requests_status",
+        "indexdef": "CREATE INDEX idx_leave_requests_status ON public.leave_requests USING btree (status)"
+      },
+      {
+        "indexname": "idx_leave_requests_user_id",
+        "indexdef": "CREATE INDEX idx_leave_requests_user_id ON public.leave_requests USING btree (user_id)"
+      },
+      {
+        "indexname": "leave_requests_pkey",
+        "indexdef": "CREATE UNIQUE INDEX leave_requests_pkey ON public.leave_requests USING btree (id)"
+      }
+    ]
+  },
+  "leave_types": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "name",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "description",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "is_unlimited",
+        "data_type": "boolean",
+        "is_nullable": "YES",
+        "column_default": "false"
+      },
+      {
+        "column_name": "default_days",
+        "data_type": "integer",
+        "is_nullable": "YES",
+        "column_default": "0"
+      },
+      {
+        "column_name": "is_gender_specific",
+        "data_type": "boolean",
+        "is_nullable": "YES",
+        "column_default": "false"
+      },
+      {
+        "column_name": "applicable_gender",
+        "data_type": "character varying",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "created_by",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "updated_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    ],
+    "checks": [
+      {
+        "conname": "leave_types_check",
+        "def": "CHECK (((is_unlimited = true) OR (default_days > 0)))"
+      },
+      {
+        "conname": "leave_types_applicable_gender_check",
+        "def": "CHECK ((((applicable_gender)::text = ANY ((ARRAY['male'::character varying, 'female'::character varying])::text[])) OR (applicable_gender IS NULL)))"
+      }
+    ],
+    "indexes": [
+      {
+        "indexname": "leave_types_name_key",
+        "indexdef": "CREATE UNIQUE INDEX leave_types_name_key ON public.leave_types USING btree (name)"
+      },
+      {
+        "indexname": "leave_types_pkey",
+        "indexdef": "CREATE UNIQUE INDEX leave_types_pkey ON public.leave_types USING btree (id)"
+      }
+    ]
+  },
+  "benefit_types": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "name",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "description",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "category_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "value",
+        "data_type": "numeric",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "frequency",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "payment_month",
+        "data_type": "integer",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "payment_day",
+        "data_type": "integer",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "is_active",
+        "data_type": "boolean",
+        "is_nullable": "YES",
+        "column_default": "true"
+      },
+      {
+        "column_name": "is_taxable",
+        "data_type": "boolean",
+        "is_nullable": "YES",
+        "column_default": "false"
+      },
+      {
+        "column_name": "created_by",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "updated_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    ],
+    "checks": [
+      {
+        "conname": "benefit_types_frequency_check",
+        "def": "CHECK (((frequency)::text = ANY ((ARRAY['monthly'::character varying, 'yearly'::character varying])::text[])))"
+      },
+      {
+        "conname": "benefit_types_check",
+        "def": "CHECK ((((frequency)::text = 'monthly'::text) OR ((payment_month IS NOT NULL) AND (payment_day IS NOT NULL))))"
+      },
+      {
+        "conname": "benefit_types_payment_month_check",
+        "def": "CHECK (((payment_month IS NULL) OR ((payment_month >= 1) AND (payment_month <= 12))))"
+      },
+      {
+        "conname": "benefit_types_payment_day_check",
+        "def": "CHECK (((payment_day IS NULL) OR ((payment_day >= 1) AND (payment_day <= 31))))"
+      },
+      {
+        "conname": "benefit_types_value_check",
+        "def": "CHECK ((value > (0)::numeric))"
+      }
+    ],
+    "indexes": [
+      {
+        "indexname": "benefit_types_pkey",
+        "indexdef": "CREATE UNIQUE INDEX benefit_types_pkey ON public.benefit_types USING btree (id)"
+      }
+    ]
+  },
+  "benefit_categories": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "name",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "description",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "updated_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    ],
+    "checks": [],
+    "indexes": [
+      {
+        "indexname": "benefit_categories_name_key",
+        "indexdef": "CREATE UNIQUE INDEX benefit_categories_name_key ON public.benefit_categories USING btree (name)"
+      },
+      {
+        "indexname": "benefit_categories_pkey",
+        "indexdef": "CREATE UNIQUE INDEX benefit_categories_pkey ON public.benefit_categories USING btree (id)"
+      }
+    ]
+  },
+  "employee_benefits": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "user_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "benefit_type_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "is_active",
+        "data_type": "boolean",
+        "is_nullable": "YES",
+        "column_default": "true"
+      },
+      {
+        "column_name": "assigned_by",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "assigned_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "removed_by",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "removed_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "removal_reason",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "updated_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    ],
+    "checks": [
+      {
+        "conname": "employee_benefits_check",
+        "def": "CHECK (((is_active = false) OR (removed_at IS NULL)))"
+      }
+    ],
+    "indexes": [
+      {
+        "indexname": "employee_benefits_pkey",
+        "indexdef": "CREATE UNIQUE INDEX employee_benefits_pkey ON public.employee_benefits USING btree (id)"
+      },
+      {
+        "indexname": "employee_benefits_user_id_benefit_type_id_key",
+        "indexdef": "CREATE UNIQUE INDEX employee_benefits_user_id_benefit_type_id_key ON public.employee_benefits USING btree (user_id, benefit_type_id)"
+      }
+    ]
+  },
+  "deduction_types": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "name",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "description",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "category_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "is_active",
+        "data_type": "boolean",
+        "is_nullable": "YES",
+        "column_default": "true"
+      },
+      {
+        "column_name": "created_by",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "updated_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    ],
+    "checks": [],
+    "indexes": [
+      {
+        "indexname": "deduction_types_pkey",
+        "indexdef": "CREATE UNIQUE INDEX deduction_types_pkey ON public.deduction_types USING btree (id)"
+      }
+    ]
+  },
+  "deduction_categories": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "name",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "description",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "updated_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    ],
+    "checks": [],
+    "indexes": [
+      {
+        "indexname": "deduction_categories_name_key",
+        "indexdef": "CREATE UNIQUE INDEX deduction_categories_name_key ON public.deduction_categories USING btree (name)"
+      },
+      {
+        "indexname": "deduction_categories_pkey",
+        "indexdef": "CREATE UNIQUE INDEX deduction_categories_pkey ON public.deduction_categories USING btree (id)"
+      }
+    ]
+  },
+  "employee_deductions": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "user_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "deduction_type_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "original_amount",
+        "data_type": "numeric",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "remaining_balance",
+        "data_type": "numeric",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "monthly_deduction",
+        "data_type": "numeric",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "is_active",
+        "data_type": "boolean",
+        "is_nullable": "YES",
+        "column_default": "true"
+      },
+      {
+        "column_name": "loan_start_date",
+        "data_type": "date",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "loan_end_date",
+        "data_type": "date",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "last_payment_date",
+        "data_type": "date",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "assigned_by",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "assigned_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "removed_by",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "removed_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "removal_reason",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "updated_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    ],
+    "checks": [
+      {
+        "conname": "employee_deductions_monthly_deduction_check",
+        "def": "CHECK ((monthly_deduction > (0)::numeric))"
+      },
+      {
+        "conname": "employee_deductions_remaining_balance_check",
+        "def": "CHECK ((remaining_balance >= (0)::numeric))"
+      },
+      {
+        "conname": "employee_deductions_check",
+        "def": "CHECK ((remaining_balance <= original_amount))"
+      },
+      {
+        "conname": "employee_deductions_original_amount_check",
+        "def": "CHECK ((original_amount > (0)::numeric))"
+      },
+      {
+        "conname": "employee_deductions_check1",
+        "def": "CHECK (((is_active = false) OR (removed_at IS NULL)))"
+      }
+    ],
+    "indexes": [
+      {
+        "indexname": "employee_deductions_pkey",
+        "indexdef": "CREATE UNIQUE INDEX employee_deductions_pkey ON public.employee_deductions USING btree (id)"
+      },
+      {
+        "indexname": "employee_deductions_user_id_deduction_type_id_key",
+        "indexdef": "CREATE UNIQUE INDEX employee_deductions_user_id_deduction_type_id_key ON public.employee_deductions USING btree (user_id, deduction_type_id)"
+      }
+    ]
+  },
+  "deduction_payments": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "employee_deduction_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "payroll_period_id",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "payment_amount",
+        "data_type": "numeric",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "payment_date",
+        "data_type": "date",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "remaining_balance_after",
+        "data_type": "numeric",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    ],
+    "checks": [
+      {
+        "conname": "deduction_payments_payment_amount_check",
+        "def": "CHECK ((payment_amount > (0)::numeric))"
+      },
+      {
+        "conname": "deduction_payments_remaining_balance_after_check",
+        "def": "CHECK ((remaining_balance_after >= (0)::numeric))"
+      }
+    ],
+    "indexes": [
+      {
+        "indexname": "deduction_payments_pkey",
+        "indexdef": "CREATE UNIQUE INDEX deduction_payments_pkey ON public.deduction_payments USING btree (id)"
+      }
+    ]
+  },
+  "id_cards": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "employee_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "qr_code_data",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "qr_code_image_path",
+        "data_type": "character varying",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "id_card_image_path",
+        "data_type": "character varying",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "generated_by",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "generated_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "is_active",
+        "data_type": "boolean",
+        "is_nullable": "YES",
+        "column_default": "true"
+      }
+    ],
+    "checks": [],
+    "indexes": [
+      {
+        "indexname": "id_cards_employee_id_key",
+        "indexdef": "CREATE UNIQUE INDEX id_cards_employee_id_key ON public.id_cards USING btree (employee_id)"
+      },
+      {
+        "indexname": "id_cards_pkey",
+        "indexdef": "CREATE UNIQUE INDEX id_cards_pkey ON public.id_cards USING btree (id)"
+      }
+    ]
+  },
+  "payroll_periods": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "period_name",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "start_date",
+        "data_type": "date",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "end_date",
+        "data_type": "date",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "total_working_days",
+        "data_type": "integer",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "total_working_hours",
+        "data_type": "numeric",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "status",
+        "data_type": "character varying",
+        "is_nullable": "YES",
+        "column_default": "'draft'::character varying"
+      },
+      {
+        "column_name": "generated_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "completed_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "created_by",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "updated_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "notes",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      }
+    ],
+    "checks": [
+      {
+        "conname": "payroll_periods_status_check",
+        "def": "CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'processing'::character varying, 'department_review'::character varying, 'hr_review'::character varying, 'approved'::character varying, 'distributed'::character varying, 'completed'::character varying])::text[])))"
+      },
+      {
+        "conname": "payroll_periods_total_working_days_check",
+        "def": "CHECK ((total_working_days > 0))"
+      },
+      {
+        "conname": "payroll_periods_total_working_hours_check",
+        "def": "CHECK ((total_working_hours > (0)::numeric))"
+      },
+      {
+        "conname": "payroll_periods_check",
+        "def": "CHECK ((end_date >= start_date))"
+      }
+    ],
+    "indexes": [
+      {
+        "indexname": "payroll_periods_pkey",
+        "indexdef": "CREATE UNIQUE INDEX payroll_periods_pkey ON public.payroll_periods USING btree (id)"
+      }
+    ]
+  },
+  "payroll_records": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "payroll_period_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "user_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "employee_name",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "employee_id_number",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "department_name",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "monthly_salary",
+        "data_type": "numeric",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "total_worked_hours",
+        "data_type": "numeric",
+        "is_nullable": "YES",
+        "column_default": "0"
+      },
+      {
+        "column_name": "total_overtime_hours",
+        "data_type": "numeric",
+        "is_nullable": "YES",
+        "column_default": "0"
+      },
+      {
+        "column_name": "total_hours",
+        "data_type": "numeric",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "gross_pay",
+        "data_type": "numeric",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "total_benefits",
+        "data_type": "numeric",
+        "is_nullable": "YES",
+        "column_default": "0"
+      },
+      {
+        "column_name": "total_deductions",
+        "data_type": "numeric",
+        "is_nullable": "YES",
+        "column_default": "0"
+      },
+      {
+        "column_name": "net_pay",
+        "data_type": "numeric",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "status",
+        "data_type": "character varying",
+        "is_nullable": "YES",
+        "column_default": "'pending'::character varying"
+      },
+      {
+        "column_name": "department_head_id",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "department_head_approved_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "hr_approved_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "distributed_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "updated_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "department_head_notes",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      }
+    ],
+    "checks": [
+      {
+        "conname": "payroll_records_monthly_salary_check",
+        "def": "CHECK ((monthly_salary > (0)::numeric))"
+      },
+      {
+        "conname": "payroll_records_total_hours_check",
+        "def": "CHECK ((total_hours >= (0)::numeric))"
+      },
+      {
+        "conname": "payroll_records_gross_pay_check",
+        "def": "CHECK ((gross_pay >= (0)::numeric))"
+      },
+      {
+        "conname": "payroll_records_net_pay_check",
+        "def": "CHECK ((net_pay >= (0)::numeric))"
+      },
+      {
+        "conname": "payroll_records_status_check",
+        "def": "CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'approved_by_department'::character varying, 'approved_by_hr'::character varying, 'hr_review_requested'::character varying, 'distributed'::character varying])::text[])))"
+      }
+    ],
+    "indexes": [
+      {
+        "indexname": "idx_payroll_records_period_id",
+        "indexdef": "CREATE INDEX idx_payroll_records_period_id ON public.payroll_records USING btree (payroll_period_id)"
+      },
+      {
+        "indexname": "idx_payroll_records_status",
+        "indexdef": "CREATE INDEX idx_payroll_records_status ON public.payroll_records USING btree (status)"
+      },
+      {
+        "indexname": "idx_payroll_records_user_id",
+        "indexdef": "CREATE INDEX idx_payroll_records_user_id ON public.payroll_records USING btree (user_id)"
+      },
+      {
+        "indexname": "payroll_records_pkey",
+        "indexdef": "CREATE UNIQUE INDEX payroll_records_pkey ON public.payroll_records USING btree (id)"
+      }
+    ]
+  },
+  "payroll_benefits": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "payroll_record_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "benefit_type_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "benefit_name",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "benefit_category",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "benefit_amount",
+        "data_type": "numeric",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    ],
+    "checks": [
+      {
+        "conname": "payroll_benefits_benefit_amount_check",
+        "def": "CHECK ((benefit_amount > (0)::numeric))"
+      }
+    ],
+    "indexes": [
+      {
+        "indexname": "payroll_benefits_pkey",
+        "indexdef": "CREATE UNIQUE INDEX payroll_benefits_pkey ON public.payroll_benefits USING btree (id)"
+      }
+    ]
+  },
+  "payroll_deductions": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "payroll_record_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "deduction_type_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "deduction_name",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "deduction_category",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "deduction_amount",
+        "data_type": "numeric",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    ],
+    "checks": [
+      {
+        "conname": "payroll_deductions_deduction_amount_check",
+        "def": "CHECK ((deduction_amount > (0)::numeric))"
+      }
+    ],
+    "indexes": [
+      {
+        "indexname": "payroll_deductions_pkey",
+        "indexdef": "CREATE UNIQUE INDEX payroll_deductions_pkey ON public.payroll_deductions USING btree (id)"
+      }
+    ]
+  },
+  "payroll_history": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "payroll_period_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "action",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "performed_by",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "performed_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "notes",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      }
+    ],
+    "checks": [
+      {
+        "conname": "payroll_history_action_check",
+        "def": "CHECK (((action)::text = ANY ((ARRAY['generated'::character varying, 'department_approved'::character varying, 'hr_approved'::character varying, 'distributed'::character varying, 'reprocessed'::character varying])::text[])))"
+      }
+    ],
+    "indexes": [
+      {
+        "indexname": "payroll_history_pkey",
+        "indexdef": "CREATE UNIQUE INDEX payroll_history_pkey ON public.payroll_history USING btree (id)"
+      }
+    ]
+  },
+  "audit_logs": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "user_id",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "action",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "table_name",
+        "data_type": "character varying",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "record_id",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "old_values",
+        "data_type": "jsonb",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "new_values",
+        "data_type": "jsonb",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "ip_address",
+        "data_type": "inet",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "user_agent",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    ],
+    "checks": [],
+    "indexes": [
+      {
+        "indexname": "audit_logs_pkey",
+        "indexdef": "CREATE UNIQUE INDEX audit_logs_pkey ON public.audit_logs USING btree (id)"
+      },
+      {
+        "indexname": "idx_audit_logs_action",
+        "indexdef": "CREATE INDEX idx_audit_logs_action ON public.audit_logs USING btree (action)"
+      },
+      {
+        "indexname": "idx_audit_logs_created_at",
+        "indexdef": "CREATE INDEX idx_audit_logs_created_at ON public.audit_logs USING btree (created_at)"
+      },
+      {
+        "indexname": "idx_audit_logs_user_id",
+        "indexdef": "CREATE INDEX idx_audit_logs_user_id ON public.audit_logs USING btree (user_id)"
+      }
+    ]
+  },
+  "system_logs": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "level",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "message",
+        "data_type": "text",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "context",
+        "data_type": "jsonb",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    ],
+    "checks": [
+      {
+        "conname": "system_logs_level_check",
+        "def": "CHECK (((level)::text = ANY ((ARRAY['error'::character varying, 'warn'::character varying, 'info'::character varying, 'debug'::character varying])::text[])))"
+      }
+    ],
+    "indexes": [
+      {
+        "indexname": "idx_system_logs_created_at",
+        "indexdef": "CREATE INDEX idx_system_logs_created_at ON public.system_logs USING btree (created_at)"
+      },
+      {
+        "indexname": "idx_system_logs_level",
+        "indexdef": "CREATE INDEX idx_system_logs_level ON public.system_logs USING btree (level)"
+      },
+      {
+        "indexname": "system_logs_pkey",
+        "indexdef": "CREATE UNIQUE INDEX system_logs_pkey ON public.system_logs USING btree (id)"
+      }
+    ]
+  },
+  "notifications": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "user_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "title",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "message",
+        "data_type": "text",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "type",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "related_entity_type",
+        "data_type": "character varying",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "related_entity_id",
+        "data_type": "uuid",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "is_read",
+        "data_type": "boolean",
+        "is_nullable": "YES",
+        "column_default": "false"
+      },
+      {
+        "column_name": "is_important",
+        "data_type": "boolean",
+        "is_nullable": "YES",
+        "column_default": "false"
+      },
+      {
+        "column_name": "action_url",
+        "data_type": "character varying",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "action_text",
+        "data_type": "character varying",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "created_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column_name": "read_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": null
+      }
+    ],
+    "checks": [
+      {
+        "conname": "notifications_type_check",
+        "def": "CHECK (((type)::text = ANY ((ARRAY['leave_request'::character varying, 'overtime_request'::character varying, 'time_correction'::character varying, 'payroll'::character varying, 'system'::character varying, 'info'::character varying, 'success'::character varying, 'warning'::character varying, 'error'::character varying])::text[])))"
+      },
+      {
+        "conname": "notifications_related_entity_type_check",
+        "def": "CHECK ((((related_entity_type)::text = ANY ((ARRAY['leave_request'::character varying, 'overtime_request'::character varying, 'time_correction_request'::character varying, 'payroll_record'::character varying, 'employee'::character varying, 'department'::character varying])::text[])) OR (related_entity_type IS NULL)))"
+      }
+    ],
+    "indexes": [
+      {
+        "indexname": "idx_notifications_created_at",
+        "indexdef": "CREATE INDEX idx_notifications_created_at ON public.notifications USING btree (created_at)"
+      },
+      {
+        "indexname": "idx_notifications_is_read",
+        "indexdef": "CREATE INDEX idx_notifications_is_read ON public.notifications USING btree (is_read)"
+      },
+      {
+        "indexname": "idx_notifications_type",
+        "indexdef": "CREATE INDEX idx_notifications_type ON public.notifications USING btree (type)"
+      },
+      {
+        "indexname": "idx_notifications_user_id",
+        "indexdef": "CREATE INDEX idx_notifications_user_id ON public.notifications USING btree (user_id)"
+      },
+      {
+        "indexname": "idx_notifications_user_unread",
+        "indexdef": "CREATE INDEX idx_notifications_user_unread ON public.notifications USING btree (user_id, is_read) WHERE (is_read = false)"
+      },
+      {
+        "indexname": "notifications_pkey",
+        "indexdef": "CREATE UNIQUE INDEX notifications_pkey ON public.notifications USING btree (id)"
+      }
+    ]
+  },
+  "schema_versions": {
+    "exists": true,
+    "columns": [
+      {
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "column_name": "version",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "column_name": "description",
+        "data_type": "text",
+        "is_nullable": "YES",
+        "column_default": null
+      },
+      {
+        "column_name": "applied_at",
+        "data_type": "timestamp without time zone",
+        "is_nullable": "YES",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    ],
+    "checks": [],
+    "indexes": [
+      {
+        "indexname": "schema_versions_pkey",
+        "indexdef": "CREATE UNIQUE INDEX schema_versions_pkey ON public.schema_versions USING btree (id)"
+      },
+      {
+        "indexname": "schema_versions_version_key",
+        "indexdef": "CREATE UNIQUE INDEX schema_versions_version_key ON public.schema_versions USING btree (version)"
+      }
+    ]
+  }
+}
+Database pool closed
