@@ -19,16 +19,11 @@ export const EmployeeProfile: React.FC = () => {
     full_name: '',
     email: '',
     position: '',
-    department: '',
-    employee_id: '',
-    monthly_salary: 0,
     gender: '',
-    is_active: true,
-    email_verified: false,
   });
 
   // Fetch employee profile
-  const { data: profile, isLoading, error } = useQuery({
+  const { data: profile, isLoading, error, refetch } = useQuery({
     queryKey: ['employee-profile'],
     queryFn: () => api.auth.getProfile(),
   });
@@ -41,12 +36,7 @@ export const EmployeeProfile: React.FC = () => {
         full_name: profile.data.data.full_name || '',
         email: profile.data.data.email || '',
         position: profile.data.data.position || '',
-        department: profile.data.data.department?.name || '',
-        employee_id: profile.data.data.employee_id || '',
-        monthly_salary: profile.data.data.monthly_salary || 0,
         gender: profile.data.data.gender || '',
-        is_active: profile.data.data.is_active || true,
-        email_verified: profile.data.data.email_verified || false,
       });
     }
     setIsEditing(true);
@@ -54,9 +44,35 @@ export const EmployeeProfile: React.FC = () => {
 
   const handleSave = async () => {
     try {
-      await api.auth.updateProfile(formData);
+      // Basic validation
+      if (!formData.full_name.trim()) {
+        alert('Full name is required');
+        return;
+      }
+      
+      if (!formData.email.trim()) {
+        alert('Email is required');
+        return;
+      }
+      
+      // Email validation
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(formData.email)) {
+        alert('Please enter a valid email address');
+        return;
+      }
+      
+      // Filter out empty strings and only send fields that have values
+      const updateData: any = {};
+      if (formData.full_name.trim()) updateData.full_name = formData.full_name.trim();
+      if (formData.email.trim()) updateData.email = formData.email.trim();
+      if (formData.position.trim()) updateData.position = formData.position.trim();
+      if (formData.gender.trim()) updateData.gender = formData.gender.trim();
+      
+      await api.auth.updateProfile(updateData);
       setIsEditing(false);
-      // Refetch profile data
+      // Refetch profile data to show updated information
+      refetch();
     } catch (error) {
       console.error('Failed to update profile:', error);
     }
@@ -241,19 +257,10 @@ export const EmployeeProfile: React.FC = () => {
               <label className="block text-sm font-medium text-textPrimary mb-1">
                 Monthly Salary
               </label>
-              {isEditing ? (
-                <Input
-                  type="number"
-                  value={formData.monthly_salary}
-                  onChange={(e) => handleInputChange('monthly_salary', parseFloat(e.target.value))}
-                  placeholder="Enter monthly salary"
-                />
-              ) : (
-                <p className="text-textPrimary flex items-center gap-2">
-                  <DollarSign className="h-4 w-4" />
-                  ₱{profile?.data?.data?.monthly_salary?.toLocaleString() || '0'}
-                </p>
-              )}
+              <p className="text-textPrimary flex items-center gap-2">
+                <DollarSign className="h-4 w-4" />
+                ₱{profile?.data?.data?.monthly_salary?.toLocaleString() || '0'}
+              </p>
             </div>
 
             <div>

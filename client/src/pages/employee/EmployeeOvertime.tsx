@@ -26,6 +26,8 @@ export const EmployeeOvertime: React.FC = () => {
   const [editingRequest, setEditingRequest] = useState<OvertimeRequest | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [requestToDelete, setRequestToDelete] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [requestForm, setRequestForm] = useState({
@@ -60,8 +62,9 @@ export const EmployeeOvertime: React.FC = () => {
   const calculateRequestedHours = (startTime: string, endTime: string): number => {
     if (!startTime || !endTime) return 0;
     
-    const start = new Date(`2000-01-01T${startTime}`);
-    const end = new Date(`2000-01-01T${endTime}`);
+    const toIsoTime = (t: string) => (t.length === 5 ? `${t}:00` : t);
+    const start = new Date(`2000-01-01T${toIsoTime(startTime)}`);
+    const end = new Date(`2000-01-01T${toIsoTime(endTime)}`);
     
     // Handle case where end time is next day (e.g., 23:00 to 01:00)
     if (end <= start) {
@@ -106,6 +109,7 @@ export const EmployeeOvertime: React.FC = () => {
   // Handle edit request
   const handleEditRequest = (request: OvertimeRequest) => {
     setEditingRequest(request);
+    setSubmitError(null);
     setRequestForm({
       date: request.date.split('T')[0], // Extract date from ISO string
       start_time: request.start_time,
@@ -135,19 +139,24 @@ export const EmployeeOvertime: React.FC = () => {
     
     // Validate that we have valid start and end times
     if (!requestForm.start_time || !requestForm.end_time) {
-      console.error('Please enter both start and end time');
+      setSubmitError('Please enter both start and end time.');
       return;
     }
     
     if (calculatedHours <= 0) {
-      console.error('End time must be after start time');
+      setSubmitError('End time must be after start time.');
       return;
     }
     
     try {
+      setSubmitError(null);
+      setIsSubmitting(true);
       const formData = {
         ...requestForm,
-        requested_hours: calculatedHours
+        requested_hours: calculatedHours,
+        // Ensure times are HH:MM:SS to satisfy server validation
+        start_time: requestForm.start_time ? (requestForm.start_time.length === 5 ? `${requestForm.start_time}:00` : requestForm.start_time) : undefined,
+        end_time: requestForm.end_time ? (requestForm.end_time.length === 5 ? `${requestForm.end_time}:00` : requestForm.end_time) : undefined,
       };
       
       if (editingRequest) {
@@ -167,8 +176,25 @@ export const EmployeeOvertime: React.FC = () => {
         reason: '',
       });
       refetch();
-    } catch (error) {
-      console.error('Failed to submit overtime request:', error);
+    } catch (error: any) {
+      const code = error?.response?.data?.error?.code;
+      const message = error?.response?.data?.error?.message || error?.response?.data?.message;
+      let userMessage = message || 'Failed to submit overtime request. Please try again.';
+      if (error?.response?.status === 429 || code === 'OVERTIME_RATE_LIMIT_EXCEEDED') {
+        const retryAfter = error?.response?.data?.retryAfter;
+        const minutes = retryAfter ? Math.ceil(retryAfter / 60) : 15;
+        userMessage = `Too many requests. Please try again in about ${minutes} minutes.`;
+      } else if (code === 'OVERTIME_OVERLAP') {
+        userMessage = 'This overtime overlaps with an existing request or work schedule.';
+      } else if (code === 'OVERTIME_MAX_HOURS_EXCEEDED') {
+        userMessage = 'Requested hours exceed the allowed maximum.';
+      } else if (code === 'VALIDATION_ERROR') {
+        userMessage = 'Please review the form fields and try again.';
+      }
+      setSubmitError(userMessage);
+    }
+    finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -214,7 +240,7 @@ export const EmployeeOvertime: React.FC = () => {
           <h1 className="text-2xl font-bold text-textPrimary">Overtime Requests</h1>
           <p className="text-textSecondary">Submit and track your overtime requests</p>
         </div>
-        <Button onClick={() => setShowRequestForm(true)} className="flex items-center gap-2">
+        <Button onClick={() => { setSubmitError(null); setShowRequestForm(true); }} className="flex items-center gap-2">
           <Plus className="h-4 w-4" />
           Request Overtime
         </Button>
@@ -229,6 +255,11 @@ export const EmployeeOvertime: React.FC = () => {
             </h3>
             
             <form onSubmit={handleSubmit} className="space-y-4">
+              {submitError && (
+                <Alert variant="error" title="Submission Failed">
+                  {submitError}
+                </Alert>
+              )}
               <div>
                 <label className="block text-sm font-medium text-textPrimary mb-1">
                   Date *
@@ -296,7 +327,8 @@ export const EmployeeOvertime: React.FC = () => {
                 <Button 
                   type="submit" 
                   className="flex-1"
-                  disabled={calculatedHours <= 0}
+                  disabled={calculatedHours <= 0 || isSubmitting}
+                  isLoading={isSubmitting}
                 >
                   {editingRequest ? 'Update Request' : 'Submit Request'}
                 </Button>
@@ -306,6 +338,7 @@ export const EmployeeOvertime: React.FC = () => {
                   onClick={() => {
                     setShowRequestForm(false);
                     setEditingRequest(null);
+                    setSubmitError(null);
                     setRequestForm({
                       date: '',
                       start_time: '',

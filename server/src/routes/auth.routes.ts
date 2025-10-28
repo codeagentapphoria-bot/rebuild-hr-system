@@ -214,6 +214,7 @@ router.post('/register', jwtAuthMiddleware.authenticate as any, loginController.
  *         description: Invalid email
  */
 router.post('/password-reset', loginController.requestPasswordReset.bind(loginController));
+router.post('/password-reset/confirm', loginController.resetPassword.bind(loginController));
 
 /**
  * @swagger

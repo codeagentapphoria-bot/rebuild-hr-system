@@ -936,10 +936,10 @@ export class EmployeeController {
       const result = await query(
         `SELECT 
            COUNT(*) as total_periods,
-           SUM(gross_pay) as total_gross_pay,
-           SUM(net_pay) as total_net_pay,
-           AVG(gross_pay) as average_gross_pay,
-           AVG(net_pay) as average_net_pay
+           COALESCE(SUM(pr.gross_pay), 0) as total_gross_pay,
+           COALESCE(SUM(pr.net_pay), 0) as total_net_pay,
+           COALESCE(AVG(pr.gross_pay), 0) as average_gross_pay,
+           COALESCE(AVG(pr.net_pay), 0) as average_net_pay
          FROM payroll_records pr
          JOIN payroll_periods pp ON pr.payroll_period_id = pp.id
          WHERE pr.user_id = $1 AND EXTRACT(YEAR FROM pp.start_date) = $2`,
@@ -954,10 +954,32 @@ export class EmployeeController {
         average_net_pay: 0
       };
 
+      // Get latest/current payroll period record for the employee to populate dashboard tiles
+      const latestResult = await query(
+        `SELECT pp.period_name,
+                pr.gross_pay,
+                pr.net_pay
+         FROM payroll_records pr
+         JOIN payroll_periods pp ON pr.payroll_period_id = pp.id
+         WHERE pr.user_id = $1
+         ORDER BY pp.start_date DESC
+         LIMIT 1`,
+        [userId]
+      );
+
+      const latest = latestResult.rows[0] || null;
+
+      const responseData = {
+        ...summary,
+        current_period: latest?.period_name || null,
+        current_gross_pay: latest?.gross_pay || 0,
+        current_net_pay: latest?.net_pay || 0
+      };
+
       res.status(200).json({
         success: true,
         message: 'Payroll summary retrieved successfully',
-        data: summary,
+        data: responseData,
         timestamp: new Date().toISOString()
       });
 

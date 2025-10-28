@@ -5,7 +5,7 @@ import { api } from '../services/api';
 
 interface AuthStore extends AuthState {
   // Actions
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, rememberMe?: boolean) => Promise<void>;
   logout: () => void;
   setUser: (user: User) => void;
   setToken: (token: string) => void;
@@ -23,7 +23,7 @@ export const useAuthStore = create<AuthStore>()(
       isLoading: false,
 
       // Actions
-      login: async (email: string, password: string) => {
+      login: async (email: string, password: string, rememberMe: boolean = true) => {
         set({ isLoading: true });
         try {
           const response = await api.auth.login({ email, password });
@@ -33,15 +33,20 @@ export const useAuthStore = create<AuthStore>()(
           console.log('Login - accessToken received:', accessToken ? 'Present' : 'Missing');
           console.log('Login - accessToken value:', accessToken);
           
-          // Store token in localStorage
-          localStorage.setItem('auth_token', accessToken);
-          console.log('Login - Token stored in localStorage');
+          // Store token based on rememberMe
+          if (rememberMe) {
+            localStorage.setItem('auth_token', accessToken);
+          } else {
+            sessionStorage.setItem('auth_token', accessToken);
+          }
+          console.log('Login - Token stored in', rememberMe ? 'localStorage' : 'sessionStorage');
           
           set({
             user,
             token: accessToken,
             isAuthenticated: true,
             isLoading: false,
+            rememberMe,
           });
         } catch (error) {
           set({ isLoading: false });
@@ -73,23 +78,30 @@ export const useAuthStore = create<AuthStore>()(
       },
 
       setToken: (token: string) => {
-        localStorage.setItem('auth_token', token);
+        const currentRemember = get().rememberMe !== false; // default true
+        if (currentRemember) {
+          localStorage.setItem('auth_token', token);
+        } else {
+          sessionStorage.setItem('auth_token', token);
+        }
         set({ token, isAuthenticated: true });
       },
 
       clearAuth: () => {
         localStorage.removeItem('auth_token');
+        sessionStorage.removeItem('auth_token');
         localStorage.removeItem('user');
         set({
           user: null,
           token: null,
           isAuthenticated: false,
           isLoading: false,
+          rememberMe: true,
         });
       },
 
       checkAuth: async () => {
-        const token = localStorage.getItem('auth_token');
+        const token = localStorage.getItem('auth_token') || sessionStorage.getItem('auth_token');
         console.log('checkAuth - Token from localStorage:', token ? 'Present' : 'Missing');
         console.log('checkAuth - Token value:', token);
         if (!token) {

@@ -54,70 +54,34 @@ export class PasswordService {
    */
   validatePasswordStrength(password: string): PasswordStrengthResult {
     const feedback: string[] = [];
-    let score = 0;
 
-    // Check minimum length
-    if (password.length < this.minLength) {
+    const hasLength = password.length >= this.minLength;
+    if (!hasLength) {
       feedback.push(`Password must be at least ${this.minLength} characters long`);
-    } else {
-      score += 1;
     }
 
-    // Check for uppercase letters
-    if (this.requireUppercase && !/[A-Z]/.test(password)) {
+    const hasUpper = /[A-Z]/.test(password);
+    if (this.requireUppercase && !hasUpper) {
       feedback.push('Password must contain at least one uppercase letter');
-    } else if (/[A-Z]/.test(password)) {
-      score += 1;
     }
 
-    // Check for lowercase letters
-    if (this.requireLowercase && !/[a-z]/.test(password)) {
+    const hasLower = /[a-z]/.test(password);
+    if (this.requireLowercase && !hasLower) {
       feedback.push('Password must contain at least one lowercase letter');
-    } else if (/[a-z]/.test(password)) {
-      score += 1;
     }
 
-    // Check for numbers
-    if (this.requireNumbers && !/\d/.test(password)) {
+    const hasNumber = /\d/.test(password);
+    if (this.requireNumbers && !hasNumber) {
       feedback.push('Password must contain at least one number');
-    } else if (/\d/.test(password)) {
-      score += 1;
     }
 
-    // Check for symbols
-    if (this.requireSymbols && !/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
-      feedback.push('Password must contain at least one special character');
-    } else if (/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
-      score += 1;
-    }
-
-    // Check for common passwords
-    const commonPasswords = [
-      'password', '123456', '123456789', 'qwerty', 'abc123', 'password123',
-      'admin', 'letmein', 'welcome', 'monkey', '1234567890', 'password1'
-    ];
-
-    if (commonPasswords.includes(password.toLowerCase())) {
-      feedback.push('Password is too common, please choose a more unique password');
-      score = Math.max(0, score - 2);
-    }
-
-    // Check for repeated characters
-    if (/(.)\1{2,}/.test(password)) {
-      feedback.push('Password contains too many repeated characters');
-      score = Math.max(0, score - 1);
-    }
-
-    // Check for sequential characters
-    if (this.hasSequentialCharacters(password)) {
-      feedback.push('Password contains sequential characters');
-      score = Math.max(0, score - 1);
-    }
+    // Symbols are optional (requireSymbols is false by default)
+    const meetsPolicy = hasLength && hasUpper && hasLower && hasNumber;
 
     return {
-      score: Math.max(0, Math.min(5, score)),
+      score: [hasLength, hasUpper, hasLower, hasNumber].filter(Boolean).length,
       feedback,
-      isValid: score >= 3 && feedback.length === 0
+      isValid: meetsPolicy
     };
   }
 
@@ -137,14 +101,9 @@ export class PasswordService {
     }
 
     const strengthResult = this.validatePasswordStrength(password);
-    
     if (!strengthResult.isValid) {
       strengthResult.feedback.forEach(message => {
-        errors.push({
-          code: 'WEAK_PASSWORD',
-          message,
-          field: 'password'
-        });
+        errors.push({ code: 'WEAK_PASSWORD', message, field: 'password' });
       });
     }
 

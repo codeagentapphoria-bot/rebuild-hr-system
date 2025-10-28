@@ -16,6 +16,7 @@ export const EmployeeLeave: React.FC = () => {
   const [editingRequest, setEditingRequest] = useState<LeaveRequest | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [requestToDelete, setRequestToDelete] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
 
@@ -61,7 +62,21 @@ export const EmployeeLeave: React.FC = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['leave-requests'] });
       setShowForm(false);
+      setSubmitError(null);
     },
+    onError: (err: any) => {
+      const code = err?.response?.data?.error?.code;
+      const message = err?.response?.data?.error?.message || err?.response?.data?.message;
+      let userMessage = message || 'Failed to submit leave request. Please try again.';
+      if (code === 'LEAVE_BALANCE_INSUFFICIENT') {
+        userMessage = 'You do not have enough leave balance for this request.';
+      } else if (code === 'LEAVE_OVERLAP') {
+        userMessage = 'This request overlaps with an existing leave.';
+      } else if (code === 'VALIDATION_ERROR') {
+        userMessage = 'Please review the form fields and try again.';
+      }
+      setSubmitError(userMessage);
+    }
   });
 
   // Update leave request mutation
@@ -71,7 +86,21 @@ export const EmployeeLeave: React.FC = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['leave-requests'] });
       setEditingRequest(null);
+      setSubmitError(null);
     },
+    onError: (err: any) => {
+      const code = err?.response?.data?.error?.code;
+      const message = err?.response?.data?.error?.message || err?.response?.data?.message;
+      let userMessage = message || 'Failed to update leave request. Please try again.';
+      if (code === 'LEAVE_BALANCE_INSUFFICIENT') {
+        userMessage = 'You do not have enough leave balance for this request.';
+      } else if (code === 'LEAVE_OVERLAP') {
+        userMessage = 'This request overlaps with an existing leave.';
+      } else if (code === 'VALIDATION_ERROR') {
+        userMessage = 'Please review the form fields and try again.';
+      }
+      setSubmitError(userMessage);
+    }
   });
 
   // Cancel leave request mutation
@@ -80,9 +109,14 @@ export const EmployeeLeave: React.FC = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['leave-requests'] });
     },
+    onError: (err: any) => {
+      const message = err?.response?.data?.error?.message || err?.response?.data?.message || 'Failed to cancel the request.';
+      setSubmitError(message);
+    }
   });
 
   const handleCreate = (data: any) => {
+    setSubmitError(null);
     // For employee self-service, automatically set the user_id
     // Remove total_days as it's calculated by the backend
     const { total_days, ...formData } = data;
@@ -95,6 +129,7 @@ export const EmployeeLeave: React.FC = () => {
 
   const handleUpdate = (data: any) => {
     if (editingRequest) {
+      setSubmitError(null);
       // For employee self-service, automatically set the user_id
       // Remove total_days as it's calculated by the backend
       const { total_days, ...formData } = data;
@@ -351,6 +386,7 @@ export const EmployeeLeave: React.FC = () => {
           onCancel={() => setShowForm(false)}
           isLoading={createMutation.isPending}
           isEmployeeSelfService={true} // This is employee self-service
+          submitError={submitError}
         />
       )}
 
@@ -365,6 +401,7 @@ export const EmployeeLeave: React.FC = () => {
           onCancel={() => setEditingRequest(null)}
           isLoading={updateMutation.isPending}
           isEmployeeSelfService={true} // This is employee self-service
+          submitError={submitError}
         />
       )}
 

@@ -7,7 +7,11 @@
 import { Request, Response } from 'express';
 import { userService } from '../../services/auth/user.service';
 import { jwtService } from '../../services/auth/jwt.service';
+import { emailService } from '../../services/email/email.service';
+import { query } from '../../config/database/connection';
 import { LoginRequest, LoginResponse, AuthResponse } from '../../types/auth';
+import jwt from 'jsonwebtoken';
+import { config } from '../../config/environment';
 
 export class LoginController {
   /**
@@ -292,8 +296,53 @@ export class LoginController {
         return;
       }
 
-      // TODO: Implement password reset logic
-      // For now, return a placeholder response
+      // Look up user
+      const user = await userService.getUserByEmail(email);
+      if (!user) {
+        // Respond generically to avoid user enumeration
+        res.status(200).json({
+          success: true,
+          message: 'Password reset email sent (if user exists)',
+          timestamp: new Date().toISOString()
+        });
+        return;
+      }
+
+      // Generate one-time reset token (JWT with short expiry)
+      const resetTokenPayload = {
+        userId: user.id,
+        email: user.email,
+        type: 'password_reset',
+        iat: Math.floor(Date.now() / 1000)
+      } as any;
+      const resetToken = jwt.sign(
+        resetTokenPayload,
+        config.auth.jwt.secret,
+        { expiresIn: '1h', algorithm: 'HS256' }
+      );
+      const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+
+      // Store only a hash of the token to fit column size and for security
+      const crypto = await import('crypto');
+      const resetTokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
+
+      await query(
+        'UPDATE users SET password_reset_token = $1, password_reset_expires = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3',
+        [resetTokenHash, expiresAt, user.id]
+      );
+
+      // Compose reset URL (use client origin)
+      const baseUrl = config.server.cors.origin || 'http://localhost:5173';
+      const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(resetToken)}`;
+
+      // Send email
+      await emailService.sendEmail({
+        to: user.email,
+        subject: 'Reset your password',
+        html: `<p>Hello ${user.full_name || ''},</p><p>You requested to reset your password. Click the link below to set a new password. This link expires in 1 hour.</p><p><a href="${resetUrl}">Reset Password</a></p><p>If you did not request this, you can safely ignore this email.</p>`,
+        text: `Hello ${user.full_name || ''},\n\nReset your password: ${resetUrl}\n\nThis link expires in 1 hour. If you did not request this, ignore this email.`
+      });
+
       res.status(200).json({
         success: true,
         message: 'Password reset email sent (if user exists)',
@@ -302,12 +351,70 @@ export class LoginController {
 
     } catch (error) {
       console.error('Password reset error:', error);
-      
       res.status(500).json({
         success: false,
         message: 'Internal server error during password reset',
         timestamp: new Date().toISOString()
       });
+    }
+  }
+
+  /**
+   * Confirm password reset
+   */
+  async resetPassword(req: Request, res: Response): Promise<void> {
+    try {
+      const { token, password } = req.body as { token: string; password: string };
+
+      if (!token || !password) {
+        res.status(400).json({ success: false, message: 'Token and password are required', timestamp: new Date().toISOString() });
+        return;
+      }
+
+      // Verify token
+      let decoded: any;
+      try {
+        decoded = jwt.verify(token, config.auth.jwt.secret);
+      } catch (e) {
+        res.status(400).json({ success: false, message: 'Invalid or expired token', timestamp: new Date().toISOString() });
+        return;
+      }
+
+      if (!decoded || decoded.type !== 'password_reset') {
+        res.status(400).json({ success: false, message: 'Invalid token type', timestamp: new Date().toISOString() });
+        return;
+      }
+
+      // Lookup user by hashed token
+      const crypto = await import('crypto');
+      const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+      const check = await query('SELECT id, password_reset_token, password_reset_expires FROM users WHERE password_reset_token = $1', [tokenHash]);
+      if (check.rows.length === 0) {
+        res.status(400).json({ success: false, message: 'Invalid token', timestamp: new Date().toISOString() });
+        return;
+      }
+      const row = check.rows[0];
+      if (row.password_reset_expires && new Date(row.password_reset_expires) < new Date()) {
+        res.status(400).json({ success: false, message: 'Invalid or expired token', timestamp: new Date().toISOString() });
+        return;
+      }
+
+      // Validate password
+      const { passwordService } = await import('../../services/auth/password.service');
+      const validation = passwordService.validatePasswordFormat(password);
+      if (!validation.isValid) {
+        res.status(400).json({ success: false, message: validation.errors[0]?.message || 'Invalid password', timestamp: new Date().toISOString() });
+        return;
+      }
+
+      // Hash and update password, clear reset token
+      const hashed = await passwordService.hashPassword(password);
+      await query('UPDATE users SET password_hash = $1, password_reset_token = NULL, password_reset_expires = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [hashed, row.id]);
+
+      res.status(200).json({ success: true, message: 'Password reset successfully', timestamp: new Date().toISOString() });
+    } catch (error) {
+      console.error('Confirm password reset error:', error);
+      res.status(500).json({ success: false, message: 'Internal server error during password reset', timestamp: new Date().toISOString() });
     }
   }
 
@@ -330,13 +437,57 @@ export class LoginController {
 
       const { full_name, email, position, gender } = req.body;
 
+      // Basic validation for required fields
+      if (!full_name || !full_name.trim()) {
+        res.status(400).json({
+          success: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Full name is required'
+          },
+          message: 'Full name is required',
+          timestamp: new Date().toISOString()
+        });
+        return;
+      }
+
+      if (!email || !email.trim()) {
+        res.status(400).json({
+          success: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Email is required'
+          },
+          message: 'Email is required',
+          timestamp: new Date().toISOString()
+        });
+        return;
+      }
+
+      // Email format validation
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email.trim())) {
+        res.status(400).json({
+          success: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Invalid email format'
+          },
+          message: 'Invalid email format',
+          timestamp: new Date().toISOString()
+        });
+        return;
+      }
+
+      // Convert empty strings to undefined to avoid database issues
+      const updateData: any = {};
+      if (full_name && full_name.trim()) updateData.full_name = full_name.trim();
+      if (email && email.trim()) updateData.email = email.trim();
+      if (position && position.trim()) updateData.position = position.trim();
+      if (gender && gender.trim()) updateData.gender = gender.trim();
+
       // Update user profile
-      const result = await userService.updateUserProfile(user.userId, {
-        full_name,
-        email,
-        position,
-        gender
-      });
+      const result = await userService.updateUserProfile(user.userId, updateData);
 
       if (!result.success) {
         res.status(400).json(result);

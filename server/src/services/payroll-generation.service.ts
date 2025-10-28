@@ -122,8 +122,8 @@ export class PayrollGenerationService {
       // Calculate overtime hours
       const overtimeData = await this.calculateOvertimeHours(employee.id, startDate, endDate);
       
-      // Calculate benefits
-      const benefitsData = await this.calculateEmployeeBenefits(employee.id);
+      // Calculate benefits (respect yearly payment month/day)
+      const benefitsData = await this.calculateEmployeeBenefits(employee.id, startDate, endDate);
       
       // Calculate deductions
       const deductionsData = await this.calculateEmployeeDeductions(employee.id);
@@ -222,7 +222,7 @@ export class PayrollGenerationService {
        WHERE user_id = $1 
          AND date >= $2 
          AND date <= $3 
-         AND status = 'present'
+         AND status IN ('present', 'late', 'half_day', 'on_leave')
          AND EXTRACT(dow FROM date) BETWEEN 1 AND 5`,
       [userId, startDate, endDate]
     );
@@ -256,18 +256,42 @@ export class PayrollGenerationService {
   /**
    * Calculate employee benefits
    */
-  private async calculateEmployeeBenefits(userId: string): Promise<any[]> {
+  private async calculateEmployeeBenefits(userId: string, startDate: string, endDate: string): Promise<any[]> {
     const result = await query(
-      `SELECT eb.id, bt.id as benefit_type_id, bt.name as benefit_name, 
-              bc.name as benefit_category, bt.value as benefit_amount
+      `SELECT eb.id, bt.id as benefit_type_id, bt.name as benefit_name,
+              bc.name as benefit_category, bt.value as benefit_amount,
+              bt.frequency, bt.payment_month, bt.payment_day
        FROM employee_benefits eb
        JOIN benefit_types bt ON eb.benefit_type_id = bt.id
        JOIN benefit_categories bc ON bt.category_id = bc.id
-       WHERE eb.user_id = $1 AND eb.is_active = true`,
+       WHERE eb.user_id = $1 AND eb.is_active = true AND bt.is_active = true`,
       [userId]
     );
 
-    return result.rows;
+    const currentMonth = new Date(startDate).getMonth() + 1;
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+
+    const rows = result.rows || [];
+    // Include monthly benefits always; include yearly only in configured payment_month (and payment_day if provided within range)
+    const filtered = rows.filter((b: any) => {
+      if ((b.frequency || '').toLowerCase() === 'monthly') return true;
+      if ((b.frequency || '').toLowerCase() === 'yearly') {
+        if (!b.payment_month) return false;
+        if (Number(b.payment_month) !== currentMonth) return false;
+        if (b.payment_day) {
+          const day = Number(b.payment_day);
+          // Check if payment day falls inside the current period
+          const payDate = new Date(start.getFullYear(), start.getMonth(), day);
+          return payDate >= start && payDate <= end;
+        }
+        return true;
+      }
+      // Unknown frequency: default exclude
+      return false;
+    });
+
+    return filtered;
   }
 
   /**
@@ -408,7 +432,7 @@ export class PayrollGenerationService {
             FROM attendance_records 
             WHERE user_id = $1 
             AND date BETWEEN $2 AND $3
-            AND status IN ('present', 'half_day')
+          AND status IN ('present', 'late', 'half_day', 'on_leave')
           `, [employee.id, period.start_date, period.end_date]);
 
           const attendance = attendanceResult.rows[0];
@@ -420,7 +444,7 @@ export class PayrollGenerationService {
           const monthlySalary = Number(employee.monthly_salary) || 0;
           
           // Get benefits and deductions data
-          const benefitsData = await this.calculateEmployeeBenefits(employee.id);
+          const benefitsData = await this.calculateEmployeeBenefits(employee.id, period.start_date, period.end_date);
           const deductionsData = await this.calculateEmployeeDeductions(employee.id);
           
           // Get detailed benefits and deductions for record creation
