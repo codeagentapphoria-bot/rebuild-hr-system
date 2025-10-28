@@ -10,6 +10,7 @@ import { payrollGenerationService } from '../services/payroll-generation.service
 import { payrollPeriodService } from '../services/payroll-period.service';
 import { payrollRecordService } from '../services/payroll-record.service';
 import { jwtAuthMiddleware } from '../middleware/auth/jwt-auth.middleware';
+import { notificationService } from '../services/notification.service';
 
 export class PayrollGenerationController {
   /**
@@ -159,6 +160,21 @@ export class PayrollGenerationController {
         }
       }
 
+      // Notify HR users that department heads have approved and period is ready for HR review
+      try {
+        const periodName = (periodResult as any)?.data?.period_name || '';
+        await notificationService.notifyHRUsers(
+          'Payroll Approved by Department Head',
+          periodName
+            ? `Department payroll for ${periodName} has been approved and is ready for HR review`
+            : 'Department payroll has been approved and is ready for HR review',
+          'payroll',
+          { action_url: '/hr/payroll', action_text: 'Review Payroll' }
+        );
+      } catch (e) {
+        console.error('Failed to notify HR about department approval:', e);
+      }
+
       res.status(200).json({
         success: true,
         message: 'Payroll period approved by department head',
@@ -286,6 +302,21 @@ export class PayrollGenerationController {
       const result = await payrollGenerationService.regeneratePayrollForPeriod(periodId, (req as any).user?.userId || 'system');
 
       if (result.success) {
+        // Notify department heads that payroll has been reprocessed
+        try {
+          const periodName = period.period_name || '';
+          await notificationService.notifyDepartmentHeads(
+            'Payroll Reprocessed',
+            periodName
+              ? `Payroll for ${periodName} has been reprocessed. Please review again.`
+              : 'Payroll has been reprocessed. Please review again.',
+            'payroll',
+            { action_url: '/dept-head/payroll', action_text: 'Review Payroll' }
+          );
+        } catch (e) {
+          console.error('Failed to notify department heads after reprocess:', e);
+        }
+
         res.status(200).json({
           success: true,
           message: 'Payroll reprocessed successfully',
@@ -360,6 +391,21 @@ export class PayrollGenerationController {
           timestamp: new Date().toISOString()
         });
         return;
+      }
+
+      // Notify department heads that payroll is ready for department review
+      try {
+        const periodName = period.period_name || '';
+        await notificationService.notifyDepartmentHeads(
+          'Payroll Ready for Review',
+          periodName
+            ? `Payroll for ${periodName} is ready for department review`
+            : 'Payroll is ready for department review',
+          'payroll',
+          { action_url: '/dept-head/payroll', action_text: 'Review Payroll' }
+        );
+      } catch (e) {
+        console.error('Failed to notify department heads for review:', e);
       }
 
       res.status(200).json({
@@ -625,6 +671,13 @@ export class PayrollGenerationController {
         WHERE payroll_period_id = $1
         RETURNING *
       `, [periodId]);
+
+      // Notify all employees in this period about distribution
+      try {
+        await notificationService.notifyEmployeesOfPayrollDistribution(periodId, period.period_name || '');
+      } catch (e) {
+        console.error('Failed to notify employees of payroll distribution:', e);
+      }
 
       res.status(200).json({
         success: true,

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Search, Download, CheckCircle, AlertCircle, DollarSign, Calendar, Plus, Minus } from 'lucide-react';
+import { Search, Download, CheckCircle, AlertCircle, DollarSign, Calendar } from 'lucide-react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 
@@ -983,118 +983,89 @@ export const PayrollReview: React.FC = () => {
       {showPaystubModal && selectedPayroll && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-            {/* Paystub Header */}
-            <div className="bg-primary p-6 rounded-t-lg">
+            {/* Paystub Header (mirror HR PDF header) */}
+            <div className="p-6 border-b border-gray-200">
               <div className="text-center">
-                <h2 className="text-2xl font-bold text-black">TITO HR MANAGEMENT SYSTEM</h2>
-                <p className="text-lg text-black font-semibold">PAYSTUB</p>
-                <p className="text-sm text-gray-700">
+                <h1 className="text-lg font-bold text-textPrimary">TITO HR Management</h1>
+                <h2 className="text-base font-semibold text-textPrimary mt-1">Paystub</h2>
+                <p className="text-sm text-textSecondary mt-1">
                   {selectedPayroll.period_name} ({new Date(selectedPayroll.start_date).toLocaleDateString()} - {new Date(selectedPayroll.end_date).toLocaleDateString()})
                 </p>
               </div>
             </div>
 
-            {/* Employee Information */}
+            {/* Employee & Period (aligned with standardized card layout) */}
             <div className="p-6 border-b border-gray-200">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <h3 className="text-lg font-semibold text-textPrimary mb-4">Employee Information</h3>
-                  <div className="space-y-2">
-                    <div className="flex justify-between">
-                      <span className="text-textSecondary">Employee ID:</span>
-                      <span className="font-medium">{selectedPayroll.employee_id}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-textSecondary">Name:</span>
-                      <span className="font-medium">{selectedPayroll.employee_name}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-textSecondary">Department:</span>
-                      <span className="font-medium">{selectedPayroll.department_name}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-textSecondary">Position:</span>
-                      <span className="font-medium">{selectedPayroll.position || 'N/A'}</span>
-                    </div>
+              <div className="border border-gray-200 rounded-lg p-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-textSecondary">Employee</span>
+                    <span className="font-medium">{selectedPayroll.employee_name || 'N/A'}</span>
                   </div>
-                </div>
-                <div>
-                  <h3 className="text-lg font-semibold text-textPrimary mb-4">Pay Period</h3>
-                  <div className="space-y-2">
-                    <div className="flex justify-between">
-                      <span className="text-textSecondary">Period:</span>
-                      <span className="font-medium">{selectedPayroll.period_name}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-textSecondary">Start Date:</span>
-                      <span className="font-medium">{new Date(selectedPayroll.start_date).toLocaleDateString()}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-textSecondary">End Date:</span>
-                      <span className="font-medium">{new Date(selectedPayroll.end_date).toLocaleDateString()}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-textSecondary">Status:</span>
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(selectedPayroll.status)}`}>
-                        {selectedPayroll.status.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase())}
-                      </span>
-                    </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-textSecondary">Employee ID</span>
+                    <span className="font-medium">{selectedPayroll.employee_id_number || selectedPayroll.employee_id || 'N/A'}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-textSecondary">Department</span>
+                    <span className="font-medium">{selectedPayroll.department_name || 'N/A'}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-textSecondary">Pay Date</span>
+                    <span className="font-medium">{new Date().toLocaleDateString()}</span>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Salary Details */}
+            {/* Salary Details (neutral card layout) */}
             <div className="p-6 border-b border-gray-200">
               <h3 className="text-lg font-semibold text-textPrimary mb-4">Salary Details</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-textSecondary">Monthly Salary:</span>
-                    <span className="font-medium">₱{(selectedPayroll.monthly_salary || 0).toLocaleString()}</span>
+                <div className="border border-gray-200 rounded-lg p-4">
+                  <div className="flex justify-between py-1">
+                    <span className="text-textSecondary">Monthly Salary</span>
+                    <span className="font-medium">₱{Number(selectedPayroll.monthly_salary || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-textSecondary">Total Work Hours:</span>
-                    <span className="font-medium">{selectedPayroll.total_worked_hours || 0} hrs</span>
+                  <div className="flex justify-between py-1">
+                    <span className="text-textSecondary">Total Work Hours</span>
+                    <span className="font-medium">{Number(selectedPayroll.total_worked_hours || 0).toFixed(2)} hrs</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-textSecondary">Overtime Hours:</span>
-                    <span className="font-medium">{selectedPayroll.total_overtime_hours || 0} hrs</span>
+                  <div className="flex justify-between py-1">
+                    <span className="text-textSecondary">Overtime Hours</span>
+                    <span className="font-medium">{Number(selectedPayroll.total_overtime_hours || 0).toFixed(2)} hrs</span>
                   </div>
                 </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-textSecondary">Gross Pay:</span>
-                    <span className="font-medium text-lg">₱{selectedPayroll.gross_pay.toLocaleString()}</span>
+                <div className="border border-gray-200 rounded-lg p-4">
+                  <div className="flex justify-between py-1">
+                    <span className="text-textSecondary">Gross Pay</span>
+                    <span className="font-semibold">₱{Number(selectedPayroll.gross_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Benefits Breakdown */}
+            {/* Benefits (neutral card layout) */}
             <div className="p-6 border-b border-gray-200">
-              <h3 className="text-lg font-semibold text-textPrimary mb-4 flex items-center gap-2">
-                <Plus className="h-5 w-5 text-green-600" />
-                Benefits Breakdown
-              </h3>
+              <h3 className="text-lg font-semibold text-textPrimary mb-4">Benefits</h3>
               {benefitsLoading ? (
                 <div className="flex justify-center py-4">
                   <LoadingSpinner size="sm" />
                 </div>
               ) : payrollBenefits && payrollBenefits.length > 0 ? (
-                <div className="space-y-3">
+                <div className="border border-gray-200 rounded-lg p-4">
                   {payrollBenefits.map((benefit: any, index: number) => (
-                    <div key={index} className="flex justify-between items-center py-2 px-3 bg-green-50 rounded-lg">
-                      <div>
-                        <span className="font-medium text-textPrimary">{benefit.benefit_name}</span>
-                        <span className="text-sm text-textSecondary ml-2">({benefit.benefit_category})</span>
-                      </div>
-                      <span className="font-semibold text-green-600">+₱{Number(benefit.benefit_amount).toLocaleString()}</span>
+                    <div key={index} className="flex justify-between py-1 text-sm">
+                      <span className="text-textPrimary">
+                        {benefit.benefit_name}
+                        {benefit.benefit_category ? <span className="text-textSecondary ml-2">({benefit.benefit_category})</span> : null}
+                      </span>
+                      <span className="font-medium">+₱{Number(benefit.benefit_amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
                   ))}
-                  <div className="flex justify-between items-center pt-2 border-t border-green-200">
-                    <span className="font-semibold text-textPrimary">Total Benefits:</span>
-                    <span className="font-bold text-green-600 text-lg">+₱{selectedPayroll.total_benefits.toLocaleString()}</span>
+                  <div className="flex justify-between pt-2 mt-2 border-t border-gray-200">
+                    <span className="font-semibold text-textPrimary">Total Benefits</span>
+                    <span className="font-bold">+₱{Number(selectedPayroll.total_benefits || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                 </div>
               ) : (
@@ -1104,30 +1075,27 @@ export const PayrollReview: React.FC = () => {
               )}
             </div>
 
-            {/* Deductions Breakdown */}
+            {/* Deductions (neutral card layout) */}
             <div className="p-6 border-b border-gray-200">
-              <h3 className="text-lg font-semibold text-textPrimary mb-4 flex items-center gap-2">
-                <Minus className="h-5 w-5 text-red-600" />
-                Deductions Breakdown
-              </h3>
+              <h3 className="text-lg font-semibold text-textPrimary mb-4">Deductions</h3>
               {deductionsLoading ? (
                 <div className="flex justify-center py-4">
                   <LoadingSpinner size="sm" />
                 </div>
               ) : payrollDeductions && payrollDeductions.length > 0 ? (
-                <div className="space-y-3">
+                <div className="border border-gray-200 rounded-lg p-4">
                   {payrollDeductions.map((deduction: any, index: number) => (
-                    <div key={index} className="flex justify-between items-center py-2 px-3 bg-red-50 rounded-lg">
-                      <div>
-                        <span className="font-medium text-textPrimary">{deduction.deduction_name}</span>
-                        <span className="text-sm text-textSecondary ml-2">({deduction.deduction_category})</span>
-                      </div>
-                      <span className="font-semibold text-red-600">-₱{Number(deduction.deduction_amount).toLocaleString()}</span>
+                    <div key={index} className="flex justify-between py-1 text-sm">
+                      <span className="text-textPrimary">
+                        {deduction.deduction_name}
+                        {deduction.deduction_category ? <span className="text-textSecondary ml-2">({deduction.deduction_category})</span> : null}
+                      </span>
+                      <span className="font-medium">-₱{Number(deduction.deduction_amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
                   ))}
-                  <div className="flex justify-between items-center pt-2 border-t border-red-200">
-                    <span className="font-semibold text-textPrimary">Total Deductions:</span>
-                    <span className="font-bold text-red-600 text-lg">-₱{selectedPayroll.total_deductions.toLocaleString()}</span>
+                  <div className="flex justify-between pt-2 mt-2 border-t border-gray-200">
+                    <span className="font-semibold text-textPrimary">Total Deductions</span>
+                    <span className="font-bold">-₱{Number(selectedPayroll.total_deductions || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                 </div>
               ) : (
@@ -1137,15 +1105,15 @@ export const PayrollReview: React.FC = () => {
               )}
             </div>
 
-            {/* Final Calculation */}
-            <div className="p-6 bg-gray-50">
-              <div className="flex justify-between items-center">
-                <span className="text-xl font-semibold text-textPrimary">Net Pay:</span>
-                <span className="text-3xl font-bold text-primary">₱{selectedPayroll.net_pay.toLocaleString()}</span>
+            {/* Summary (single card to mirror HR template) */}
+            <div className="p-6 bg-gray-50 border-t border-gray-200">
+              <div className="border border-gray-200 rounded-lg p-4">
+                <div className="flex justify-between py-1 text-sm"><span>Gross Pay</span><span className="font-medium">₱{Number(selectedPayroll.gross_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+                <div className="flex justify-between py-1 text-sm"><span>Benefits</span><span className="font-medium">+₱{Number(selectedPayroll.total_benefits || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+                <div className="flex justify-between py-1 text-sm"><span>Deductions</span><span className="font-medium">-₱{Number(selectedPayroll.total_deductions || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+                <div className="flex justify-between py-2 mt-2 border-t border-gray-200"><span className="font-semibold">Net Pay</span><span className="text-xl font-bold">₱{Number(selectedPayroll.net_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
               </div>
-              <div className="mt-4 text-sm text-textSecondary">
-                <p>Payment will be processed according to company policy.</p>
-              </div>
+              <div className="mt-4 text-xs text-center text-textSecondary">Generated on: {new Date().toLocaleString()}</div>
             </div>
 
             {/* Modal Actions */}

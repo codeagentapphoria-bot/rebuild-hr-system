@@ -5,6 +5,7 @@ import { LeaveRequestService } from '../services/leave-request.service';
 import { OvertimeService } from '../services/overtime.service';
 import { PayrollPeriodService } from '../services/payroll-period.service';
 import { PayrollRecordService } from '../services/payroll-record.service';
+import { notificationService } from '../services/notification.service';
 
 export class DepartmentDashboardController {
   /**
@@ -853,6 +854,30 @@ export class DepartmentDashboardController {
 
         periodStatus = 'distributed';
         autoDistributed = true;
+
+        // Notify employees if auto-distributed
+        try {
+          const periodName = periodResult.rows[0]?.period_name || '';
+          await notificationService.notifyEmployeesOfPayrollDistribution(period_id, periodName);
+        } catch (e) {
+          console.error('Failed to notify employees on auto distribution:', e);
+        }
+      }
+
+      // Notify HR users that this department approved payroll
+      try {
+        const departmentName = (await query('SELECT name FROM departments WHERE id = $1', [departmentId])).rows[0]?.name || 'Department';
+        const periodName = periodResult.rows[0]?.period_name || '';
+        await notificationService.notifyHRUsers(
+          'Department Payroll Approved',
+          periodName
+            ? `${departmentName} approved payroll for ${periodName}`
+            : `${departmentName} approved payroll`,
+          'payroll',
+          { action_url: '/hr/payroll', action_text: 'Review Payroll' }
+        );
+      } catch (e) {
+        console.error('Failed to notify HR on department approval:', e);
       }
 
       res.json({
@@ -1111,6 +1136,21 @@ export class DepartmentDashboardController {
         )
         RETURNING *
       `, [notes || 'Department head requested HR review', period_id, departmentId]);
+
+      // Notify HR users that department head requested HR review
+      try {
+        const periodName = periodResult.rows[0]?.period_name || '';
+        await notificationService.notifyHRUsers(
+          'Payroll Review Requested',
+          periodName
+            ? `${departmentName} requested HR review for payroll period ${periodName}`
+            : `${departmentName} requested HR review for payroll`,
+          'payroll',
+          { action_url: '/hr/payroll', action_text: 'Review Payroll' }
+        );
+      } catch (e) {
+        console.error('Failed to notify HR on review request:', e);
+      }
 
       res.json({
         success: true,

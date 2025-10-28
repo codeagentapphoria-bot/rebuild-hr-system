@@ -178,7 +178,7 @@ export class PayrollGenerationService {
             if (deduction.actual_amount > 0) {
               await payrollDeductionService.createPayrollDeduction(
                 payrollRecord.data.id,
-                deduction.id,
+                deduction.deduction_type_id || deduction.id,
                 deduction.deduction_name,
                 deduction.deduction_category,
                 deduction.actual_amount
@@ -517,7 +517,7 @@ export class PayrollGenerationService {
                 if (deduction.actual_amount > 0) {
                   await payrollDeductionService.createPayrollDeduction(
                     recordResult.data.id,
-                    deduction.id,
+                    deduction.deduction_type_id || deduction.id,
                     deduction.deduction_name,
                     deduction.deduction_category,
                     deduction.actual_amount
