@@ -7,7 +7,6 @@ import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
 
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
-import { Alert } from '../../components/ui/Alert';
 import { useAuthStore } from '../../store/auth';
 
 const loginSchema = z.object({
@@ -193,18 +192,6 @@ export const LoginPage: React.FC = () => {
         
         <form className="mt-8 space-y-6" onSubmit={handleSubmit(onSubmit)}>
           {console.log('[DEBUG] Should show error?', !!errorState.message, errorState)}
-          {errorState.message && (
-            <Alert 
-              variant="error" 
-              title={
-                errorState.type === 'email' ? 'Email Not Found' :
-                errorState.type === 'password' ? 'Incorrect Password' :
-                'Login Failed'
-              }
-            >
-              {errorState.message}
-            </Alert>
-          )}
           
           <div className="space-y-4">
             <Input
