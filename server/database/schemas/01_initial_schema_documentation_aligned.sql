@@ -4,6 +4,7 @@
 -- Created: 2025-01-15
 -- Version: 1.3.2
 -- Description: Complete database schema aligned with documentation
+-- Updated: 2025-10-27 - Added notifications table, captured attendance images, expanded time correction window
 -- Updated: 2025-10-26 - Added leave request cancellation support and payroll workflow improvements
 -- Updated: 2025-01-15 - Added department head notes for HR review requests and multi-department payroll review support
 -- 
@@ -142,6 +143,12 @@ CREATE TABLE IF NOT EXISTS attendance_records (
     leave_type_name VARCHAR(100),
     notes TEXT,
     
+    -- Captured Images per Session (for kiosk system)
+    morning_login_captured_image TEXT,
+    morning_logout_captured_image TEXT,
+    afternoon_login_captured_image TEXT,
+    afternoon_logout_captured_image TEXT,
+    
     -- Timestamps
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -212,7 +219,7 @@ CREATE TABLE IF NOT EXISTS time_correction_requests (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (attendance_record_id) REFERENCES attendance_records(id) ON DELETE CASCADE,
     FOREIGN KEY (approved_by) REFERENCES users(id) ON DELETE SET NULL,
-    CHECK (requested_time >= '08:00:00' AND requested_time <= '17:00:00'),
+    CHECK (requested_time >= '06:00:00' AND requested_time <= '20:00:00'),
     UNIQUE(user_id, attendance_record_id, correction_type)
 );
 
@@ -582,6 +589,37 @@ CREATE TABLE IF NOT EXISTS system_logs (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Notifications table (depends on users)
+CREATE TABLE IF NOT EXISTS notifications (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    
+    -- Notification Details
+    title VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+    type VARCHAR(50) NOT NULL, -- 'leave_request', 'overtime_request', 'time_correction', 'payroll', 'system', 'info', 'success', 'warning', 'error'
+    
+    -- Related Entity (optional)
+    related_entity_type VARCHAR(50), -- 'leave_request', 'overtime_request', 'time_correction_request', 'payroll_record', 'employee', 'department'
+    related_entity_id UUID,
+    
+    -- Status
+    is_read BOOLEAN DEFAULT FALSE,
+    is_important BOOLEAN DEFAULT FALSE,
+    
+    -- Action (optional)
+    action_url VARCHAR(500),
+    action_text VARCHAR(100),
+    
+    -- Timestamps
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    read_at TIMESTAMP,
+    
+    -- Constraints
+    CHECK (type IN ('leave_request', 'overtime_request', 'time_correction', 'payroll', 'system', 'info', 'success', 'warning', 'error')),
+    CHECK (related_entity_type IN ('leave_request', 'overtime_request', 'time_correction_request', 'payroll_record', 'employee', 'department') OR related_entity_type IS NULL)
+);
+
 -- ===========================================
 -- 9. CREATE INDEXES FOR PERFORMANCE
 -- ===========================================
@@ -617,6 +655,13 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action);
 -- System logs indexes
 CREATE INDEX IF NOT EXISTS idx_system_logs_level ON system_logs(level);
 CREATE INDEX IF NOT EXISTS idx_system_logs_created_at ON system_logs(created_at);
+
+-- Notifications indexes
+CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_type ON notifications(type);
+CREATE INDEX IF NOT EXISTS idx_notifications_is_read ON notifications(is_read);
+CREATE INDEX IF NOT EXISTS idx_notifications_created_at ON notifications(created_at);
+CREATE INDEX IF NOT EXISTS idx_notifications_user_unread ON notifications(user_id, is_read) WHERE is_read = FALSE;
 
 -- ===========================================
 -- 10. CREATE TRIGGERS FOR UPDATED_AT
