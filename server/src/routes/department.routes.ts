@@ -19,6 +19,11 @@ router.use(jwtAuthMiddleware.authenticate as any);
 router.post('/', jwtAuthMiddleware.requireRole(['hr']), departmentController.createDepartment.bind(departmentController));
 router.get('/', jwtAuthMiddleware.requireRole(['hr', 'department_head']), departmentController.getAllDepartments.bind(departmentController));
 router.get('/without-heads', jwtAuthMiddleware.requireRole(['hr']), departmentController.getDepartmentsWithoutHeads.bind(departmentController));
+// Bulk import organization units (departments + heads + employees)
+router.post('/bulk-import-organization', jwtAuthMiddleware.requireRole(['hr']), (req, res, next) => {
+  // Defer to controller via any for typing simplicity
+  (departmentController as any).bulkImportOrganization?.(req, res, next);
+});
 router.get('/:id', jwtAuthMiddleware.requireRole(['hr', 'department_head']), departmentController.getDepartmentById.bind(departmentController));
 router.put('/:id', jwtAuthMiddleware.requireRole(['hr']), departmentController.updateDepartment.bind(departmentController));
 router.delete('/:id', jwtAuthMiddleware.requireRole(['hr']), departmentController.deleteDepartment.bind(departmentController));

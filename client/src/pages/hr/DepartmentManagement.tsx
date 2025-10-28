@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, Edit, Trash2, Building } from 'lucide-react';
+import { Plus, Search, Edit, Trash2, Building, Upload } from 'lucide-react';
 
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Alert } from '../../components/ui/Alert';
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
 import { DepartmentForm } from '../../components/forms/DepartmentForm';
+import { DepartmentOrganizationBulkImport } from '../../components/forms/DepartmentOrganizationBulkImport';
 import { api } from '../../services/api';
 import type { Department } from '../../types';
 
@@ -15,6 +16,8 @@ export const DepartmentManagement: React.FC = () => {
   const [showForm, setShowForm] = useState(false);
   const [editingDepartment, setEditingDepartment] = useState<Department | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [showOrgImport, setShowOrgImport] = useState(false);
+  const [orgImportError, setOrgImportError] = useState<{ message: string; errors?: any[] } | null>(null);
   const queryClient = useQueryClient();
 
   // Fetch departments
@@ -96,14 +99,66 @@ export const DepartmentManagement: React.FC = () => {
           <h1 className="text-2xl font-bold text-textPrimary">Department Management</h1>
           <p className="text-textSecondary">Manage departments and assign department heads</p>
         </div>
-        <Button
-          onClick={() => setShowForm(true)}
-          className="flex items-center gap-2"
-        >
-          <Plus className="h-4 w-4" />
-          Add Department
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setShowOrgImport(true)}
+            className="flex items-center gap-2"
+          >
+            <Upload className="h-4 w-4" />
+            Bulk Import Organization
+          </Button>
+          <Button
+            onClick={() => setShowForm(true)}
+            className="flex items-center gap-2"
+          >
+            <Plus className="h-4 w-4" />
+            Add Department
+          </Button>
+        </div>
       </div>
+
+      {orgImportError && (
+        <Alert variant="error" title="Bulk Import Failed">
+          <div className="space-y-2">
+            <div>{orgImportError.message}</div>
+            {Array.isArray(orgImportError.errors) && orgImportError.errors.length > 0 && (
+              <div>
+                <div className="text-sm font-medium text-textPrimary mb-1">Top errors</div>
+                <div className="border border-gray-200 rounded">
+                  <div className="max-h-40 overflow-y-auto">
+                    <table className="min-w-full divide-y divide-gray-200">
+                      <thead className="bg-gray-50">
+                        <tr>
+                          <th className="px-3 py-2 text-left text-xs font-medium text-textSecondary uppercase tracking-wider">Entity</th>
+                          <th className="px-3 py-2 text-left text-xs font-medium text-textSecondary uppercase tracking-wider">Department</th>
+                          <th className="px-3 py-2 text-left text-xs font-medium text-textSecondary uppercase tracking-wider">Email</th>
+                          <th className="px-3 py-2 text-left text-xs font-medium text-textSecondary uppercase tracking-wider">Error</th>
+                        </tr>
+                      </thead>
+                      <tbody className="bg-white divide-y divide-gray-200">
+                        {orgImportError.errors.slice(0, 5).map((e: any, idx: number) => (
+                          <tr key={idx}>
+                            <td className="px-3 py-2 text-sm text-textPrimary">{e.entity || '-'}</td>
+                            <td className="px-3 py-2 text-sm text-textPrimary">{e.department || '-'}</td>
+                            <td className="px-3 py-2 text-sm text-textPrimary">{e.email || '-'}</td>
+                            <td className="px-3 py-2 text-sm text-textPrimary">{e.error || e.warning}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {orgImportError.errors.length > 5 && (
+                    <div className="px-3 py-2 bg-gray-50 text-sm text-textSecondary text-center">
+                      ... and {orgImportError.errors.length - 5} more errors
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </Alert>
+      )}
 
       {/* Search and Filters */}
       <div className="flex items-center gap-4">
@@ -221,6 +276,22 @@ export const DepartmentManagement: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Bulk Import Organization Modal */}
+      {showOrgImport && (
+        <DepartmentOrganizationBulkImport
+          onSuccess={() => {
+            setShowOrgImport(false);
+            setOrgImportError(null);
+            queryClient.invalidateQueries({ queryKey: ['departments'] });
+          }}
+          onCancel={() => setShowOrgImport(false)}
+          onError={(msg: string, errs?: any[]) => {
+            setShowOrgImport(false);
+            setOrgImportError({ message: msg, errors: errs });
+          }}
+        />
       )}
     </div>
   );

@@ -29,6 +29,8 @@ export const DepartmentEmployees: React.FC = () => {
     enabled: !!selectedEmployee,
   });
 
+  
+
   const handleViewProfile = (employee: any) => {
     setSelectedEmployee(employee);
     setShowProfileModal(true);
@@ -272,6 +274,8 @@ export const DepartmentEmployees: React.FC = () => {
           </div>
         </div>
       )}
+
+      
     </div>
   );
 };

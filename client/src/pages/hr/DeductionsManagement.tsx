@@ -9,6 +9,7 @@ import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
 import { DeductionTypeForm } from '../../components/forms/DeductionTypeForm';
 import { DeductionCategoryForm } from '../../components/forms/DeductionCategoryForm';
 import { EmployeeDeductionForm } from '../../components/forms/EmployeeDeductionForm';
+import { EmployeeDeductionBulkImport } from '../../components/forms/EmployeeDeductionBulkImport';
 import { EmployeeDeductionsModal } from '../../components/forms/EmployeeDeductionsModal';
 import { api } from '../../services/api';
 import type { DeductionType, DeductionCategory, Employee, EmployeeDeduction } from '../../types';
@@ -25,6 +26,10 @@ export const DeductionsManagement: React.FC = () => {
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [deleteType, setDeleteType] = useState<'soft' | 'hard' | null>(null);
+  const [showBulkImport, setShowBulkImport] = useState(false);
+  const [feedback, setFeedback] = useState<{ variant: 'success' | 'error' | 'warning' | 'info'; message: string } | null>(null);
+  const [feedbackDetails, setFeedbackDetails] = useState<any[] | null>(null);
+  const [showFeedbackDetails, setShowFeedbackDetails] = useState(false);
   const queryClient = useQueryClient();
 
   // Helper function to safely extract array data from API response
@@ -303,16 +308,57 @@ export const DeductionsManagement: React.FC = () => {
               Add Deduction Type
             </Button>
           ) : (
-            <Button
-              onClick={() => setShowAssignmentForm(true)}
-              className="flex items-center gap-2"
-            >
-              <Plus className="h-4 w-4" />
-              Assign Deduction
-            </Button>
+            <>
+              <Button
+                onClick={() => setShowAssignmentForm(true)}
+                className="flex items-center gap-2"
+              >
+                <Plus className="h-4 w-4" />
+                Assign Deduction
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => setShowBulkImport(true)}
+                className="flex items-center gap-2"
+              >
+                Bulk Import
+              </Button>
+            </>
           )}
         </div>
       </div>
+
+      {feedback && (
+        <Alert
+          variant={feedback.variant}
+          title={feedback.variant === 'success' ? 'Success' : feedback.variant === 'error' ? 'Error' : undefined}
+          onClose={() => { setFeedback(null); setFeedbackDetails(null); setShowFeedbackDetails(false); }}
+          className="-mt-2"
+        >
+          <div className="space-y-2">
+            <div>{feedback.message}</div>
+            {Array.isArray(feedbackDetails) && feedbackDetails.length > 0 && (
+              <div>
+                <button
+                  className="text-sm text-blue-700 underline"
+                  onClick={() => setShowFeedbackDetails((s) => !s)}
+                >
+                  {showFeedbackDetails ? 'Hide details' : `Show details (${feedbackDetails.length})`}
+                </button>
+                {showFeedbackDetails && (
+                  <div className="mt-2 max-h-40 overflow-y-auto border border-gray-200 rounded-md p-2 bg-gray-50">
+                    <ul className="list-disc list-inside space-y-1 text-sm">
+                      {feedbackDetails.slice(0, 100).map((e: any, idx: number) => (
+                        <li key={idx} className="text-red-700">Row {e.index}: {e.error}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </Alert>
+      )}
 
       {/* Tabs */}
       <div className="border-b border-gray-200">
@@ -615,6 +661,27 @@ export const DeductionsManagement: React.FC = () => {
           onSubmit={handleUpdateAssignment}
           onCancel={() => setEditingAssignment(null)}
           isLoading={updateAssignmentMutation.isPending}
+        />
+      )}
+
+      {/* Bulk Import Modal */}
+      {showBulkImport && (
+        <EmployeeDeductionBulkImport
+          onSuccess={(result: any) => {
+            const total = result?.summary?.total ?? result?.data?.length ?? 0;
+            const success = result?.summary?.success ?? result?.data?.length ?? 0;
+            const failed = result?.summary?.failed ?? result?.errors?.length ?? 0;
+            setShowBulkImport(false);
+            setFeedbackDetails(result?.errors || []);
+            setShowFeedbackDetails(false);
+            setFeedback({
+              variant: failed > 0 ? 'warning' : 'success',
+              message: failed > 0
+                ? `Deduction bulk import completed. Success: ${success}/${total}. Some rows failed. Click "Show details" to view errors.`
+                : `Deduction bulk import completed. Success: ${success}/${total}.`,
+            });
+          }}
+          onCancel={() => setShowBulkImport(false)}
         />
       )}
 

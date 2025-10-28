@@ -7,10 +7,9 @@ import { Button } from '../ui/Button';
 import { Alert } from '../ui/Alert';
 import { LoadingSpinner } from '../ui/LoadingSpinner';
 import { api } from '../../services/api';
-import type { Department } from '../../types';
 
 interface EmployeeBulkImportProps {
-  departments: Department[];
+  departments: { id: string; name: string }[];
   onSuccess: () => void;
   onCancel: () => void;
 }

@@ -1045,7 +1045,7 @@ export class EmployeeController {
    */
   async bulkImportEmployees(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const employeesData: CreateEmployeeRequest[] = req.body.employees || req.body;
+      const employeesData: CreateEmployeeRequest[] = (req.body as any).employees || req.body;
 
       if (!Array.isArray(employeesData) || employeesData.length === 0) {
         throw new CustomError('Invalid request. Expected an array of employee data.', 400);

@@ -12,7 +12,8 @@ import {
   CheckCircle,
   Edit,
   QrCode,
-  Crown
+  Crown,
+  Monitor
 } from 'lucide-react';
 import { useAuthStore } from '../../store/auth';
 import { cn } from '../../utils/cn';
@@ -54,6 +55,12 @@ const navigationItems: NavigationItem[] = [
     path: '/hr/id-cards',
     label: 'ID Cards',
     icon: QrCode,
+    roles: ['hr'],
+  },
+  {
+    path: '/hr/kiosks',
+    label: 'Kiosks',
+    icon: Monitor,
     roles: ['hr'],
   },
   {

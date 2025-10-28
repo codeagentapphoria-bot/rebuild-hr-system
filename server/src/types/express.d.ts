@@ -16,6 +16,13 @@ declare global {
         mimetype: string;
         uploadedAt: string;
       }>;
+      kiosk?: {
+        id: string;
+        name: string;
+        location?: string | null;
+        api_key: string;
+        is_active: boolean;
+      };
     }
   }
 }

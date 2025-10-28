@@ -148,6 +148,28 @@ export class EmployeeBenefitController {
   }
 
   /**
+   * Initialize employee benefits for all active employees
+   */
+  async initializeEmployeeBenefitsForAllEmployees(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const assigned_by = req.user?.userId;
+      if (!assigned_by) {
+        throw new CustomError('Assigned by user is required', 400);
+      }
+
+      const result = await employeeBenefitService.initializeEmployeeBenefitsForAllEmployees(assigned_by);
+
+      if (result.success) {
+        res.status(200).json(result);
+      } else {
+        res.status(400).json(result);
+      }
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
    * Activate employee benefit
    */
   async activateEmployeeBenefit(req: Request, res: Response, next: NextFunction): Promise<void> {

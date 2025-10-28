@@ -361,6 +361,65 @@ export class EmployeeBenefitService {
   }
 
   /**
+   * Initialize employee benefits for all active employees
+   */
+  async initializeEmployeeBenefitsForAllEmployees(assigned_by: string): Promise<EmployeeBenefitsResponse> {
+    try {
+      // Fetch all active employees
+      const usersResult = await query(
+        "SELECT id FROM users WHERE role = 'employee' AND is_active = true",
+        []
+      );
+
+      // Fetch all active benefit types once
+      const benefitTypesResult = await query(
+        'SELECT id FROM benefit_types WHERE is_active = true ORDER BY name',
+        []
+      );
+
+      const employees = usersResult.rows as { id: string }[];
+      const benefitTypes = benefitTypesResult.rows as { id: string }[];
+
+      const createdBenefits: EmployeeBenefit[] = [];
+
+      for (const employee of employees) {
+        for (const benefitType of benefitTypes) {
+          // Skip if already exists
+          const existing = await query(
+            'SELECT id FROM employee_benefits WHERE user_id = $1 AND benefit_type_id = $2',
+            [employee.id, benefitType.id]
+          );
+
+          if (existing.rows.length === 0) {
+            const result = await this.createEmployeeBenefit({
+              user_id: employee.id,
+              benefit_type_id: benefitType.id,
+              assigned_by
+            });
+            if (result.success && result.data) {
+              createdBenefits.push(result.data);
+            }
+          }
+        }
+      }
+
+      return {
+        success: true,
+        data: createdBenefits,
+        message: 'Employee benefits initialized for all employees successfully',
+        timestamp: new Date().toISOString()
+      };
+    } catch (error) {
+      console.error('Error in initializeEmployeeBenefitsForAllEmployees:', error);
+      return {
+        success: false,
+        message: 'Failed to initialize benefits for all employees',
+        timestamp: new Date().toISOString()
+      };
+    }
+  }
+
+  /**
    * Remove employee benefit
    */
   async removeEmployeeBenefit(id: string, removed_by: string, removal_reason?: string): Promise<EmployeeBenefitResponse> {

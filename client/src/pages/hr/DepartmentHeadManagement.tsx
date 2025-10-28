@@ -1,18 +1,21 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, Edit, Trash2, Building, Crown } from 'lucide-react';
+import { Plus, Search, Edit, Trash2, Building, Crown, Upload } from 'lucide-react';
 
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Alert } from '../../components/ui/Alert';
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
 import { DepartmentHeadForm } from '../../components/forms/DepartmentHeadForm';
+import { DepartmentHeadBulkImport } from '../../components/forms/DepartmentHeadBulkImport';
 import { api } from '../../services/api';
 import type { DepartmentHead, Department } from '../../types';
 
 export const DepartmentHeadManagement: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [showForm, setShowForm] = useState(false);
+  const [showBulkImport, setShowBulkImport] = useState(false);
+  const [bulkImportError, setBulkImportError] = useState<{ message: string; errors?: any[] } | null>(null);
   const [editingDepartmentHead, setEditingDepartmentHead] = useState<DepartmentHead | undefined>(undefined);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [deleteType, setDeleteType] = useState<'soft' | 'hard' | null>(null);
@@ -155,14 +158,64 @@ export const DepartmentHeadManagement: React.FC = () => {
           <h1 className="text-2xl font-bold text-textPrimary">Department Head Management</h1>
           <p className="text-textSecondary">Manage department heads and their assignments</p>
         </div>
-        <Button
-          onClick={() => setShowForm(true)}
-          className="flex items-center gap-2"
-        >
-          <Plus className="h-4 w-4" />
-          Add Department Head
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setShowBulkImport(true)}
+            className="flex items-center gap-2"
+          >
+            <Upload className="h-4 w-4" />
+            Bulk Import
+          </Button>
+          <Button
+            onClick={() => setShowForm(true)}
+            className="flex items-center gap-2"
+          >
+            <Plus className="h-4 w-4" />
+            Add Department Head
+          </Button>
+        </div>
       </div>
+
+      {bulkImportError && (
+        <Alert variant="error" title="Bulk Import Failed">
+          <div className="space-y-2">
+            <div>{bulkImportError.message}</div>
+            {Array.isArray(bulkImportError.errors) && bulkImportError.errors.length > 0 && (
+              <div>
+                <div className="text-sm font-medium text-textPrimary mb-1">Top errors</div>
+                <div className="border border-gray-200 rounded">
+                  <div className="max-h-40 overflow-y-auto">
+                    <table className="min-w-full divide-y divide-gray-200">
+                      <thead className="bg-gray-50">
+                        <tr>
+                          <th className="px-3 py-2 text-left text-xs font-medium text-textSecondary uppercase tracking-wider">Row</th>
+                          <th className="px-3 py-2 text-left text-xs font-medium text-textSecondary uppercase tracking-wider">Email</th>
+                          <th className="px-3 py-2 text-left text-xs font-medium text-textSecondary uppercase tracking-wider">Error</th>
+                        </tr>
+                      </thead>
+                      <tbody className="bg-white divide-y divide-gray-200">
+                        {bulkImportError.errors.slice(0, 5).map((e: any, idx: number) => (
+                          <tr key={idx}>
+                            <td className="px-3 py-2 text-sm text-textPrimary">{e.row}</td>
+                            <td className="px-3 py-2 text-sm text-textPrimary">{e.email || '-'}</td>
+                            <td className="px-3 py-2 text-sm text-textPrimary">{e.error || e.warning}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {bulkImportError.errors.length > 5 && (
+                    <div className="px-3 py-2 bg-gray-50 text-sm text-textSecondary text-center">
+                      ... and {bulkImportError.errors.length - 5} more errors
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </Alert>
+      )}
 
       {/* Search and Filters */}
       <div className="flex items-center gap-4">
@@ -302,6 +355,22 @@ export const DepartmentHeadManagement: React.FC = () => {
           onCancel={() => setEditingDepartmentHead(undefined)}
           departments={departments?.data?.data || []}
           isLoading={updateMutation.isPending}
+        />
+      )}
+
+      {/* Bulk Import Modal */}
+      {showBulkImport && (
+        <DepartmentHeadBulkImport
+          departments={(departments?.data?.data || []).map((d: Department) => ({ id: d.id, name: d.name }))}
+          onSuccess={() => {
+            setShowBulkImport(false);
+            queryClient.invalidateQueries({ queryKey: ['department-heads'] });
+          }}
+          onCancel={() => setShowBulkImport(false)}
+          onError={(msg: string, errors?: any[]) => {
+            setBulkImportError({ message: msg, errors });
+            setShowBulkImport(false);
+          }}
         />
       )}
 
