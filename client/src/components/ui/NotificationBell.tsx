@@ -69,6 +69,18 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ className = 
     // Handle action URL if provided
     if (notification.action_url) {
       setIsOpen(false); // Close the dropdown
+
+      // Backward compatibility for older Payroll Distributed notifications:
+      // If action_url is '/employee/payroll' but we have related_entity_id (period), add deep-link for auto download
+      if (
+        notification.title === 'Payroll Distributed' &&
+        notification.action_url === '/employee/payroll' &&
+        notification.related_entity_id
+      ) {
+        navigate(`/employee/payroll?period_id=${notification.related_entity_id}&download=1`);
+        return;
+      }
+
       navigate(notification.action_url);
     }
   };

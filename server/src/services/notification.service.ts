@@ -219,10 +219,10 @@ export class NotificationService {
         };
       }
 
-      // Create bulk insert query
+      // Create bulk insert query (9 columns)
       const values = userIds.map((userId, index) => {
-        const baseIndex = index * 8;
-        return `($${baseIndex + 1}, $${baseIndex + 2}, $${baseIndex + 3}, $${baseIndex + 4}, $${baseIndex + 5}, $${baseIndex + 6}, $${baseIndex + 7}, $${baseIndex + 8})`;
+        const baseIndex = index * 9;
+        return `($${baseIndex + 1}, $${baseIndex + 2}, $${baseIndex + 3}, $${baseIndex + 4}, $${baseIndex + 5}, $${baseIndex + 6}, $${baseIndex + 7}, $${baseIndex + 8}, $${baseIndex + 9})`;
       }).join(', ');
 
       const params = userIds.flatMap(userId => [
@@ -538,8 +538,59 @@ export class NotificationService {
   }
 
   async sendPayrollNotification(payrollData: any): Promise<void> {
-    // Implementation for payroll notifications
-    console.log('Payroll notification:', payrollData);
+    try {
+      const periodName = payrollData?.period_name || 'the current period';
+
+      // Notify all department heads that payroll was generated
+      await this.notifyDepartmentHeads(
+        'Payroll Generated',
+        `Payroll for ${periodName} has been generated and is being prepared for department review`,
+        'payroll',
+        {
+          action_url: '/dept-head/payroll',
+          action_text: 'Review Payroll',
+          related_entity_type: undefined,
+          related_entity_id: payrollData?.id,
+          is_important: true,
+        }
+      );
+    } catch (error) {
+      console.error('Failed to send payroll generated notification:', error);
+    }
+  }
+
+  /**
+   * Notify all employees in a payroll period that payroll was distributed
+   */
+  async notifyEmployeesOfPayrollDistribution(periodId: string, periodName: string): Promise<void> {
+    try {
+      // Get all employee user_ids for this payroll period
+      const result = await query(
+        `SELECT DISTINCT user_id FROM payroll_records WHERE payroll_period_id = $1`,
+        [periodId]
+      );
+
+      const employeeIds = result.rows.map((r: any) => r.user_id).filter(Boolean);
+      if (employeeIds.length === 0) {
+        return;
+      }
+
+      await this.createBulkNotification(
+        employeeIds,
+        'Payroll Distributed',
+        `Your paystub for ${periodName} is now available`,
+        'success',
+        {
+          action_url: `/employee/payroll?period_id=${periodId}&download=1`,
+          action_text: 'Download Paystub',
+          related_entity_type: undefined,
+          related_entity_id: periodId,
+          is_important: false,
+        }
+      );
+    } catch (error) {
+      console.error('Failed to notify employees of payroll distribution:', error);
+    }
   }
 
   async sendTimeCorrectionApprovalNotification(timeCorrectionRequest: any): Promise<void> {

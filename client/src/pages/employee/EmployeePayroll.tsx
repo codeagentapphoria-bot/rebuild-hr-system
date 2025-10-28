@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, FileText, Calendar, DollarSign, Search, Filter } from 'lucide-react';
 import jsPDF from 'jspdf';
@@ -10,6 +10,7 @@ import { Alert } from '../../components/ui/Alert';
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
 import { api } from '../../services/api';
 import { useAuthStore } from '../../store/auth';
+import { useLocation } from 'react-router-dom';
 
 interface PayrollRecord {
   id: string;
@@ -28,6 +29,8 @@ export const EmployeePayroll: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('all');
   const [isDownloading, setIsDownloading] = useState(false);
   const { user } = useAuthStore();
+  const location = useLocation();
+  const autoDownloadTriggeredRef = useRef(false);
 
   // Fetch payroll records
   const { data: payrollRecords, isLoading, error } = useQuery({
@@ -45,6 +48,28 @@ export const EmployeePayroll: React.FC = () => {
   console.log('Payroll records response:', payrollRecords);
   console.log('Payroll records data:', payrollRecords?.data);
   console.log('Payroll summary response:', payrollSummary);
+
+  // Auto-download flow when navigated with ?period_id=...&download=1
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(location.search);
+      const shouldDownload = params.get('download') === '1';
+      const periodId = params.get('period_id');
+      if (!shouldDownload || !periodId) return;
+      if (autoDownloadTriggeredRef.current) return;
+
+      const list = Array.isArray(payrollRecords?.data?.data) ? payrollRecords.data.data : [];
+      if (!list || list.length === 0) return; // wait until records load
+
+      const target = list.find((r: any) => r.payroll_period_id === periodId);
+      if (target && target.id) {
+        autoDownloadTriggeredRef.current = true;
+        handleDownloadPaystub(target.id);
+      }
+    } catch (_) {
+      // ignore
+    }
+  }, [location.search, payrollRecords]);
 
   const handleDownloadPaystub = async (recordId: string) => {
     try {
