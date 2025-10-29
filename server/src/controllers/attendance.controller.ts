@@ -511,8 +511,6 @@ export class AttendanceController {
         const base64Data = photo.replace(/^data:image\/jpeg;base64,/, '');
         await fs.writeFile(fullPath, base64Data, 'base64');
         
-        console.log('Photo saved to:', fullPath);
-        
         // Store relative URL path for frontend access
         photoPath = `/uploads/kiosk-photos/${filename}`;
       }

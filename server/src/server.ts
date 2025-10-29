@@ -8,6 +8,7 @@ import app from './app';
 import { config } from './config/environment';
 import { testConnection } from './config/database/connection';
 import { payrollSchedulerService } from './services/payroll-scheduler.service';
+import logger from './utils/logger';
 
 const PORT = config.server.port;
 const HOST = config.server.host;
@@ -17,56 +18,31 @@ const HOST = config.server.host;
  */
 async function startServer() {
   try {
-    console.log('🚀 Starting HR Management System Server...');
-    console.log('📋 Environment variables loaded');
-    console.log('🔧 Testing database connection...');
+    logger.info('Starting HR Management System Server...');
+    logger.info('Environment variables loaded');
+    logger.info('Testing database connection...');
     
     // Test database connection before starting server
     await testConnection();
-    console.log('✅ Database connection successful');
+    logger.info('Database connection successful');
 
     // Start the server
     app.listen(PORT, HOST, () => {
-      console.log('🚀 HR Management System Server Started');
-      console.log(`📍 Server running on http://${HOST}:${PORT}`);
-      console.log(`🌍 Environment: ${config.server.nodeEnv}`);
-      console.log(`📊 Database: ${config.database.name}@${config.database.host}:${config.database.port}`);
-      console.log(`⏰ Started at: ${new Date().toISOString()}`);
+      logger.info('HR Management System Server Started');
+      logger.info(`Server running on http://${HOST}:${PORT}`);
+      logger.info(`Environment: ${config.server.nodeEnv}`);
+      logger.info(`Database: ${config.database.name}@${config.database.host}:${config.database.port}`);
+      logger.info(`Started at: ${new Date().toISOString()}`);
       
       // Start payroll scheduler
-      console.log('🕐 Starting payroll scheduler...');
+      logger.info('Starting payroll scheduler...');
       payrollSchedulerService.start();
-      
-      console.log('📋 Available endpoints:');
-      console.log('  - GET  /health - Health check');
-      console.log('  - POST /api/auth/login - User login');
-      console.log('  - POST /api/auth/logout - User logout');
-      console.log('  - POST /api/auth/refresh-token - Refresh token');
-      console.log('  - GET  /api/auth/profile - Get user profile');
-      console.log('  - GET  /api/departments - Department management');
-      console.log('  - GET  /api/employees - Employee management');
-      console.log('  - GET  /api/id-cards - ID card management');
-      console.log('  - GET  /api/attendance - Attendance management');
-      console.log('  - GET  /api/overtime - Overtime management');
-      console.log('  - GET  /api/time-corrections - Time correction management');
-      console.log('  - GET  /api/leave-types - Leave type management');
-      console.log('  - GET  /api/leave-requests - Leave request management');
-      console.log('  - GET  /api/employee-leave-balances - Employee leave balance management');
-      console.log('  - GET  /api/benefit-categories - Benefit category management');
-      console.log('  - GET  /api/benefit-types - Benefit type management');
-      console.log('  - GET  /api/employee-benefits - Employee benefit management');
-      console.log('  - GET  /api/deduction-categories - Deduction category management');
-      console.log('  - GET  /api/deduction-types - Deduction type management');
-      console.log('  - GET  /api/employee-deductions - Employee deduction management');
-      console.log('  - GET  /api/protected - Protected route example');
     });
 
   } catch (error) {
-    console.error('❌ Failed to start server:');
-    console.error('Error details:', error);
+    logger.error('Failed to start server', { error });
     if (error instanceof Error) {
-      console.error('Error message:', error.message);
-      console.error('Error stack:', error.stack);
+      logger.error('Error message', { message: error.message, stack: error.stack });
     }
     process.exit(1);
   }
@@ -76,10 +52,10 @@ async function startServer() {
  * Graceful shutdown handler
  */
 function gracefulShutdown(signal: string) {
-  console.log(`\n${signal} received, shutting down gracefully...`);
+  logger.info(`${signal} received, shutting down gracefully...`);
   
   // Stop payroll scheduler
-  console.log('⏹️  Stopping payroll scheduler...');
+  logger.info('Stopping payroll scheduler...');
   payrollSchedulerService.stop();
   
   // Close server
@@ -92,13 +68,13 @@ process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 // Handle uncaught exceptions
 process.on('uncaughtException', (error) => {
-  console.error('Uncaught Exception:', error);
+  logger.error('Uncaught Exception', { error });
   process.exit(1);
 });
 
 // Handle unhandled promise rejections
 process.on('unhandledRejection', (reason, promise) => {
-  console.error('Unhandled Rejection at:', promise, 'reason:', reason);
+  logger.error('Unhandled Rejection', { promise, reason });
   process.exit(1);
 });
 
