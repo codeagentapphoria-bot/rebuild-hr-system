@@ -118,8 +118,7 @@ export const BenefitsManagement: React.FC = () => {
       setShowAssignmentForm(false);
     },
     onError: (error: any) => {
-      console.error('Error assigning benefit:', error);
-      console.error('Error response:', error.response?.data);
+      // handled via UI feedback
     },
   });
 
@@ -136,19 +135,14 @@ export const BenefitsManagement: React.FC = () => {
   // Soft delete assignment mutation
   const softDeleteAssignmentMutation = useMutation({
     mutationFn: (id: string) => {
-      console.log('Attempting to soft delete employee benefit assignment with ID:', id);
       return api.benefits.removeBenefit(id);
     },
     onSuccess: () => {
-      console.log('Employee benefit assignment soft deleted successfully');
       queryClient.invalidateQueries({ queryKey: ['employee-benefits'] });
       setDeleteConfirm(null);
       setDeleteType(null);
     },
-    onError: (error: any) => {
-      console.error('Employee benefit assignment soft deletion error:', error);
-      console.error('Error response:', error.response?.data);
-    },
+    onError: () => {},
   });
 
   // Initialize all employee benefits mutation
@@ -168,19 +162,14 @@ export const BenefitsManagement: React.FC = () => {
   // Hard delete assignment mutation
   const hardDeleteAssignmentMutation = useMutation({
     mutationFn: (id: string) => {
-      console.log('Attempting to hard delete employee benefit assignment with ID:', id);
       return api.benefits.hardDeleteAssignment(id);
     },
     onSuccess: () => {
-      console.log('Employee benefit assignment hard deleted successfully');
       queryClient.invalidateQueries({ queryKey: ['employee-benefits'] });
       setDeleteConfirm(null);
       setDeleteType(null);
     },
-    onError: (error: any) => {
-      console.error('Employee benefit assignment hard deletion error:', error);
-      console.error('Error response:', error.response?.data);
-    },
+    onError: () => {},
   });
 
   // Filter benefit categories
@@ -252,7 +241,6 @@ export const BenefitsManagement: React.FC = () => {
   };
 
   const handleAssignBenefit = (data: any) => {
-    console.log('Assigning benefit with data:', data);
     assignBenefitMutation.mutate(data);
   };
 
@@ -720,7 +708,6 @@ export const BenefitsManagement: React.FC = () => {
                   <Button
                     variant={deleteType === 'soft' ? 'outline' : 'danger'}
                     onClick={() => {
-                      console.log(`${deleteType} delete confirmation clicked for assignment ID:`, deleteConfirm);
                       if (deleteConfirm) {
                         if (deleteType === 'soft') {
                           softDeleteAssignmentMutation.mutate(deleteConfirm);

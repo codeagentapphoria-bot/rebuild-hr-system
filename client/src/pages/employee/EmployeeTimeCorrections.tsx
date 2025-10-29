@@ -97,7 +97,7 @@ export const EmployeeTimeCorrections: React.FC = () => {
       // Invalidate and refetch the time corrections data
       await queryClient.invalidateQueries({ queryKey: ['employee-time-corrections'] });
     } catch (error) {
-      console.error('Failed to submit time correction request:', error);
+      
     }
   };
 
@@ -157,11 +157,7 @@ export const EmployeeTimeCorrections: React.FC = () => {
     }
   };
 
-  // Debug logging
-  console.log('Time corrections response:', timeCorrections);
-  console.log('Time corrections data:', timeCorrections?.data);
-  console.log('Time corrections data.data:', timeCorrections?.data?.data);
-  console.log('Is data.data an array?', Array.isArray(timeCorrections?.data?.data));
+  
 
   // Filter requests with proper data access
   const filteredRequests = Array.isArray(timeCorrections?.data?.data) 

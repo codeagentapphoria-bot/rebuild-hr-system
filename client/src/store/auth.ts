@@ -27,11 +27,7 @@ export const useAuthStore = create<AuthStore>()(
         set({ isLoading: true });
         try {
           const response = await api.auth.login({ email, password });
-          console.log('Login response:', response.data);
           const { user, accessToken } = response.data.data;
-          
-          console.log('Login - accessToken received:', accessToken ? 'Present' : 'Missing');
-          console.log('Login - accessToken value:', accessToken);
           
           // Store token based on rememberMe
           if (rememberMe) {
@@ -39,7 +35,6 @@ export const useAuthStore = create<AuthStore>()(
           } else {
             sessionStorage.setItem('auth_token', accessToken);
           }
-          console.log('Login - Token stored in', rememberMe ? 'localStorage' : 'sessionStorage');
           
           set({
             user,
@@ -59,7 +54,6 @@ export const useAuthStore = create<AuthStore>()(
           await api.auth.logout();
         } catch (error) {
           // Continue with logout even if API call fails
-          console.error('Logout API call failed:', error);
         } finally {
           // Clear local storage and state
           localStorage.removeItem('auth_token');
@@ -102,8 +96,6 @@ export const useAuthStore = create<AuthStore>()(
 
       checkAuth: async () => {
         const token = localStorage.getItem('auth_token') || sessionStorage.getItem('auth_token');
-        console.log('checkAuth - Token from localStorage:', token ? 'Present' : 'Missing');
-        console.log('checkAuth - Token value:', token);
         if (!token) {
           set({ isAuthenticated: false });
           return;

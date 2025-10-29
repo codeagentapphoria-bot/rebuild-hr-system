@@ -81,24 +81,16 @@ export const LoginPage: React.FC = () => {
     mode: 'onBlur',
   });
 
-  // Monitor errorState changes
-  React.useEffect(() => {
-    console.log('[DEBUG] errorState changed via useEffect:', errorState);
-    console.log('[DEBUG] Should show alert?', errorState.message !== null);
-  }, [errorState]);
+  // Monitor errorState changes (no-op for production)
+  React.useEffect(() => {}, [errorState]);
   
-  // Also log when isLoading changes
-  React.useEffect(() => {
-    console.log('[DEBUG] isLoading changed:', isLoading);
-  }, [isLoading]);
+  // Also monitor when isLoading changes (no-op for production)
+  React.useEffect(() => {}, [isLoading]);
 
   const onSubmit = async (data: LoginFormData) => {
     try {
-      console.log('[DEBUG] onSubmit started - current errorState:', errorState);
-      
       // Clear any previous errors
       if (errorState.message) {
-        console.log('[DEBUG] Clearing previous error');
         setErrorState({ message: null, type: null });
       }
       
@@ -122,15 +114,10 @@ export const LoginPage: React.FC = () => {
         }
       }
     } catch (err: any) {
-      console.log('[DEBUG] Login error caught:', err);
-      console.log('[DEBUG] Error response:', err.response?.data);
       
       // Determine error type and message based on response
       const errorCode = err.response?.data?.error?.code;
       const errorMessage = err.response?.data?.error?.message || err.response?.data?.message;
-      
-      console.log('[DEBUG] Error code:', errorCode);
-      console.log('[DEBUG] Error message:', errorMessage);
       
       let errorMessageToShow = '';
       let errorTypeToShow: 'email' | 'password' | 'general' = 'general';
@@ -161,22 +148,16 @@ export const LoginPage: React.FC = () => {
         errorTypeToShow = 'general';
       }
       
-      console.log('[DEBUG] Setting error state - message:', errorMessageToShow, 'type:', errorTypeToShow);
-      
       // Set error state using callback form to ensure it updates
       setErrorState((prevState) => {
-        console.log('[DEBUG] setErrorState callback - prevState:', prevState);
         const newState = { 
           message: errorMessageToShow, 
           type: errorTypeToShow 
         };
-        console.log('[DEBUG] setErrorState callback - newState:', newState);
         return newState;
       });
     }
   };
-
-  console.log('[DEBUG] Render - errorState:', errorState);
 
   return (
     <div className="min-h-screen bg-backgroundPrimary flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
@@ -191,7 +172,7 @@ export const LoginPage: React.FC = () => {
         </div>
         
         <form className="mt-8 space-y-6" onSubmit={handleSubmit(onSubmit)}>
-          {console.log('[DEBUG] Should show error?', !!errorState.message, errorState)}
+          
           
           <div className="space-y-4">
             <Input

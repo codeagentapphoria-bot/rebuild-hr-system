@@ -24,9 +24,7 @@ export class NotificationHelper {
         action_url: `/department-head/leave-requests`,
         action_text: template.action_text
       });
-    } catch (error) {
-      console.error('Failed to create leave request notification:', error);
-    }
+    } catch (error) {}
   }
 
   /**
@@ -51,9 +49,7 @@ export class NotificationHelper {
         action_url: `/hr/leave-requests`,
         action_text: template.action_text
       });
-    } catch (error) {
-      console.error('Failed to create leave request department approval notification:', error);
-    }
+    } catch (error) {}
   }
 
   /**
@@ -76,9 +72,7 @@ export class NotificationHelper {
         action_url: `/employee/leave-requests`,
         action_text: template.action_text
       });
-    } catch (error) {
-      console.error('Failed to create leave request HR approval notification:', error);
-    }
+    } catch (error) {}
   }
 
   /**
@@ -103,9 +97,7 @@ export class NotificationHelper {
         action_url: `/employee/leave-requests`,
         action_text: template.action_text
       });
-    } catch (error) {
-      console.error('Failed to create leave request denial notification:', error);
-    }
+    } catch (error) {}
   }
 
   /**
@@ -130,9 +122,7 @@ export class NotificationHelper {
         action_url: `/department-head/time-corrections`,
         action_text: template.action_text
       });
-    } catch (error) {
-      console.error('Failed to create time correction request notification:', error);
-    }
+    } catch (error) {}
   }
 
   /**
@@ -155,9 +145,7 @@ export class NotificationHelper {
         action_url: `/employee/time-corrections`,
         action_text: template.action_text
       });
-    } catch (error) {
-      console.error('Failed to create time correction approval notification:', error);
-    }
+    } catch (error) {}
   }
 
   /**
@@ -180,9 +168,7 @@ export class NotificationHelper {
         action_url: `/employee/time-corrections`,
         action_text: template.action_text
       });
-    } catch (error) {
-      console.error('Failed to create time correction denial notification:', error);
-    }
+    } catch (error) {}
   }
 
   /**
@@ -205,9 +191,7 @@ export class NotificationHelper {
         action_text: template.action_text,
         is_important: true
       });
-    } catch (error) {
-      console.error('Failed to create payroll generated notification:', error);
-    }
+    } catch (error) {}
   }
 
   /**
@@ -229,9 +213,7 @@ export class NotificationHelper {
         action_url: `/hr/payroll`,
         action_text: template.action_text
       });
-    } catch (error) {
-      console.error('Failed to create payroll approval notification:', error);
-    }
+    } catch (error) {}
   }
 
   /**
@@ -253,9 +235,7 @@ export class NotificationHelper {
         action_url: `/employee/payroll`,
         action_text: template.action_text
       });
-    } catch (error) {
-      console.error('Failed to create payroll distributed notification:', error);
-    }
+    } catch (error) {}
   }
 
   /**
@@ -292,8 +272,6 @@ export class NotificationHelper {
           is_important: isImportant
         });
       }
-    } catch (error) {
-      console.error('Failed to create system notification:', error);
-    }
+    } catch (error) {}
   }
 }

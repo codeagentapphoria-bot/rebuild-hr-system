@@ -28,22 +28,14 @@ export const EmployeeDashboard: React.FC = () => {
     queryFn: () => api.employee.getAttendanceSummary(),
   });
 
-  // Debug logging
-  console.log('attendanceSummary:', attendanceSummary);
-  console.log('attendanceSummary?.data:', attendanceSummary?.data);
-  console.log('attendanceSummary?.data?.data:', attendanceSummary?.data?.data);
-  console.log('recent_attendance:', attendanceSummary?.data?.data?.recent_attendance);
+  
 
   const { data: leaveBalance } = useQuery({
     queryKey: ['employee-leave-balance'],
     queryFn: () => api.employee.getLeaveBalance(),
   });
 
-  // Debug leave balance
-  console.log('leaveBalance:', leaveBalance);
-  console.log('leaveBalance?.data:', leaveBalance?.data);
-  console.log('leaveBalance?.data?.data:', leaveBalance?.data?.data);
-  console.log('leaveBalance?.data?.data?.balances:', leaveBalance?.data?.data?.balances);
+  
 
   const { data: pendingRequests } = useQuery({
     queryKey: ['employee-pending-requests'],
@@ -65,7 +57,7 @@ export const EmployeeDashboard: React.FC = () => {
     const errorMessage = (error as any)?.response?.data?.error?.message || 'Failed to load your dashboard data';
     const statusCode = (error as any)?.response?.status;
     
-    console.error('Dashboard error:', error);
+    
     
     return (
       <Alert variant="error" title="Error Loading Dashboard">

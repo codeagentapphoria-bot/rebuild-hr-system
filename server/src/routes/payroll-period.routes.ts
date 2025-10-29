@@ -60,6 +60,17 @@ router.get(
 );
 
 /**
+ * @route GET /api/payroll/periods/:id/download
+ * @desc Download combined paystubs PDF for a payroll period
+ * @access HR (all employees), Department Head (department-only)
+ */
+router.get(
+  '/:id/download',
+  jwtAuthMiddleware.requireRole(['hr', 'department_head']),
+  payrollPeriodController.downloadCombinedPaystubs.bind(payrollPeriodController)
+);
+
+/**
  * @route PUT /api/payroll/periods/:id
  * @desc Update payroll period
  * @access HR only

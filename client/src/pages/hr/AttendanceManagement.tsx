@@ -25,8 +25,6 @@ export const AttendanceManagement: React.FC = () => {
         date: selectedDate, 
         department_id: selectedDepartment 
       });
-      console.log('Attendance records response:', response);
-      console.log('Attendance records data:', response?.data?.data);
       return response;
     },
   });
@@ -45,13 +43,8 @@ export const AttendanceManagement: React.FC = () => {
 
   // Handle row click to show details
   const handleRowClick = (record: AttendanceRecord) => {
-    console.log('=== ROW CLICKED ===');
-    console.log('Record:', record);
-    console.log('Setting selected record...');
     setSelectedRecord(record);
-    console.log('Setting show modal to true...');
     setShowDetailsModal(true);
-    console.log('=== END ROW CLICK ===');
   };
 
   // Close modal
@@ -75,8 +68,7 @@ export const AttendanceManagement: React.FC = () => {
     return matchesSearch;
   }) || [];
 
-  console.log('Attendance records:', attendanceRecords?.data?.data);
-  console.log('Employees:', employees?.data?.data);
+  
 
 
   const getEmployeeName = (userId: string) => {
@@ -508,7 +500,6 @@ export const AttendanceManagement: React.FC = () => {
                           alt="Morning clock in capture"
                           className="w-full h-48 object-cover rounded-lg shadow-sm"
                           onError={(e) => {
-                            console.error('Morning login image failed to load:', selectedRecord.morning_login_captured_image);
                             e.currentTarget.style.display = 'none';
                           }}
                         />
@@ -524,7 +515,6 @@ export const AttendanceManagement: React.FC = () => {
                           alt="Morning clock out capture"
                           className="w-full h-48 object-cover rounded-lg shadow-sm"
                           onError={(e) => {
-                            console.error('Morning logout image failed to load:', selectedRecord.morning_logout_captured_image);
                             e.currentTarget.style.display = 'none';
                           }}
                         />
@@ -540,7 +530,6 @@ export const AttendanceManagement: React.FC = () => {
                           alt="Afternoon clock in capture"
                           className="w-full h-48 object-cover rounded-lg shadow-sm"
                           onError={(e) => {
-                            console.error('Afternoon login image failed to load:', selectedRecord.afternoon_login_captured_image);
                             e.currentTarget.style.display = 'none';
                           }}
                         />
@@ -556,7 +545,6 @@ export const AttendanceManagement: React.FC = () => {
                           alt="Afternoon clock out capture"
                           className="w-full h-48 object-cover rounded-lg shadow-sm"
                           onError={(e) => {
-                            console.error('Afternoon logout image failed to load:', selectedRecord.afternoon_logout_captured_image);
                             e.currentTarget.style.display = 'none';
                           }}
                         />

@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Search, Download, DollarSign, Calendar, Users, CheckCircle, Clock, Eye, RotateCcw, Send, Play } from 'lucide-react';
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
+// Client-side PDF generation removed in favor of server-generated PDFs
 
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -13,6 +12,7 @@ import { PayrollDetailsModal } from '../../components/forms/PayrollDetailsModal'
 import { api } from '../../services/api';
 import { useAuthStore } from '../../store/auth';
 import type { PayrollPeriod, PayrollRecord, Employee } from '../../types';
+import { FeedbackModal } from '../../components/ui/FeedbackModal';
 
 export const PayrollManagement: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -24,6 +24,7 @@ export const PayrollManagement: React.FC = () => {
   const [selectedPeriodForDetails, setSelectedPeriodForDetails] = useState<PayrollPeriod | null>(null);
   const [showApprovalStatus, setShowApprovalStatus] = useState<string | null>(null);
   const [isDownloadingPaystubs, setIsDownloadingPaystubs] = useState(false);
+  const [downloadModal, setDownloadModal] = useState<{ open: boolean; status: 'loading' | 'success' | 'error'; title?: string; message?: string }>({ open: false, status: 'loading' });
   const [alertMessage, setAlertMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [reprocessingId, setReprocessingId] = useState<string | null>(null);
   const [sendingForReviewId, setSendingForReviewId] = useState<string | null>(null);
@@ -90,10 +91,10 @@ export const PayrollManagement: React.FC = () => {
         created_by: user?.id || 'system' // Use current user ID or fallback to 'system'
       });
     },
-    onSuccess: (response) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payroll-periods'] });
       queryClient.invalidateQueries({ queryKey: ['payroll-records'] });
-      console.log('✅ Payroll generation completed successfully!', response.data);
+      
       
       // Show success alert
       setAlertMessage({
@@ -105,9 +106,7 @@ export const PayrollManagement: React.FC = () => {
       setTimeout(() => setAlertMessage(null), 5000);
     },
     onError: (error: any) => {
-      console.error('❌ Error generating payroll:', error);
       const errorMessage = error.response?.data?.message || 'Failed to generate payroll';
-      console.error('❌ Error:', errorMessage);
       
       // Show error alert
       setAlertMessage({
@@ -189,14 +188,12 @@ export const PayrollManagement: React.FC = () => {
         setTimeout(() => setAlertMessage(null), 5000);
       } else {
         const message = response.data.message || 'Failed to reprocess payroll';
-        console.error('❌ Error:', message);
+        
         setAlertMessage({ type: 'error', text: message });
         setTimeout(() => setAlertMessage(null), 5000);
       }
     } catch (error: any) {
-      console.error('❌ Error reprocessing payroll:', error);
       const errorMessage = error.response?.data?.message || 'Failed to reprocess payroll';
-      console.error('❌ Error:', errorMessage);
       setAlertMessage({ type: 'error', text: errorMessage });
       setTimeout(() => setAlertMessage(null), 5000);
     } finally {
@@ -224,14 +221,12 @@ export const PayrollManagement: React.FC = () => {
         setTimeout(() => setAlertMessage(null), 5000);
       } else {
         const message = response.data.message || 'Failed to send payroll for review';
-        console.error('❌ Error:', message);
+        
         setAlertMessage({ type: 'error', text: message });
         setTimeout(() => setAlertMessage(null), 5000);
       }
     } catch (error: any) {
-      console.error('❌ Error sending payroll for review:', error);
       const errorMessage = error.response?.data?.message || 'Failed to send payroll for review';
-      console.error('❌ Error:', errorMessage);
       setAlertMessage({ type: 'error', text: errorMessage });
       setTimeout(() => setAlertMessage(null), 5000);
     } finally {
@@ -247,14 +242,14 @@ export const PayrollManagement: React.FC = () => {
       if (response.data.success) {
         queryClient.invalidateQueries({ queryKey: ['payroll-periods'] });
         queryClient.invalidateQueries({ queryKey: ['payroll-records'] });
-        console.log('✅ Payroll period approved successfully!');
+        
       } else {
-        console.error('❌ Error:', response.data.message || 'Failed to approve payroll period');
+        
       }
     } catch (error: any) {
-      console.error('❌ Error approving payroll period:', error);
-      const errorMessage = error.response?.data?.message || 'Failed to approve payroll period';
-      console.error('❌ Error:', errorMessage);
+      const message = error.response?.data?.message || 'Failed to approve payroll period';
+      setAlertMessage({ type: 'error', text: message });
+      setTimeout(() => setAlertMessage(null), 5000);
     }
   };
 
@@ -266,14 +261,14 @@ export const PayrollManagement: React.FC = () => {
       if (response.data.success) {
         queryClient.invalidateQueries({ queryKey: ['payroll-periods'] });
         queryClient.invalidateQueries({ queryKey: ['payroll-records'] });
-        console.log('✅ Payroll distributed successfully!');
+        
       } else {
-        console.error('❌ Error:', response.data.message || 'Failed to distribute payroll');
+        
       }
     } catch (error: any) {
-      console.error('❌ Error distributing payroll:', error);
-      const errorMessage = error.response?.data?.message || 'Failed to distribute payroll';
-      console.error('❌ Error:', errorMessage);
+      const message = error.response?.data?.message || 'Failed to distribute payroll';
+      setAlertMessage({ type: 'error', text: message });
+      setTimeout(() => setAlertMessage(null), 5000);
     }
   };
 
@@ -285,14 +280,14 @@ export const PayrollManagement: React.FC = () => {
       if (response.data.success) {
         queryClient.invalidateQueries({ queryKey: ['payroll-periods'] });
         queryClient.invalidateQueries({ queryKey: ['payroll-records'] });
-        console.log('✅ Payroll period completed successfully!');
+        
       } else {
-        console.error('❌ Error:', response.data.message || 'Failed to complete payroll period');
+        
       }
     } catch (error: any) {
-      console.error('❌ Error completing payroll period:', error);
-      const errorMessage = error.response?.data?.message || 'Failed to complete payroll period';
-      console.error('❌ Error:', errorMessage);
+      const message = error.response?.data?.message || 'Failed to complete payroll period';
+      setAlertMessage({ type: 'error', text: message });
+      setTimeout(() => setAlertMessage(null), 5000);
     }
   };
 
@@ -327,216 +322,38 @@ export const PayrollManagement: React.FC = () => {
     }
   };
 
-  // Handle bulk download of paystubs by department
+  // Handle HR export: use server-combined PDF to ensure identical format as Employee
   const handleBulkDownloadPaystubs = async () => {
     if (!selectedPeriod) {
-      alert('Please select a payroll period first');
+      setDownloadModal({ open: true, status: 'error', title: 'No period selected', message: 'Please select a payroll period first.' });
       return;
     }
 
     setIsDownloadingPaystubs(true);
+    setDownloadModal({ open: true, status: 'loading', title: 'Generating paystubs', message: 'Please wait while we prepare the PDF.' });
 
     try {
-      // Get all payroll records for the selected period
-      const recordsResponse = await api.payroll.getRecords({ period_id: selectedPeriod });
-      const records = recordsResponse.data?.data || [];
-
-      if (records.length === 0) {
-        alert('No payroll records found for the selected period');
-        setIsDownloadingPaystubs(false);
-        return;
-      }
-
-      // Get period name from first record
-      const periodName = records[0]?.period_name || 'Unknown';
-
-      // Group records by department
-      const recordsByDepartment: { [key: string]: PayrollRecord[] } = {};
-      records.forEach((record: PayrollRecord) => {
-        const deptName = record.department_name || 'Unassigned';
-        if (!recordsByDepartment[deptName]) {
-          recordsByDepartment[deptName] = [];
-        }
-        recordsByDepartment[deptName].push(record);
-      });
-
-      // Process each department
-      for (const [departmentName, departmentRecords] of Object.entries(recordsByDepartment)) {
-        const pdf = new jsPDF('p', 'mm', 'a4');
-        let firstPage = true;
-
-        for (const record of departmentRecords) {
-          // Fetch benefits, deductions, and leave summary for this record
-          const [benefitsRes, deductionsRes, leaveRes] = await Promise.all([
-            api.payroll.getPayrollBenefits(record.id),
-            api.payroll.getPayrollDeductions(record.id),
-            api.payroll.getLeaveSummary(record.id)
-          ]);
-
-          const benefits = benefitsRes.data?.data || [];
-          let deductions = deductionsRes.data?.data || [];
-          // Fallback: if no per-record deductions but total_deductions > 0, fetch employee active deductions
-          if ((!deductions || deductions.length === 0) && Number(record.total_deductions || 0) > 0 && record.user_id) {
-            try {
-              const fallback = await api.deductions.getEmployeeDeductions(record.user_id);
-              deductions = fallback?.data?.data || fallback?.data || [];
-            } catch (_) {
-              // ignore
-            }
-          }
-          const leaveSummary = leaveRes.data?.data || null;
-
-          // Generate paystub HTML (standardized layout)
-          const paystubHtml = generatePaystubHTML(record, benefits, deductions, periodName, leaveSummary);
-
-          // Convert HTML to image
-          const tempDiv = document.createElement('div');
-          tempDiv.style.position = 'absolute';
-          tempDiv.style.left = '-9999px';
-          tempDiv.style.width = '800px';
-          tempDiv.style.padding = '20px';
-          tempDiv.style.backgroundColor = '#fff';
-          tempDiv.innerHTML = paystubHtml;
-          document.body.appendChild(tempDiv);
-
-          const canvas = await html2canvas(tempDiv, {
-            scale: 2,
-            useCORS: true,
-            logging: false,
-            backgroundColor: '#ffffff',
-          });
-
-          document.body.removeChild(tempDiv);
-
-          // Add to PDF
-          if (!firstPage) {
-            pdf.addPage();
-          }
-
-          const imgData = canvas.toDataURL('image/png');
-          const margin = 10;
-          const imgWidth = 210 - (margin * 2);
-          const pdfHeight = (canvas.height * imgWidth) / canvas.width;
-          pdf.addImage(imgData, 'PNG', margin, margin, imgWidth, pdfHeight);
-
-          firstPage = false;
-        }
-
-        // Save PDF for this department
-        const safeDeptName = departmentName.replace(/[^a-z0-9]/gi, '_');
-        const safePeriodName = periodName.replace(/[^a-z0-9]/gi, '_');
-        pdf.save(`paystubs_${safeDeptName}_${safePeriodName}.pdf`);
-      }
-
-      alert('Paystubs downloaded successfully! One PDF file per department.');
-    } catch (error: any) {
-      console.error('Error downloading paystubs:', error);
-      alert('Failed to download paystubs. Please try again.');
+      const response = await api.payroll.downloadPeriodPDF(selectedPeriod);
+      const blob = response.data;
+      if (!(blob instanceof Blob)) throw new Error('Invalid file response');
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `paystubs_${selectedPeriod}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      setDownloadModal({ open: true, status: 'success', title: 'Download started', message: 'Your paystubs are downloading now.' });
+    } catch (error) {
+      
+      setDownloadModal({ open: true, status: 'error', title: 'Failed to download', message: 'We could not download the paystubs. Please try again.' });
     } finally {
       setIsDownloadingPaystubs(false);
     }
   };
 
-  // Generate paystub HTML content (accepts periodName and optional leave summary)
-  const generatePaystubHTML = (record: PayrollRecord, benefits: any[], deductions: any[], periodName?: string, leaveSummary?: any) => {
-    return `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <style>
-            * { margin: 0; padding: 0; box-sizing: border-box; }
-            body { font-family: Arial, sans-serif; padding: 24px 20px; max-width: 800px; margin: 0 auto; color: #111827; }
-            .header { text-align: center; margin-bottom: 12px; }
-            .header h1 { font-size: 18px; margin-bottom: 4px; }
-            .header h2 { font-size: 14px; margin-bottom: 2px; }
-            .sub { color: #6b7280; font-size: 12px; }
-            .card { border: 1px solid #e5e7eb; border-radius: 6px; }
-            .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-            .row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 12px; }
-            .label { color: #6b7280; }
-            .val { font-weight: 600; }
-            .section-title { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
-            .section { margin-top: 12px; }
-            .p4 { padding: 12px; }
-            .mt4 { margin-top: 12px; }
-            .col { display: flex; flex-direction: column; gap: 6px; }
-            .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-            .right { text-align: right; }
-          </style>
-        </head>
-        <body>
-          <div class="header">
-            <h1>TITO HR Management</h1>
-            <h2>Paystub</h2>
-            <div class="sub">${periodName || 'N/A'}</div>
-          </div>
-
-          <div class="card p4">
-            <div class="grid">
-              <div><div class="label">Employee</div><div class="val">${record.employee_name || 'N/A'}</div></div>
-              <div><div class="label">Employee ID</div><div class="val">${record.employee_id_number || 'N/A'}</div></div>
-              <div><div class="label">Department</div><div class="val">${record.department_name || 'N/A'}</div></div>
-              <div><div class="label">Pay Date</div><div class="val">${new Date().toLocaleDateString()}</div></div>
-            </div>
-          </div>
-
-          <div class="section">
-            <div class="section-title">Salary Details</div>
-            <div class="card p4">
-              <div class="row"><span>Monthly Salary</span><span class="val">₱${Number(record.monthly_salary || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-              <div class="row"><span>Total Work Hours</span><span class="val">${Number(record.total_worked_hours || 0).toFixed(2)} hrs</span></div>
-              <div class="row"><span>Overtime Hours</span><span class="val">${Number(record.total_overtime_hours || 0).toFixed(2)} hrs</span></div>
-              <div class="row"><span>Gross Pay</span><span class="val">₱${Number(record.gross_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-            </div>
-          </div>
-
-          <div class="two-col section">
-            <div>
-              <div class="section-title">Benefits</div>
-              <div class="card p4 col">
-                ${benefits && benefits.length > 0 ? benefits.map((benefit: any) => {
-                  const name = benefit.benefit_name || benefit.name || benefit.benefit_type_name || 'Benefit';
-                  const amount = Number(benefit.benefit_amount || benefit.amount || 0);
-                  return `<div class=\"row\"><span>${name}</span><span class=\"val\">+₱${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>`;
-                }).join('') : `<div class=\"label\">No benefits</div>`}
-                <div class="row" style="border-top:1px solid #e5e7eb; padding-top:8px;"><span>Total Benefits</span><span class="val">+₱${Number(record.total_benefits || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-              </div>
-            </div>
-            <div>
-              <div class="section-title">Deductions</div>
-              <div class="card p4 col">
-                ${deductions && deductions.length > 0 ? deductions.map((deduction: any) => {
-                  const name = deduction.deduction_name || deduction.name || deduction.deduction_type_name || 'Deduction';
-                  const amount = Number(deduction.deduction_amount || deduction.amount || deduction.monthly_deduction || 0);
-                  return `<div class=\"row\"><span>${name}</span><span class=\"val\">-₱${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>`;
-                }).join('') : `<div class=\"label\">No deductions</div>`}
-                <div class="row" style="border-top:1px solid #e5e7eb; padding-top:8px;"><span>Total Deductions</span><span class="val">-₱${Number(record.total_deductions || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="section">
-            <div class="section-title">Summary</div>
-            <div class="card p4">
-              <div class="row"><span>Gross Pay</span><span class="val">₱${Number(record.gross_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-              <div class="row"><span>Benefits</span><span class="val">+₱${Number(record.total_benefits || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-              <div class="row"><span>Deductions</span><span class="val">-₱${Number(record.total_deductions || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-              <div class="row"><span>Net Pay</span><span class="val">₱${Number(record.net_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-              ${leaveSummary ? `
-                <div style=\"border-top:1px solid #e5e7eb; margin-top:8px; padding-top:8px;\">
-                  <div class=\"row\"><span class=\"label\">Total Leave Days (this period)</span><span class=\"val\">${leaveSummary.total_leave_days || 0}</span></div>
-                  ${Array.isArray(leaveSummary.breakdown) && leaveSummary.breakdown.length > 0 ? `
-                    <div class=\"col\">${leaveSummary.breakdown.map((it: any) => `<div class=\"row\"><span class=\"label\">${it.leave_type_name}</span><span class=\"val\">${it.days} day${it.days === 1 ? '' : 's'}</span></div>`).join('')}</div>
-                  ` : ''}
-                </div>` : ''}
-            </div>
-          </div>
-
-          <div class="sub" style="text-align:center; margin-top: 14px;">Generated on: ${new Date().toLocaleString()}</div>
-        </body>
-      </html>
-    `;
-  };
+  // Client-side HTML->PDF implementation removed; server-generated PDFs ensure consistency
 
   const isLoading = periodsLoading || recordsLoading;
   const error = periodsError || recordsError;
@@ -1127,6 +944,15 @@ export const PayrollManagement: React.FC = () => {
           </div>
         </div>
       )}
+      <FeedbackModal
+        isOpen={downloadModal.open}
+        status={downloadModal.status}
+        title={downloadModal.title}
+        message={downloadModal.message}
+        onClose={() => setDownloadModal((m) => ({ ...m, open: false }))}
+      />
     </div>
   );
 };
+
+//

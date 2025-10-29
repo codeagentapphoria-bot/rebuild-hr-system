@@ -44,12 +44,11 @@ apiClient.interceptors.response.use(
       
       // Only logout for authentication-related 401s, not for missing permissions
       if (errorCode === 'UNAUTHORIZED' || errorCode === 'TOKEN_EXPIRED' || errorCode === 'INVALID_TOKEN') {
-        console.log('Logging out due to authentication error');
         localStorage.removeItem('auth_token');
         localStorage.removeItem('user');
         window.location.href = '/login';
       } else {
-        console.log('401 error but not logging out - likely permission issue');
+        
       }
     }
     return Promise.reject(error);
@@ -251,6 +250,9 @@ export const api = {
     downloadPeriodPDF: (periodId: string) => apiClient.get(`/payroll/periods/${periodId}/download`, { 
       responseType: 'blob' 
     }),
+    downloadRecordPDF: (recordId: string) => apiClient.get(`/payroll/records/${recordId}/paystub.pdf`, {
+      responseType: 'blob'
+    }),
     getRecordBenefits: (recordId: string) => apiClient.get(`/payroll/records/${recordId}/benefits`),
     getRecordDeductions: (recordId: string) => apiClient.get(`/payroll/records/${recordId}/deductions`),
     getPayrollBenefits: (recordId: string) => apiClient.get(`/payroll/records/${recordId}/benefits`),
@@ -306,7 +308,7 @@ export const api = {
     getAttendanceHistory: (params: any) => apiClient.get('/employees/attendance-history', { params }),
     getPayrollRecords: () => apiClient.get('/employees/payroll-records'),
     getPayrollSummary: () => apiClient.get('/employees/payroll-summary'),
-    downloadPaystub: (recordId: string) => apiClient.get(`/employees/payroll-records/${recordId}/download`),
+    downloadPaystub: (recordId: string) => apiClient.get(`/employees/payroll-records/${recordId}/download`, { responseType: 'blob' }),
   },
 
   // ID Card endpoints

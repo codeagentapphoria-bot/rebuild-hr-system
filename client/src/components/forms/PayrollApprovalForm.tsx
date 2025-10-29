@@ -71,12 +71,7 @@ export const PayrollApprovalForm: React.FC<PayrollApprovalFormProps> = ({
       <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-semibold text-textPrimary">Paystub Details</h3>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onCancel}
-            className="p-1"
-          >
+          <Button variant="ghost" size="sm" onClick={onCancel} className="p-1">
             <X className="h-4 w-4" />
           </Button>
         </div>
@@ -89,19 +84,14 @@ export const PayrollApprovalForm: React.FC<PayrollApprovalFormProps> = ({
           <div className="text-center text-red-600 py-6 text-sm">{error}</div>
         ) : (
           <div className="space-y-5">
-            {/* Header */}
-            <div className="flex items-start justify-between">
-              <div>
-                <h4 className="text-xl font-bold text-textPrimary">TITO HR Management</h4>
-                <p className="text-sm text-textSecondary">Paystub</p>
-              </div>
-              <div className="text-right text-sm">
-                <div className="text-textSecondary">Pay Period</div>
-                <div className="font-medium">{(record as any).period_name || 'N/A'}</div>
-              </div>
+            {/* Header - match PDF layout */}
+            <div className="text-center">
+              <h4 className="text-lg font-bold text-textPrimary">TITO HR Management</h4>
+              <div className="text-sm font-semibold text-textPrimary mt-0.5">Paystub</div>
+              <div className="text-xs text-textSecondary mt-0.5">{(record as any).period_name || 'N/A'}</div>
             </div>
 
-            {/* Employee + Summary meta */}
+            {/* Employee Information */}
             <div className="border rounded-lg">
               <div className="grid grid-cols-2 gap-4 p-4 text-sm">
                 <div>
@@ -127,21 +117,19 @@ export const PayrollApprovalForm: React.FC<PayrollApprovalFormProps> = ({
             <div className="border rounded-lg">
               <div className="bg-gray-50 px-4 py-2 font-semibold">Salary Details</div>
               <div className="p-4 text-sm">
-                <div className="flex items-center justify-between py-1">
-                  <span>Monthly Salary</span>
-                  <span className="font-medium">{formatCurrency(record.monthly_salary as any)}</span>
-                </div>
-                <div className="flex items-center justify-between py-1">
-                  <span>Total Work Hours</span>
-                  <span className="font-medium">{Number((record as any).total_worked_hours || record.total_hours || 0).toFixed(2)} hrs</span>
-                </div>
-                <div className="flex items-center justify-between py-1">
-                  <span>Overtime Hours</span>
-                  <span className="font-medium">{Number((record as any).total_overtime_hours || 0).toFixed(2)} hrs</span>
-                </div>
-                <div className="border-t mt-2 pt-2 flex items-center justify-between py-1">
-                  <span>Gross Pay</span>
-                  <span className="font-semibold">{formatCurrency(record.gross_pay as any)}</span>
+                {[
+                  ['Monthly Salary', formatCurrency(record.monthly_salary as any)],
+                  ['Total Work Hours', `${Number((record as any).total_worked_hours || record.total_hours || 0).toFixed(2)} hrs`],
+                  ['Overtime Hours', `${Number((record as any).total_overtime_hours || 0).toFixed(2)} hrs`],
+                ].map(([label, value], idx) => (
+                  <div key={idx} className="flex items-center py-1">
+                    <span className="pr-3 flex-1 min-w-0 text-textPrimary">{label}</span>
+                    <span className="w-28 md:w-32 text-right font-medium tabular-nums">{value as string}</span>
+                  </div>
+                ))}
+                <div className="border-t mt-2 pt-2 flex items-center py-1">
+                  <span className="pr-3 flex-1 min-w-0 text-textPrimary">Gross Pay</span>
+                  <span className="w-28 md:w-32 text-right font-semibold tabular-nums">{formatCurrency(record.gross_pay as any)}</span>
                 </div>
               </div>
             </div>
@@ -151,29 +139,29 @@ export const PayrollApprovalForm: React.FC<PayrollApprovalFormProps> = ({
               {/* Benefits */}
               <div className="border rounded-lg overflow-hidden">
                 <div className="bg-gray-50 px-4 py-2 font-semibold">Benefits</div>
-                <div className="p-2 text-sm">
+                <div className="p-3 text-sm">
                   {benefits && benefits.length > 0 ? (
                     benefits.map((b: any, idx: number) => {
                       const name = b.benefit_name || b.name || b.benefit_type_name || 'Benefit';
                       const amount = Number(b.benefit_amount || b.amount || 0);
                       return (
-                        <div key={idx} className="flex items-center justify-between px-2 py-2">
-                          <span>{name}</span>
-                          <span className="font-medium">+{formatCurrency(amount)}</span>
+                        <div key={idx} className="flex items-center py-1">
+                          <span className="pr-3 flex-1 min-w-0">{name}</span>
+                          <span className="w-28 md:w-32 text-right font-medium tabular-nums">+{formatCurrency(amount)}</span>
                         </div>
                       );
                     })
                   ) : Number(record.total_benefits || 0) > 0 ? (
-                    <div className="flex items-center justify-between px-2 py-2">
-                      <span>Non-itemized benefits</span>
-                      <span className="font-medium">+{formatCurrency(record.total_benefits as any)}</span>
+                    <div className="flex items-center py-1">
+                      <span className="pr-3 flex-1 min-w-0">Non-itemized benefits</span>
+                      <span className="w-28 md:w-32 text-right font-medium tabular-nums">+{formatCurrency(record.total_benefits as any)}</span>
                     </div>
                   ) : (
                     <div className="px-2 py-2 text-textSecondary">No benefits</div>
                   )}
-                  <div className="border-t mt-1 pt-2 flex items-center justify-between px-2 py-2 font-semibold">
-                    <span>Total Benefits</span>
-                    <span>+{formatCurrency(record.total_benefits as any)}</span>
+                  <div className="border-t mt-1 pt-2 flex items-center py-1 font-semibold">
+                    <span className="pr-3 flex-1 min-w-0">Total Benefits</span>
+                    <span className="w-28 md:w-32 text-right tabular-nums">+{formatCurrency(record.total_benefits as any)}</span>
                   </div>
                 </div>
               </div>
@@ -181,29 +169,29 @@ export const PayrollApprovalForm: React.FC<PayrollApprovalFormProps> = ({
               {/* Deductions */}
               <div className="border rounded-lg overflow-hidden">
                 <div className="bg-gray-50 px-4 py-2 font-semibold">Deductions</div>
-                <div className="p-2 text-sm">
+                <div className="p-3 text-sm">
                   {deductions && deductions.length > 0 ? (
                     deductions.map((d: any, idx: number) => {
                       const name = d.deduction_name || d.name || d.deduction_type_name || 'Deduction';
                       const amount = Number(d.deduction_amount || d.amount || d.monthly_deduction || 0);
                       return (
-                        <div key={idx} className="flex items-center justify-between px-2 py-2">
-                          <span>{name}</span>
-                          <span className="font-medium">-{formatCurrency(amount)}</span>
+                        <div key={idx} className="flex items-center py-1">
+                          <span className="pr-3 flex-1 min-w-0">{name}</span>
+                          <span className="w-28 md:w-32 text-right font-medium tabular-nums">-{formatCurrency(amount)}</span>
                         </div>
                       );
                     })
                   ) : Number(record.total_deductions || 0) > 0 ? (
-                    <div className="flex items-center justify-between px-2 py-2">
-                      <span>Non-itemized deductions</span>
-                      <span className="font-medium">-{formatCurrency(record.total_deductions as any)}</span>
+                    <div className="flex items-center py-1">
+                      <span className="pr-3 flex-1 min-w-0">Non-itemized deductions</span>
+                      <span className="w-28 md:w-32 text-right font-medium tabular-nums">-{formatCurrency(record.total_deductions as any)}</span>
                     </div>
                   ) : (
                     <div className="px-2 py-2 text-textSecondary">No deductions</div>
                   )}
-                  <div className="border-t mt-1 pt-2 flex items-center justify-between px-2 py-2 font-semibold">
-                    <span>Total Deductions</span>
-                    <span>-{formatCurrency(record.total_deductions as any)}</span>
+                  <div className="border-t mt-1 pt-2 flex items-center py-1 font-semibold">
+                    <span className="pr-3 flex-1 min-w-0">Total Deductions</span>
+                    <span className="w-28 md:w-32 text-right tabular-nums">-{formatCurrency(record.total_deductions as any)}</span>
                   </div>
                 </div>
               </div>
@@ -211,24 +199,17 @@ export const PayrollApprovalForm: React.FC<PayrollApprovalFormProps> = ({
 
             {/* Summary */}
             <div className="border rounded-lg p-4 text-sm">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div>
-                  <div className="text-textSecondary">Gross Pay</div>
-                  <div className="font-semibold">{formatCurrency(record.gross_pay as any)}</div>
+              {[
+                ['Gross Pay', formatCurrency(record.gross_pay as any)],
+                ['Benefits', `+${formatCurrency(record.total_benefits as any)}`],
+                ['Deductions', `-${formatCurrency(record.total_deductions as any)}`],
+                ['Net Pay', formatCurrency(record.net_pay as any)],
+              ].map(([label, value], idx) => (
+                <div key={idx} className={`flex items-center py-1 ${idx === 3 ? 'mt-1 pt-2 border-t' : ''}`}>
+                  <span className="pr-3 flex-1 min-w-0 font-medium text-textPrimary">{label}</span>
+                  <span className={`w-28 md:w-32 text-right tabular-nums ${idx === 3 ? 'text-lg font-bold text-primary' : 'font-semibold'}`}>{value as string}</span>
                 </div>
-                <div>
-                  <div className="text-textSecondary">Benefits</div>
-                  <div className="font-semibold">+{formatCurrency(record.total_benefits as any)}</div>
-                </div>
-                <div>
-                  <div className="text-textSecondary">Deductions</div>
-                  <div className="font-semibold">-{formatCurrency(record.total_deductions as any)}</div>
-                </div>
-                <div>
-                  <div className="text-textSecondary">Net Pay</div>
-                  <div className="text-xl font-bold text-primary">{formatCurrency(record.net_pay as any)}</div>
-                </div>
-              </div>
+              ))}
               {leaveSummary && (
                 <div className="mt-4 border-t pt-3">
                   <div className="flex items-center justify-between">

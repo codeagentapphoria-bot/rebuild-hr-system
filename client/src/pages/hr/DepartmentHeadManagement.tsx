@@ -40,9 +40,7 @@ export const DepartmentHeadManagement: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['department-heads'] });
       setShowForm(false);
     },
-    onError: (error: any) => {
-      console.error('Department head creation error:', error);
-    },
+    onError: () => {},
   });
 
   // Update department head mutation
@@ -58,53 +56,38 @@ export const DepartmentHeadManagement: React.FC = () => {
   // Soft delete department head mutation
   const softDeleteMutation = useMutation({
     mutationFn: (id: string) => {
-      console.log('Attempting to soft delete department head with ID:', id);
       return api.departmentHeads.delete(id);
     },
     onSuccess: () => {
-      console.log('Department head soft deleted successfully');
       queryClient.invalidateQueries({ queryKey: ['department-heads'] });
       setDeleteConfirm(null);
       setDeleteType(null);
     },
-    onError: (error: any) => {
-      console.error('Department head soft deletion error:', error);
-      console.error('Error response:', error.response?.data);
-    },
+    onError: () => {},
   });
 
   // Hard delete department head mutation
   const hardDeleteMutation = useMutation({
     mutationFn: (id: string) => {
-      console.log('Attempting to hard delete department head with ID:', id);
       return api.departmentHeads.hardDelete(id);
     },
     onSuccess: () => {
-      console.log('Department head hard deleted successfully');
       queryClient.invalidateQueries({ queryKey: ['department-heads'] });
       setDeleteConfirm(null);
       setDeleteType(null);
     },
-    onError: (error: any) => {
-      console.error('Department head hard deletion error:', error);
-      console.error('Error response:', error.response?.data);
-    },
+    onError: () => {},
   });
 
   // Reactivate department head mutation
   const reactivateMutation = useMutation({
     mutationFn: (id: string) => {
-      console.log('Attempting to reactivate department head with ID:', id);
       return api.departmentHeads.reactivate(id);
     },
     onSuccess: () => {
-      console.log('Department head reactivated successfully');
       queryClient.invalidateQueries({ queryKey: ['department-heads'] });
     },
-    onError: (error: any) => {
-      console.error('Department head reactivation error:', error);
-      console.error('Error response:', error.response?.data);
-    },
+    onError: () => {},
   });
 
   // Filter department heads based on search term
@@ -308,7 +291,6 @@ export const DepartmentHeadManagement: React.FC = () => {
                             variant="danger"
                             size="sm"
                             onClick={() => {
-                              console.log('Delete button clicked for department head:', dh.id, dh.full_name);
                               setDeleteConfirm(dh.id);
                               setDeleteType(null); // Reset delete type
                             }}
@@ -321,7 +303,6 @@ export const DepartmentHeadManagement: React.FC = () => {
                           variant="primary"
                           size="sm"
                           onClick={() => {
-                            console.log('Reactivate button clicked for department head:', dh.id, dh.full_name);
                             reactivateMutation.mutate(dh.id);
                           }}
                           isLoading={reactivateMutation.isPending}
@@ -431,7 +412,6 @@ export const DepartmentHeadManagement: React.FC = () => {
                   <Button
                     variant={deleteType === 'soft' ? 'outline' : 'danger'}
                     onClick={() => {
-                      console.log(`${deleteType} delete confirmation clicked for department head ID:`, deleteConfirm);
                       if (deleteConfirm) {
                         if (deleteType === 'soft') {
                           softDeleteMutation.mutate(deleteConfirm);

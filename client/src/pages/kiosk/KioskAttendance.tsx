@@ -37,11 +37,9 @@ export const KioskAttendance: React.FC = () => {
   // Kiosk attendance mutation
   const attendanceMutation = useMutation({
     mutationFn: (data: any) => {
-      console.log('Submitting attendance:', data);
       return api.attendance.kioskAttendance(data, kioskKey || undefined);
     },
-    onSuccess: async (response) => {
-      console.log('Attendance submitted successfully:', response);
+    onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ['attendance'] });
       
       // Keep showing success message for 2 seconds, then restart
@@ -56,9 +54,7 @@ export const KioskAttendance: React.FC = () => {
         await startQRScanner();
       }, 2000);
     },
-    onError: async (error: any) => {
-      console.error('Error recording attendance:', error);
-      
+    onError: async () => {
       // Keep showing error message for 2 seconds, then restart scanner
       setTimeout(async () => {
         // Reset state
@@ -75,18 +71,15 @@ export const KioskAttendance: React.FC = () => {
 
   const handleSubmitAttendance = () => {
     if (!kioskKey) {
-      console.error('Missing kiosk key');
       setScanError('Kiosk key missing. Use the registered kiosk URL.');
       return;
     }
     // Validation
     if (!employeeId) {
-      console.error('Employee ID is required');
       return;
     }
 
     if (!capturedImage) {
-      console.error('Please capture a photo before submitting');
       return;
     }
 
@@ -99,52 +92,26 @@ export const KioskAttendance: React.FC = () => {
   };
 
   const capturePhoto = () => {
-    console.log('Capture photo clicked', { 
-      videoRef: !!videoRef.current, 
-      canvasRef: !!canvasRef.current,
-      cameraReady 
-    });
-    
     if (videoRef.current && canvasRef.current) {
       const canvas = canvasRef.current;
       const video = videoRef.current;
       const context = canvas.getContext('2d');
-      
-      console.log('Video dimensions:', {
-        videoWidth: video.videoWidth,
-        videoHeight: video.videoHeight,
-        videoReadyState: video.readyState,
-        videoCurrentTime: video.currentTime
-      });
       
       if (context && video.videoWidth > 0 && video.videoHeight > 0) {
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
         context.drawImage(video, 0, 0);
         const imageData = canvas.toDataURL('image/jpeg');
-        
-        console.log('Image capture result:', {
-          imageDataLength: imageData.length,
-          imageDataPrefix: imageData.substring(0, 50),
-          canvasWidth: canvas.width,
-          canvasHeight: canvas.height
-        });
-        
+
         setCapturedImage(imageData);
-        console.log('Photo captured successfully');
         
         // Stop the camera after capturing
         stopCamera();
       } else {
-        console.error('Cannot capture photo:', {
-          hasContext: !!context,
-          videoWidth: video.videoWidth,
-          videoHeight: video.videoHeight,
-          videoReadyState: video.readyState
-        });
+        
       }
     } else {
-      console.error('Video or canvas ref not available');
+      
     }
   };
 
@@ -155,12 +122,11 @@ export const KioskAttendance: React.FC = () => {
           videoRef.current.srcObject = stream;
           videoRef.current.onloadedmetadata = () => {
             setCameraReady(true);
-            console.log('Camera started successfully');
           };
         }
       })
-      .catch((error) => {
-        console.error('Error accessing camera:', error);
+      .catch(() => {
+        
       });
   };
 
@@ -187,7 +153,6 @@ export const KioskAttendance: React.FC = () => {
 
       // Check if scanner is already running
       if (qrCodeScanner.current) {
-        console.log('Scanner already running');
         return;
       }
       
@@ -228,7 +193,6 @@ export const KioskAttendance: React.FC = () => {
             await stopQRScanner();
             setShowPhotoCapture(true);
           } catch (error) {
-            console.error('Error validating QR code:', error);
             setScanError('Invalid QR code. Please try again.');
             setTimeout(() => setScanError(null), 5000);
           }
@@ -239,7 +203,6 @@ export const KioskAttendance: React.FC = () => {
       );
       scannerRunningRef.current = true;
     } catch (error) {
-      console.error('Error starting QR scanner:', error);
       setScannerInitFailed(true);
       setScanError('Error starting QR scanner. Use manual entry below.');
     }
@@ -254,7 +217,6 @@ export const KioskAttendance: React.FC = () => {
       scannerRunningRef.current = false;
     } catch (error) {
       // Non-fatal: scanner might not be running
-      console.warn('QR scanner not running; nothing to stop');
     }
   };
 

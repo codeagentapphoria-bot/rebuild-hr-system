@@ -45,13 +45,7 @@ export const DepartmentInfo: React.FC = () => {
     navigate(`/dept-head/attendance?employeeId=${employeeId}`);
   };
 
-  // Debug logging
-  console.log('Department Info:', departmentInfo);
-  console.log('Department Info data:', departmentInfo?.data);
-  console.log('Statistics:', statistics);
-  console.log('Statistics data:', statistics?.data);
-  console.log('Employees:', employees);
-  console.log('Employees data:', employees?.data);
+  
 
   if (isLoading) {
     return (

@@ -742,7 +742,6 @@ export const DeductionsManagement: React.FC = () => {
                   <Button
                     variant={deleteType === 'soft' ? 'outline' : 'danger'}
                     onClick={() => {
-                      console.log(`${deleteType} delete confirmation clicked for assignment ID:`, deleteConfirm);
                       if (deleteConfirm) {
                         if (deleteType === 'soft') {
                           removeAssignmentMutation.mutate(deleteConfirm);
