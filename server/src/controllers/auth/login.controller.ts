@@ -107,9 +107,6 @@ export class LoginController {
       }
 
       // TODO: Add token to blacklist (implement when we have Redis or database blacklist)
-      
-      // Log successful logout
-      console.log(`User ${tokenResult.data!.email} logged out successfully`);
 
       res.status(200).json({
         success: true,

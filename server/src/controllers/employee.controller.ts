@@ -64,14 +64,9 @@ export class EmployeeController {
         throw new CustomError('User activation status must be a boolean', 400);
       }
 
-      console.log('Controller: About to call employeeService.createEmployee with:', createData);
-      
       const result = await employeeService.createEmployee(createData);
-      
-      console.log('Controller: Employee service result:', result);
 
       if (!result.success) {
-        console.log('Controller: Employee creation failed:', result.message);
         throw new CustomError(result.message, 400);
       }
 
@@ -182,26 +177,19 @@ export class EmployeeController {
   async deleteEmployee(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const { id } = req.params;
-      console.log('Delete employee controller called with ID:', id);
 
       if (!id) {
-        console.log('No employee ID provided');
         throw new CustomError('Employee ID is required', 400);
       }
 
-      console.log('Calling employee service delete method');
       const result = await employeeService.deleteEmployee(id);
-      console.log('Employee service delete result:', result);
 
       if (!result.success) {
-        console.log('Employee service delete failed:', result.message);
         throw new CustomError(result.message, result.message.includes('not found') ? 404 : 400);
       }
 
-      console.log('Employee deleted successfully, sending response');
       res.status(200).json(result);
     } catch (error) {
-      console.error('Error in deleteEmployee controller:', error);
       next(error);
     }
   }
@@ -212,26 +200,19 @@ export class EmployeeController {
   async reactivateEmployee(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const { id } = req.params;
-      console.log('Reactivate employee controller called with ID:', id);
 
       if (!id) {
-        console.log('No employee ID provided');
         throw new CustomError('Employee ID is required', 400);
       }
 
-      console.log('Calling employee service reactivate method');
       const result = await employeeService.reactivateEmployee(id);
-      console.log('Employee service reactivate result:', result);
 
       if (!result.success) {
-        console.log('Employee service reactivate failed:', result.message);
         throw new CustomError(result.message, 400);
       }
 
-      console.log('Employee reactivated successfully, sending response');
       res.status(200).json(result);
     } catch (error) {
-      console.error('Error in reactivateEmployee controller:', error);
       next(error);
     }
   }
@@ -242,26 +223,19 @@ export class EmployeeController {
   async hardDeleteEmployee(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const { id } = req.params;
-      console.log('Hard delete employee controller called with ID:', id);
 
       if (!id) {
-        console.log('No employee ID provided');
         throw new CustomError('Employee ID is required', 400);
       }
 
-      console.log('Calling employee service hard delete method');
       const result = await employeeService.hardDeleteEmployee(id);
-      console.log('Employee service hard delete result:', result);
 
       if (!result.success) {
-        console.log('Employee service hard delete failed:', result.message);
         throw new CustomError(result.message, 400);
       }
 
-      console.log('Employee hard deleted successfully, sending response');
       res.status(200).json(result);
     } catch (error) {
-      console.error('Error in hardDeleteEmployee controller:', error);
       next(error);
     }
   }
@@ -294,14 +268,11 @@ export class EmployeeController {
    */
   async getDashboardData(req: any, res: Response, next: NextFunction): Promise<void> {
     try {
-      console.log('getDashboardData called with req.user:', req.user);
       const userId = req.user?.userId;
       
       if (!userId) {
         throw new CustomError('User ID not found', 401);
       }
-      
-      console.log('User ID:', userId);
 
       // Get basic user info
       const userResult = await query(
@@ -317,11 +288,9 @@ export class EmployeeController {
       }
 
       const user = userResult.rows[0];
-      console.log('User found:', user.full_name);
 
       // Get today's attendance
       const today = new Date().toISOString().split('T')[0];
-      console.log('Fetching attendance for date:', today);
       
       const attendanceResult = await query(
         `SELECT * FROM attendance_records 
@@ -330,10 +299,8 @@ export class EmployeeController {
       );
 
       const todayAttendance = attendanceResult.rows[0] || null;
-      console.log('Today attendance:', todayAttendance);
 
       // Get recent activities (last 5)
-      console.log('Fetching recent activities');
       const activitiesResult = await query(
         `SELECT 'attendance' as type, 'Clock in recorded' as description, date as created_at
          FROM attendance_records 
@@ -350,7 +317,6 @@ export class EmployeeController {
          LIMIT 5`,
         [userId]
       );
-      console.log('Recent activities:', activitiesResult.rows.length);
 
       const dashboardData = {
         user: {
@@ -372,11 +338,6 @@ export class EmployeeController {
       });
 
     } catch (error) {
-      console.error('Error in getDashboardData:', error);
-      if (error instanceof Error) {
-        console.error('Error message:', error.message);
-        console.error('Error stack:', error.stack);
-      }
       next(error);
     }
   }
@@ -386,14 +347,11 @@ export class EmployeeController {
    */
   async getAttendanceSummary(req: any, res: Response, next: NextFunction): Promise<void> {
     try {
-      console.log('getAttendanceSummary called with req.user:', req.user);
       const userId = req.user?.userId;
       
       if (!userId) {
         throw new CustomError('User ID not found', 401);
       }
-      
-      console.log('User ID:', userId);
 
       const today = new Date().toISOString().split('T')[0];
       const currentMonth = new Date().toISOString().slice(0, 7);
@@ -444,17 +402,12 @@ export class EmployeeController {
         [userId, today]
       );
 
-      console.log('Recent attendance query result:', recentResult.rows);
-      console.log('Number of records:', recentResult.rows.length);
-
       const summary = {
         today_status: todayStatus,
         today_hours: todayAttendance?.total_hours_worked || 0,
         monthly_hours: monthlyHours,
         recent_attendance: recentResult.rows
       };
-
-      console.log('Summary being sent:', summary);
 
       res.status(200).json({
         success: true,
@@ -464,11 +417,6 @@ export class EmployeeController {
       });
 
     } catch (error) {
-      console.error('Error in getAttendanceSummary:', error);
-      if (error instanceof Error) {
-        console.error('Error message:', error.message);
-        console.error('Error stack:', error.stack);
-      }
       next(error);
     }
   }
@@ -495,9 +443,6 @@ export class EmployeeController {
         [userId]
       );
 
-      console.log('Leave balance query result:', balanceResult.rows);
-      console.log('Number of leave balances:', balanceResult.rows.length);
-
       // Transform data to match frontend expectations
       const transformedData = {
         total_remaining: balanceResult.rows.reduce((sum: number, row: any) => sum + (parseFloat(row.remaining_days) || 0), 0),
@@ -508,8 +453,6 @@ export class EmployeeController {
         paternity_remaining: balanceResult.rows.find((row: any) => row.leave_type_name?.toLowerCase().includes('paternity'))?.remaining_days || 0,
         balances: balanceResult.rows
       };
-
-      console.log('Transformed leave balance data:', transformedData);
 
       res.status(200).json({
         success: true,
@@ -769,12 +712,8 @@ export class EmployeeController {
    */
   async submitTimeCorrectionRequest(req: any, res: Response, next: NextFunction): Promise<void> {
     try {
-      console.log('Time correction request received:', req.body);
       const userId = req.user?.userId;
       const { date, correction_type, requested_time, reason } = req.body;
-
-      console.log('User ID:', userId);
-      console.log('Request data:', { date, correction_type, requested_time, reason });
 
       if (!userId) {
         throw new CustomError('User ID not found', 401);
@@ -790,22 +729,17 @@ export class EmployeeController {
         throw new CustomError('Invalid correction type', 400);
       }
 
-      console.log('Looking for attendance record for user:', userId, 'date:', date);
-      
       // Find the attendance record for the given date and user
       const attendanceRecord = await query(
         'SELECT id FROM attendance_records WHERE user_id = $1 AND date = $2',
         [userId, date]
       );
 
-      console.log('Attendance record query result:', attendanceRecord.rows);
-
       if (attendanceRecord.rows.length === 0) {
         throw new CustomError('No attendance record found for the specified date', 404);
       }
 
       const attendanceRecordId = attendanceRecord.rows[0].id;
-      console.log('Found attendance record ID:', attendanceRecordId);
 
       // Check if a time correction request already exists for this attendance record and correction type
       const existingRequest = await query(
@@ -813,13 +747,10 @@ export class EmployeeController {
         [userId, attendanceRecordId, correction_type]
       );
 
-      console.log('Existing request check result:', existingRequest.rows);
-
       if (existingRequest.rows.length > 0) {
         throw new CustomError('A time correction request already exists for this date and correction type', 409);
       }
 
-      console.log('Inserting time correction request...');
       const result = await query(
         `INSERT INTO time_correction_requests (user_id, attendance_record_id, correction_type, requested_time, reason, status, created_at)
          VALUES ($1, $2, $3, $4, $5, 'pending', CURRENT_TIMESTAMP)
@@ -827,13 +758,10 @@ export class EmployeeController {
         [userId, attendanceRecordId, correction_type, requested_time, reason]
       );
 
-      console.log('Time correction request inserted successfully:', result.rows[0]);
-
       // Send notification to department head
       try {
         await notificationService.sendTimeCorrectionNotification(result.rows[0]);
       } catch (notificationError) {
-        console.error('Failed to send time correction notification:', notificationError);
         // Don't fail the request if notification fails
       }
 
@@ -845,7 +773,6 @@ export class EmployeeController {
       });
 
     } catch (error) {
-      console.error('Error in submitTimeCorrectionRequest:', error);
       next(error);
     }
   }

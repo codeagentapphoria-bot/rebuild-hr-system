@@ -17,5 +17,28 @@ export default defineConfig({
   server: {
     host: true,
     https: httpsConfig,
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          // React core libraries
+          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          // Query library
+          'query-vendor': ['@tanstack/react-query'],
+          // UI libraries
+          'ui-vendor': ['lucide-react', 'clsx'],
+          // PDF generation libraries
+          'pdf-vendor': ['html2canvas', 'jspdf'],
+          // QR code libraries
+          'qrcode-vendor': ['qrcode', 'html5-qrcode'],
+          // Form libraries
+          'form-vendor': ['react-hook-form', '@hookform/resolvers', 'zod'],
+          // Utilities
+          'utils-vendor': ['papaparse', 'axios'],
+        }
+      }
+    },
+    chunkSizeWarningLimit: 600, // Increased from 500 to accommodate justified large chunks
   }
 })
