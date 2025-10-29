@@ -54,7 +54,7 @@ export const IDCardManagement: React.FC = () => {
           dark: '#000000',
           light: '#FFFFFF'
         }
-      }).then(setQrCodeImage).catch(console.error);
+      }).then(setQrCodeImage).catch(() => {});
     }
   }, [previewCard]);
 
@@ -95,9 +95,7 @@ export const IDCardManagement: React.FC = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['idCards'] });
     },
-    onError: (error: any) => {
-      console.error('ID card generation failed:', error);
-    },
+    onError: () => {},
   });
 
   // Deactivate ID card mutation
@@ -117,9 +115,6 @@ export const IDCardManagement: React.FC = () => {
       return api.idCards.getByEmployeeId(employeeId);
     },
     onSuccess: (data) => {
-      console.log('🎯 Preview data received:', data);
-      console.log('📊 Preview card data:', data.data);
-      console.log('🎯 Actual ID card data:', data.data.data);
       setPreviewCard(data.data.data);
       setShowPreview(true);
     },
@@ -317,7 +312,7 @@ export const IDCardManagement: React.FC = () => {
       link.download = `id-card-${employeeName}.png`;
       link.click();
     } catch (error) {
-      console.error('Download failed:', error);
+      
     }
   };
 

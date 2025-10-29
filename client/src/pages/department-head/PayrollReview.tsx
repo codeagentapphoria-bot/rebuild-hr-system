@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Search, Download, CheckCircle, AlertCircle, DollarSign, Calendar } from 'lucide-react';
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
+// Legacy client-side PDF generation removed; server exports are used
 
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Alert } from '../../components/ui/Alert';
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
 import { api } from '../../services/api';
+import { FeedbackModal } from '../../components/ui/FeedbackModal';
 
 export const PayrollReview: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -21,6 +21,7 @@ export const PayrollReview: React.FC = () => {
   const [hrReviewNotes, setHrReviewNotes] = useState('');
   const [showHrReviewModal, setShowHrReviewModal] = useState(false);
   const [alertMessage, setAlertMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [downloadModal, setDownloadModal] = useState<{ open: boolean; status: 'loading' | 'success' | 'error'; title?: string; message?: string }>({ open: false, status: 'loading' });
   const queryClient = useQueryClient();
 
   // Fetch payroll periods
@@ -116,6 +117,14 @@ export const PayrollReview: React.FC = () => {
     select: (response) => response.data?.data || [],
   });
 
+  // Fetch leave summary for selected payroll record (to mirror PDF)
+  const { data: payrollLeaveSummary, isLoading: leaveLoading } = useQuery({
+    queryKey: ['payroll-leave-summary', selectedPayroll?.id],
+    queryFn: () => api.payroll.getLeaveSummary(selectedPayroll.id),
+    enabled: !!selectedPayroll?.id,
+    select: (response) => response.data?.data || null,
+  });
+
   // Approve payroll mutation
   const approvePayrollMutation = useMutation({
     mutationFn: (data: any) => api.departmentHead.approvePayroll(data),
@@ -133,8 +142,6 @@ export const PayrollReview: React.FC = () => {
       setTimeout(() => setAlertMessage(null), 5000);
     },
     onError: (error: any) => {
-      console.error('❌ Failed to approve payroll:', error);
-      
       // Show error alert
       setAlertMessage({
         type: 'error',
@@ -152,7 +159,6 @@ export const PayrollReview: React.FC = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['department-payroll'] });
       queryClient.invalidateQueries({ queryKey: ['payroll-periods'] });
-      console.log('✅ HR review requested successfully!');
       
       // Show success alert
       setAlertMessage({
@@ -164,8 +170,6 @@ export const PayrollReview: React.FC = () => {
       setTimeout(() => setAlertMessage(null), 5000);
     },
     onError: (error: any) => {
-      console.error('❌ Failed to request HR review:', error);
-      
       // Show error alert
       setAlertMessage({
         type: 'error',
@@ -181,7 +185,7 @@ export const PayrollReview: React.FC = () => {
   const filteredPayroll = departmentPayroll?.data?.filter((record: any) => {
     const matchesSearch = 
       record.employee_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      record.employee_id.toLowerCase().includes(searchTerm.toLowerCase());
+      (record.employee_id_number || record.employee_id || '').toLowerCase().includes(searchTerm.toLowerCase());
     
     return matchesSearch;
   }) || [];
@@ -231,202 +235,51 @@ export const PayrollReview: React.FC = () => {
     requestHRReviewMutation.mutate(data);
   };
 
-  // Handle download paystubs for a period
+  // Handle download paystubs for a period (server-combined PDF to match Employee format)
   const handleDownloadPaystubs = async (periodId: string) => {
-    if (downloadingPeriod) return; // Prevent multiple simultaneous downloads
-    
+    if (downloadingPeriod) return;
     setDownloadingPeriod(periodId);
+    setDownloadModal({ open: true, status: 'loading', title: 'Generating paystubs', message: 'Please wait while we prepare the PDF.' });
 
     try {
-      // Get payroll data for this period
-      const payrollData = await api.departmentHead.getDepartmentPayroll({ period_id: periodId });
-      const records = payrollData.data?.data || [];
-
-      if (records.length === 0) {
-        alert('No payroll records found for this period');
-        setDownloadingPeriod(null);
-        return;
-      }
-
-      // Get period info
-      const period = Array.isArray(payrollPeriods) 
-        ? payrollPeriods.find((p: any) => p.id === periodId)
-        : null;
-      
-      const periodName = period?.period_name || 'Unknown';
-
-      // Create PDF
-      const pdf = new jsPDF('p', 'mm', 'a4');
-      let firstPage = true;
-
-      for (const record of records) {
-        // Fetch benefits, deductions, and leave summary for this record
-        const [benefitsRes, deductionsRes, leaveRes] = await Promise.all([
-          api.payroll.getPayrollBenefits(record.id),
-          api.payroll.getPayrollDeductions(record.id),
-          api.payroll.getLeaveSummary(record.id)
-        ]);
-
-        const benefits = benefitsRes.data?.data || [];
-        let deductions = deductionsRes.data?.data || [];
-        // Fallback: if no per-record deductions but total_deductions > 0, fetch employee active deductions
-        if ((!deductions || deductions.length === 0) && Number(record.total_deductions || 0) > 0 && record.user_id) {
-          try {
-            const fallback = await api.deductions.getEmployeeDeductions(record.user_id);
-            deductions = fallback?.data?.data || fallback?.data || [];
-          } catch (_) {
-            // ignore
-          }
-        }
-        const leaveSummary = leaveRes.data?.data || null;
-
-        // Generate paystub HTML (standardized)
-        const paystubHtml = generatePaystubHTML(record, benefits, deductions, period, leaveSummary);
-
-        // Convert HTML to image
-        const tempDiv = document.createElement('div');
-        tempDiv.style.position = 'absolute';
-        tempDiv.style.left = '-9999px';
-        tempDiv.style.width = '800px';
-        tempDiv.style.padding = '20px';
-        tempDiv.style.backgroundColor = '#fff';
-        tempDiv.innerHTML = paystubHtml;
-        document.body.appendChild(tempDiv);
-
-        const canvas = await html2canvas(tempDiv, {
-          scale: 2,
-          useCORS: true,
-          logging: false,
-          backgroundColor: '#ffffff',
-        });
-
-        document.body.removeChild(tempDiv);
-
-        // Add to PDF
-        if (!firstPage) {
-          pdf.addPage();
-        }
-
-        const imgData = canvas.toDataURL('image/png');
-        const margin = 10;
-        const imgWidth = 210 - (margin * 2);
-        const pdfHeight = (canvas.height * imgWidth) / canvas.width;
-        pdf.addImage(imgData, 'PNG', margin, margin, imgWidth, pdfHeight);
-
-        firstPage = false;
-      }
-
-      // Save PDF
-      const safePeriodName = periodName.replace(/[^a-z0-9]/gi, '_');
-      pdf.save(`paystubs_${safePeriodName}.pdf`);
-      
-    } catch (error: any) {
-      console.error('Error downloading paystubs:', error);
-      alert('Failed to download paystubs. Please try again.');
+      const response = await api.payroll.downloadPeriodPDF(periodId);
+      const blob = response.data;
+      if (!(blob instanceof Blob)) throw new Error('Invalid file response');
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `paystubs_${periodId}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      setDownloadModal({ open: true, status: 'success', title: 'Download started', message: 'Your paystubs are downloading now.' });
+    } catch (error) {
+      setDownloadModal({ open: true, status: 'error', title: 'Failed to download', message: 'We could not download the paystubs. Please try again.' });
     } finally {
       setDownloadingPeriod(null);
     }
   };
 
-  // Generate paystub HTML content (standardized layout with leave summary)
-  const generatePaystubHTML = (record: any, benefits: any[], deductions: any[], period?: any, leaveSummary?: any) => {
-    return `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <style>
-            * { margin: 0; padding: 0; box-sizing: border-box; }
-            body { font-family: Arial, sans-serif; padding: 24px 20px; max-width: 800px; margin: 0 auto; color: #111827; }
-            .header { text-align: center; margin-bottom: 12px; }
-            .header h1 { font-size: 18px; margin-bottom: 4px; }
-            .header h2 { font-size: 14px; margin-bottom: 2px; }
-            .sub { color: #6b7280; font-size: 12px; }
-            .card { border: 1px solid #e5e7eb; border-radius: 6px; }
-            .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-            .row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 12px; }
-            .label { color: #6b7280; }
-            .val { font-weight: 600; }
-            .section-title { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
-            .section { margin-top: 12px; }
-            .p4 { padding: 12px; }
-            .mt4 { margin-top: 12px; }
-            .col { display: flex; flex-direction: column; gap: 6px; }
-            .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-            .right { text-align: right; }
-          </style>
-        </head>
-        <body>
-          <div class="header">
-            <h1>TITO HR Management</h1>
-            <h2>Paystub</h2>
-            <div class="sub">${period?.period_name || record.period_name || 'N/A'}</div>
-          </div>
+  // (template is provided by shared utility)
 
-          <div class="card p4">
-            <div class="grid">
-              <div><div class="label">Employee</div><div class="val">${record.employee_name || 'N/A'}</div></div>
-              <div><div class="label">Employee ID</div><div class="val">${record.employee_id_number || record.employee_id || 'N/A'}</div></div>
-              <div><div class="label">Department</div><div class="val">${record.department_name || 'N/A'}</div></div>
-              <div><div class="label">Pay Date</div><div class="val">${new Date().toLocaleDateString()}</div></div>
-            </div>
-          </div>
-
-          <div class="section">
-            <div class="section-title">Salary Details</div>
-            <div class="card p4">
-              <div class="row"><span>Monthly Salary</span><span class="val">₱${Number(record.monthly_salary || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-              <div class="row"><span>Total Work Hours</span><span class="val">${Number(record.total_worked_hours || 0).toFixed(2)} hrs</span></div>
-              <div class="row"><span>Overtime Hours</span><span class="val">${Number(record.total_overtime_hours || 0).toFixed(2)} hrs</span></div>
-              <div class="row"><span>Gross Pay</span><span class="val">₱${Number(record.gross_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-            </div>
-          </div>
-
-          <div class="two-col section">
-            <div>
-              <div class="section-title">Benefits</div>
-              <div class="card p4 col">
-                ${benefits && benefits.length > 0 ? benefits.map((benefit: any) => {
-                  const name = benefit.benefit_name || benefit.name || benefit.benefit_type_name || 'Benefit';
-                  const amount = Number(benefit.benefit_amount || benefit.amount || 0);
-                  return `<div class=\"row\"><span>${name}</span><span class=\"val\">+₱${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>`;
-                }).join('') : `<div class=\"label\">No benefits</div>`}
-                <div class="row" style="border-top:1px solid #e5e7eb; padding-top:8px;"><span>Total Benefits</span><span class="val">+₱${Number(record.total_benefits || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-              </div>
-            </div>
-            <div>
-              <div class="section-title">Deductions</div>
-              <div class="card p4 col">
-                ${deductions && deductions.length > 0 ? deductions.map((deduction: any) => {
-                  const name = deduction.deduction_name || deduction.name || deduction.deduction_type_name || 'Deduction';
-                  const amount = Number(deduction.deduction_amount || deduction.amount || deduction.monthly_deduction || 0);
-                  return `<div class=\"row\"><span>${name}</span><span class=\"val\">-₱${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>`;
-                }).join('') : `<div class=\"label\">No deductions</div>`}
-                <div class="row" style="border-top:1px solid #e5e7eb; padding-top:8px;"><span>Total Deductions</span><span class="val">-₱${Number(record.total_deductions || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="section">
-            <div class="section-title">Summary</div>
-            <div class="card p4">
-              <div class="row"><span>Gross Pay</span><span class="val">₱${Number(record.gross_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-              <div class="row"><span>Benefits</span><span class="val">+₱${Number(record.total_benefits || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-              <div class="row"><span>Deductions</span><span class="val">-₱${Number(record.total_deductions || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-              <div class="row"><span>Net Pay</span><span class="val">₱${Number(record.net_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-              ${leaveSummary ? `
-                <div style=\"border-top:1px solid #e5e7eb; margin-top:8px; padding-top:8px;\">
-                  <div class=\"row\"><span class=\"label\">Total Leave Days (this period)</span><span class=\"val\">${leaveSummary.total_leave_days || 0}</span></div>
-                  ${Array.isArray(leaveSummary.breakdown) && leaveSummary.breakdown.length > 0 ? `
-                    <div class=\"col\">${leaveSummary.breakdown.map((it: any) => `<div class=\"row\"><span class=\"label\">${it.leave_type_name}</span><span class=\"val\">${it.days} day${it.days === 1 ? '' : 's'}</span></div>`).join('')}</div>
-                  ` : ''}
-                </div>` : ''}
-            </div>
-          </div>
-
-          <div class="sub" style="text-align:center; margin-top: 14px;">Generated on: ${new Date().toLocaleString()}</div>
-        </body>
-      </html>
-    `;
+  const handleDownloadRecordPaystub = async (recordId: string) => {
+    try {
+      setDownloadModal({ open: true, status: 'loading', title: 'Generating paystub', message: 'Please wait while we prepare the PDF.' });
+      const response = await api.payroll.downloadRecordPDF(recordId);
+      const blob = response.data;
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `paystub-${recordId}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      setDownloadModal({ open: true, status: 'success', title: 'Download started', message: 'Your paystub is downloading now.' });
+    } catch (err) {
+      setDownloadModal({ open: true, status: 'error', title: 'Failed to download', message: 'We could not download the paystub. Please try again.' });
+    }
   };
 
   const getStatusColor = (status: string) => {
@@ -700,7 +553,7 @@ export const PayrollReview: React.FC = () => {
                         <h4 className="text-lg font-semibold text-textPrimary">
                           {record.employee_name}
                         </h4>
-                        <p className="text-textSecondary">{record.employee_id}</p>
+                        <p className="text-textSecondary">{record.employee_id_number || record.employee_id}</p>
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-3 text-sm">
                           <div>
                             <span className="text-textSecondary">Total Hours:</span>
@@ -747,7 +600,7 @@ export const PayrollReview: React.FC = () => {
                         >
                           View Paystub
                         </Button>
-                        <Button variant="outline" size="sm">
+                        <Button variant="outline" size="sm" onClick={() => handleDownloadRecordPaystub(record.id)}>
                           <Download className="h-4 w-4" />
                         </Button>
                       </div>
@@ -946,8 +799,8 @@ export const PayrollReview: React.FC = () => {
                             <div className="text-sm text-textSecondary">{record.position || 'N/A'}</div>
                           </div>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-textPrimary">
-                          {record.employee_id}
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-textPrimary">
+                          {record.employee_id_number || record.employee_id}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-textPrimary">
                           {Number(record.total_worked_hours || 0).toFixed(1)} hrs
@@ -979,139 +832,128 @@ export const PayrollReview: React.FC = () => {
         </div>
       )}
 
-      {/* Paystub Modal */}
+      {/* Paystub Modal - updated to mirror server PDF & Employee preview */}
       {showPaystubModal && selectedPayroll && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-            {/* Paystub Header (mirror HR PDF header) */}
+            {/* Header */}
             <div className="p-6 border-b border-gray-200">
               <div className="text-center">
                 <h1 className="text-lg font-bold text-textPrimary">TITO HR Management</h1>
-                <h2 className="text-base font-semibold text-textPrimary mt-1">Paystub</h2>
-                <p className="text-sm text-textSecondary mt-1">
-                  {selectedPayroll.period_name} ({new Date(selectedPayroll.start_date).toLocaleDateString()} - {new Date(selectedPayroll.end_date).toLocaleDateString()})
-                </p>
+                <div className="text-base font-semibold text-textPrimary mt-1">Paystub</div>
+                <div className="text-sm text-textSecondary mt-1">{selectedPayroll.period_name}</div>
               </div>
             </div>
 
-            {/* Employee & Period (aligned with standardized card layout) */}
+            {/* Employee Information */}
             <div className="p-6 border-b border-gray-200">
               <div className="border border-gray-200 rounded-lg p-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-textSecondary">Employee</span>
-                    <span className="font-medium">{selectedPayroll.employee_name || 'N/A'}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-textSecondary">Employee ID</span>
-                    <span className="font-medium">{selectedPayroll.employee_id_number || selectedPayroll.employee_id || 'N/A'}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-textSecondary">Department</span>
-                    <span className="font-medium">{selectedPayroll.department_name || 'N/A'}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-textSecondary">Pay Date</span>
-                    <span className="font-medium">{new Date().toLocaleDateString()}</span>
-                  </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                  <div className="flex items-center py-1"><span className="text-textSecondary">Employee</span><span className="ml-auto font-medium">{selectedPayroll.employee_name || 'N/A'}</span></div>
+                  <div className="flex items-center py-1"><span className="text-textSecondary">Employee ID</span><span className="ml-auto font-medium">{selectedPayroll.employee_id_number || selectedPayroll.employee_id || 'N/A'}</span></div>
+                  <div className="flex items-center py-1"><span className="text-textSecondary">Department</span><span className="ml-auto font-medium">{selectedPayroll.department_name || 'N/A'}</span></div>
+                  <div className="flex items-center py-1"><span className="text-textSecondary">Pay Date</span><span className="ml-auto font-medium">{new Date().toLocaleDateString()}</span></div>
                 </div>
               </div>
             </div>
 
-            {/* Salary Details (neutral card layout) */}
+            {/* Salary Details */}
             <div className="p-6 border-b border-gray-200">
               <h3 className="text-lg font-semibold text-textPrimary mb-4">Salary Details</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="border border-gray-200 rounded-lg p-4">
-                  <div className="flex justify-between py-1">
-                    <span className="text-textSecondary">Monthly Salary</span>
-                    <span className="font-medium">₱{Number(selectedPayroll.monthly_salary || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              <div className="border border-gray-200 rounded-lg p-4 text-sm">
+                {[
+                  ['Monthly Salary', `₱${Number(selectedPayroll.monthly_salary || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`],
+                  ['Total Work Hours', `${Number(selectedPayroll.total_worked_hours || 0).toFixed(2)} hrs`],
+                  ['Overtime Hours', `${Number(selectedPayroll.total_overtime_hours || 0).toFixed(2)} hrs`],
+                  ['Gross Pay', `₱${Number(selectedPayroll.gross_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`],
+                ].map(([label, value], idx) => (
+                  <div key={idx} className={`flex items-center py-1 ${idx === 3 ? 'mt-2 pt-2 border-t' : ''}`}>
+                    <span className="pr-3 flex-1 min-w-0 text-textPrimary">{label as string}</span>
+                    <span className="w-28 md:w-32 text-right font-medium tabular-nums">{value as string}</span>
                   </div>
-                  <div className="flex justify-between py-1">
-                    <span className="text-textSecondary">Total Work Hours</span>
-                    <span className="font-medium">{Number(selectedPayroll.total_worked_hours || 0).toFixed(2)} hrs</span>
-                  </div>
-                  <div className="flex justify-between py-1">
-                    <span className="text-textSecondary">Overtime Hours</span>
-                    <span className="font-medium">{Number(selectedPayroll.total_overtime_hours || 0).toFixed(2)} hrs</span>
-                  </div>
-                </div>
-                <div className="border border-gray-200 rounded-lg p-4">
-                  <div className="flex justify-between py-1">
-                    <span className="text-textSecondary">Gross Pay</span>
-                    <span className="font-semibold">₱{Number(selectedPayroll.gross_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
 
-            {/* Benefits (neutral card layout) */}
-            <div className="p-6 border-b border-gray-200">
-              <h3 className="text-lg font-semibold text-textPrimary mb-4">Benefits</h3>
-              {benefitsLoading ? (
-                <div className="flex justify-center py-4">
-                  <LoadingSpinner size="sm" />
-                </div>
-              ) : payrollBenefits && payrollBenefits.length > 0 ? (
-                <div className="border border-gray-200 rounded-lg p-4">
-                  {payrollBenefits.map((benefit: any, index: number) => (
-                    <div key={index} className="flex justify-between py-1 text-sm">
-                      <span className="text-textPrimary">
-                        {benefit.benefit_name}
-                        {benefit.benefit_category ? <span className="text-textSecondary ml-2">({benefit.benefit_category})</span> : null}
-                      </span>
-                      <span className="font-medium">+₱{Number(benefit.benefit_amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            {/* Benefits and Deductions */}
+            <div className="p-6 border-b border-gray-200 grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Benefits */}
+              <div className="border border-gray-200 rounded-lg">
+                <div className="bg-gray-50 px-4 py-2 font-semibold">Benefits</div>
+                {benefitsLoading ? (
+                  <div className="flex justify-center py-4"><LoadingSpinner size="sm" /></div>
+                ) : payrollBenefits && payrollBenefits.length > 0 ? (
+                  <div className="p-3 text-sm">
+                    {payrollBenefits.map((b: any, idx: number) => (
+                      <div key={idx} className="flex items-center py-1">
+                        <span className="pr-3 flex-1 min-w-0">{b.benefit_name}</span>
+                        <span className="w-28 md:w-32 text-right font-medium tabular-nums">+₱{Number(b.benefit_amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                      </div>
+                    ))}
+                    <div className="border-t mt-1 pt-2 flex items-center py-1 font-semibold">
+                      <span className="pr-3 flex-1 min-w-0">Total Benefits</span>
+                      <span className="w-28 md:w-32 text-right tabular-nums">+₱{Number(selectedPayroll.total_benefits || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
-                  ))}
-                  <div className="flex justify-between pt-2 mt-2 border-t border-gray-200">
-                    <span className="font-semibold text-textPrimary">Total Benefits</span>
-                    <span className="font-bold">+₱{Number(selectedPayroll.total_benefits || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
-                </div>
-              ) : (
-                <div className="text-center py-4 text-textSecondary">
-                  <p>No benefits recorded for this period</p>
-                </div>
-              )}
+                ) : (
+                  <div className="p-3 text-sm text-textSecondary">No benefits</div>
+                )}
+              </div>
+
+              {/* Deductions */}
+              <div className="border border-gray-200 rounded-lg">
+                <div className="bg-gray-50 px-4 py-2 font-semibold">Deductions</div>
+                {deductionsLoading ? (
+                  <div className="flex justify-center py-4"><LoadingSpinner size="sm" /></div>
+                ) : payrollDeductions && payrollDeductions.length > 0 ? (
+                  <div className="p-3 text-sm">
+                    {payrollDeductions.map((d: any, idx: number) => (
+                      <div key={idx} className="flex items-center py-1">
+                        <span className="pr-3 flex-1 min-w-0">{d.deduction_name}</span>
+                        <span className="w-28 md:w-32 text-right font-medium tabular-nums">-₱{Number(d.deduction_amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                      </div>
+                    ))}
+                    <div className="border-t mt-1 pt-2 flex items-center py-1 font-semibold">
+                      <span className="pr-3 flex-1 min-w-0">Total Deductions</span>
+                      <span className="w-28 md:w-32 text-right tabular-nums">-₱{Number(selectedPayroll.total_deductions || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-3 text-sm text-textSecondary">No deductions</div>
+                )}
+              </div>
             </div>
 
-            {/* Deductions (neutral card layout) */}
-            <div className="p-6 border-b border-gray-200">
-              <h3 className="text-lg font-semibold text-textPrimary mb-4">Deductions</h3>
-              {deductionsLoading ? (
-                <div className="flex justify-center py-4">
-                  <LoadingSpinner size="sm" />
-                </div>
-              ) : payrollDeductions && payrollDeductions.length > 0 ? (
-                <div className="border border-gray-200 rounded-lg p-4">
-                  {payrollDeductions.map((deduction: any, index: number) => (
-                    <div key={index} className="flex justify-between py-1 text-sm">
-                      <span className="text-textPrimary">
-                        {deduction.deduction_name}
-                        {deduction.deduction_category ? <span className="text-textSecondary ml-2">({deduction.deduction_category})</span> : null}
-                      </span>
-                      <span className="font-medium">-₱{Number(deduction.deduction_amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                    </div>
-                  ))}
-                  <div className="flex justify-between pt-2 mt-2 border-t border-gray-200">
-                    <span className="font-semibold text-textPrimary">Total Deductions</span>
-                    <span className="font-bold">-₱{Number(selectedPayroll.total_deductions || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                  </div>
-                </div>
-              ) : (
-                <div className="text-center py-4 text-textSecondary">
-                  <p>No deductions recorded for this period</p>
-                </div>
-              )}
-            </div>
-
-            {/* Summary (single card to mirror HR template) */}
+            {/* Summary & Leave */}
             <div className="p-6 bg-gray-50 border-t border-gray-200">
-              <div className="border border-gray-200 rounded-lg p-4">
-                <div className="flex justify-between py-1 text-sm"><span>Gross Pay</span><span className="font-medium">₱{Number(selectedPayroll.gross_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-                <div className="flex justify-between py-1 text-sm"><span>Benefits</span><span className="font-medium">+₱{Number(selectedPayroll.total_benefits || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-                <div className="flex justify-between py-1 text-sm"><span>Deductions</span><span className="font-medium">-₱{Number(selectedPayroll.total_deductions || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-                <div className="flex justify-between py-2 mt-2 border-t border-gray-200"><span className="font-semibold">Net Pay</span><span className="text-xl font-bold">₱{Number(selectedPayroll.net_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+              <div className="border border-gray-200 rounded-lg p-4 text-sm">
+                {[
+                  ['Gross Pay', `₱${Number(selectedPayroll.gross_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`],
+                  ['Benefits', `+₱${Number(selectedPayroll.total_benefits || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`],
+                  ['Deductions', `-₱${Number(selectedPayroll.total_deductions || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`],
+                ].map(([label, value], idx) => (
+                  <div key={idx} className="flex items-center py-1">
+                    <span className="pr-3 flex-1 min-w-0">{label as string}</span>
+                    <span className="w-28 md:w-32 text-right font-semibold tabular-nums">{value as string}</span>
+                  </div>
+                ))}
+                <div className="flex items-center py-2 mt-2 border-t"><span className="pr-3 flex-1 min-w-0 font-semibold">Net Pay</span><span className="w-28 md:w-32 text-right text-lg font-bold tabular-nums text-primary">₱{Number(selectedPayroll.net_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+
+                {leaveLoading ? null : payrollLeaveSummary && (
+                  <div className="mt-3 border-t pt-3">
+                    <div className="flex items-center py-1"><span className="text-textSecondary">Total Leave Days (this period)</span><span className="ml-auto font-semibold">{payrollLeaveSummary.total_leave_days || 0}</span></div>
+                    {Array.isArray(payrollLeaveSummary.breakdown) && payrollLeaveSummary.breakdown.length > 0 && (
+                      <div className="mt-2 grid grid-cols-1 md:grid-cols-2 gap-2">
+                        {payrollLeaveSummary.breakdown.map((it: any, idx: number) => (
+                          <div key={idx} className="flex items-center justify-between text-xs bg-gray-50 px-2 py-1 rounded">
+                            <span className="text-textSecondary">{it.leave_type_name}</span>
+                            <span className="font-medium">{it.days} day{it.days === 1 ? '' : 's'}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
               <div className="mt-4 text-xs text-center text-textSecondary">Generated on: {new Date().toLocaleString()}</div>
             </div>
@@ -1128,10 +970,7 @@ export const PayrollReview: React.FC = () => {
                 Close
               </Button>
               <Button
-                onClick={() => {
-                  // TODO: Implement PDF download
-                  console.log('Download paystub PDF');
-                }}
+                onClick={() => handleDownloadRecordPaystub(selectedPayroll.id)}
                 className="flex items-center gap-2"
               >
                 <Download className="h-4 w-4" />
@@ -1141,6 +980,14 @@ export const PayrollReview: React.FC = () => {
           </div>
         </div>
       )}
+
+      <FeedbackModal
+        isOpen={downloadModal.open}
+        status={downloadModal.status}
+        title={downloadModal.title}
+        message={downloadModal.message}
+        onClose={() => setDownloadModal((m) => ({ ...m, open: false }))}
+      />
 
       {/* HR Review Request Modal */}
       {showHrReviewModal && (

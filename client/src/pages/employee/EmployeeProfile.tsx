@@ -74,7 +74,7 @@ export const EmployeeProfile: React.FC = () => {
       // Refetch profile data to show updated information
       refetch();
     } catch (error) {
-      console.error('Failed to update profile:', error);
+      
     }
   };
 
@@ -111,7 +111,6 @@ export const EmployeeProfile: React.FC = () => {
       setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
       alert('Password changed successfully');
     } catch (error) {
-      console.error('Failed to change password:', error);
       alert('Failed to change password');
     }
   };

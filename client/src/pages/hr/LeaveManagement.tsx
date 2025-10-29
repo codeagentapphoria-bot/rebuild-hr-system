@@ -152,27 +152,15 @@ export const LeaveManagement: React.FC = () => {
       setErrorMessage(null); // Clear any previous errors
     },
     onError: (error: any) => {
-      console.error('Approval error details:', {
-        error,
-        response: error.response,
-        data: error.response?.data,
-        status: error.response?.status,
-        message: error.response?.data?.message
-      });
-      
       const errorMessage = error.response?.data?.message || error.message || 'Failed to approve leave request';
-      
-      // Check if it's an "already approved" error - treat as success
       if (errorMessage.includes('already been approved') || errorMessage.includes('already approved by HR')) {
         queryClient.invalidateQueries({ queryKey: ['leave-requests'] });
         setShowApprovalForm(false);
         setSelectedRequest(null);
         setSuccessMessage('Leave request was already approved');
         setErrorMessage(null);
-        console.log('Request already approved, treating as success');
       } else {
         setErrorMessage(`Approval failed: ${errorMessage}`);
-        console.error('Approval error:', error);
       }
     },
   });
@@ -189,27 +177,15 @@ export const LeaveManagement: React.FC = () => {
       setErrorMessage(null); // Clear any previous errors
     },
     onError: (error: any) => {
-      console.error('Denial error details:', {
-        error,
-        response: error.response,
-        data: error.response?.data,
-        status: error.response?.status,
-        message: error.response?.data?.message
-      });
-      
       const errorMessage = error.response?.data?.message || error.message || 'Failed to deny leave request';
-      
-      // Check if it's an "already processed" error - treat as success
       if (errorMessage.includes('already been') || errorMessage.includes('already processed')) {
         queryClient.invalidateQueries({ queryKey: ['leave-requests'] });
         setShowApprovalForm(false);
         setSelectedRequest(null);
         setSuccessMessage('Leave request was already processed');
         setErrorMessage(null);
-        console.log('Request already processed, treating as success');
       } else {
         setErrorMessage(`Denial failed: ${errorMessage}`);
-        console.error('Denial error:', error);
       }
     },
   });
@@ -232,7 +208,7 @@ export const LeaveManagement: React.FC = () => {
     if (selectedRequest && !approveMutation.isPending && !denyMutation.isPending) {
       approveMutation.mutate({ id: selectedRequest.id, data });
     } else if (approveMutation.isPending || denyMutation.isPending) {
-      console.log('Approval already in progress, ignoring duplicate request');
+      
     }
   };
 
@@ -291,7 +267,6 @@ export const LeaveManagement: React.FC = () => {
           });
           successCount++;
         } catch (error) {
-          console.error(`Error initializing balances for ${employee.full_name}:`, error);
           errorCount++;
         }
       }
@@ -303,7 +278,7 @@ export const LeaveManagement: React.FC = () => {
       
       // Show error message if there were any errors
       if (errorCount > 0) {
-        setErrorMessage(`Failed to initialize balances for ${errorCount} employee${errorCount !== 1 ? 's' : ''}. Please check the console for details.`);
+        setErrorMessage(`Failed to initialize balances for ${errorCount} employee${errorCount !== 1 ? 's' : ''}.`);
       }
       
       // Invalidate queries after all operations complete
@@ -318,7 +293,6 @@ export const LeaveManagement: React.FC = () => {
       }, 5000);
       
     } catch (error) {
-      console.error('Error initializing balances:', error);
       setErrorMessage('Failed to initialize leave balances. Please try again.');
       setTimeout(() => setErrorMessage(null), 5000);
     } finally {
@@ -330,7 +304,7 @@ export const LeaveManagement: React.FC = () => {
     if (selectedRequest && !approveMutation.isPending && !denyMutation.isPending) {
       denyMutation.mutate({ id: selectedRequest.id, data });
     } else if (approveMutation.isPending || denyMutation.isPending) {
-      console.log('Denial already in progress, ignoring duplicate request');
+      
     }
   };
 

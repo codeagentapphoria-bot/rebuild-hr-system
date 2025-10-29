@@ -82,6 +82,17 @@ router.get(
 );
 
 /**
+ * @route GET /api/payroll/records/:id/paystub.pdf
+ * @desc Download paystub PDF for a payroll record
+ * @access HR, Department Head, Employee (own record only)
+ */
+router.get(
+  '/:id/paystub.pdf',
+  jwtAuthMiddleware.requireRole(['hr', 'department_head', 'employee']),
+  payrollRecordController.downloadPaystubPDF.bind(payrollRecordController)
+);
+
+/**
  * @route PUT /api/payroll/records/:id
  * @desc Update payroll record
  * @access HR only

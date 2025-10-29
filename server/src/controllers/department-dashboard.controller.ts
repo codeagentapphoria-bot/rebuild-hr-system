@@ -726,7 +726,7 @@ export class DepartmentDashboardController {
         SELECT 
           pr.*,
           u.full_name as employee_name,
-          u.employee_id,
+          u.employee_id as employee_id_number,
           u.position,
           pp.period_name,
           pp.start_date,

@@ -37,19 +37,13 @@ export const EmployeeManagement: React.FC = () => {
   // Create employee mutation
   const createMutation = useMutation({
     mutationFn: (data: any) => {
-      console.log('Mutation function called with data:', data);
       return api.employees.create(data);
     },
-    onSuccess: (response, variables, context) => {
-      console.log('✅ Employee creation SUCCESS - onSuccess callback triggered');
-      console.log('Response:', response);
-      console.log('showForm state BEFORE setShowForm(false):', showForm);
+    onSuccess: () => {
       
       // Close modal immediately
       setShowForm(false);
       setErrorMessage(null);
-      
-      console.log('showForm state AFTER setShowForm(false):', false);
       
       // Show success message
       setSuccessMessage('Employee created successfully!');
@@ -59,12 +53,6 @@ export const EmployeeManagement: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['employees'] });
     },
     onError: (error: any) => {
-      console.error('❌ Employee creation ERROR - onError callback triggered');
-      console.error('Error:', error);
-      console.error('Error response:', error.response?.data);
-      console.error('Error status:', error.response?.status);
-      console.error('Full error object:', JSON.stringify(error.response?.data, null, 2));
-      
       // Try to extract the most useful error message
       const errorData = error.response?.data;
       let errorMsg = 'Failed to create employee. Please try again.';
@@ -78,8 +66,6 @@ export const EmployeeManagement: React.FC = () => {
       } else if (error.message) {
         errorMsg = error.message;
       }
-      
-      console.log('Setting error message:', errorMsg);
       setErrorMessage(errorMsg);
       
       // Keep modal open so user can see the error and fix it
@@ -104,53 +90,38 @@ export const EmployeeManagement: React.FC = () => {
   // Soft delete employee mutation
   const softDeleteMutation = useMutation({
     mutationFn: (id: string) => {
-      console.log('Attempting to soft delete employee with ID:', id);
       return api.employees.delete(id);
     },
     onSuccess: () => {
-      console.log('Employee soft deleted successfully');
       queryClient.invalidateQueries({ queryKey: ['employees'] });
       setDeleteConfirm(null);
       setDeleteType(null);
     },
-    onError: (error: any) => {
-      console.error('Employee soft deletion error:', error);
-      console.error('Error response:', error.response?.data);
-    },
+    onError: () => {},
   });
 
   // Hard delete employee mutation
   const hardDeleteMutation = useMutation({
     mutationFn: (id: string) => {
-      console.log('Attempting to hard delete employee with ID:', id);
       return api.employees.hardDelete(id);
     },
     onSuccess: () => {
-      console.log('Employee hard deleted successfully');
       queryClient.invalidateQueries({ queryKey: ['employees'] });
       setDeleteConfirm(null);
       setDeleteType(null);
     },
-    onError: (error: any) => {
-      console.error('Employee hard deletion error:', error);
-      console.error('Error response:', error.response?.data);
-    },
+    onError: () => {},
   });
 
   // Reactivate employee mutation
   const reactivateMutation = useMutation({
     mutationFn: (id: string) => {
-      console.log('Attempting to reactivate employee with ID:', id);
       return api.employees.reactivate(id);
     },
     onSuccess: () => {
-      console.log('Employee reactivated successfully');
       queryClient.invalidateQueries({ queryKey: ['employees'] });
     },
-    onError: (error: any) => {
-      console.error('Employee reactivation error:', error);
-      console.error('Error response:', error.response?.data);
-    },
+    onError: () => {},
   });
 
   // Filter employees based on search term
@@ -165,18 +136,7 @@ export const EmployeeManagement: React.FC = () => {
   const inactiveEmployees = filteredEmployees.filter((emp: Employee) => !emp.is_active);
 
   const handleCreate = (data: any) => {
-    console.log('📤 handleCreate called with data:', data);
-    console.log('Current showForm state:', showForm);
-    createMutation.mutate(data, {
-      onSuccess: (response) => {
-        console.log('🎉 Mutation onSuccess in handleCreate');
-        console.log('Response:', response);
-      },
-      onError: (error) => {
-        console.log('💥 Mutation onError in handleCreate');
-        console.log('Error:', error);
-      }
-    });
+    createMutation.mutate(data);
   };
 
   const handleUpdate = (data: any) => {
@@ -361,7 +321,6 @@ export const EmployeeManagement: React.FC = () => {
                           variant="danger"
                           size="sm"
                           onClick={() => {
-                            console.log('Delete button clicked for employee:', employee.id, employee.full_name);
                             setDeleteConfirm(employee.id);
                             setDeleteType(null); // Reset delete type
                           }}
@@ -374,7 +333,6 @@ export const EmployeeManagement: React.FC = () => {
                         variant="primary"
                         size="sm"
                         onClick={() => {
-                          console.log('Reactivate button clicked for employee:', employee.id, employee.full_name);
                           reactivateMutation.mutate(employee.id);
                         }}
                         isLoading={reactivateMutation.isPending}
@@ -468,7 +426,6 @@ export const EmployeeManagement: React.FC = () => {
                   <Button
                     variant={deleteType === 'soft' ? 'outline' : 'danger'}
                     onClick={() => {
-                      console.log(`${deleteType} delete confirmation clicked for employee ID:`, deleteConfirm);
                       if (deleteType === 'soft') {
                         softDeleteMutation.mutate(deleteConfirm);
                       } else {

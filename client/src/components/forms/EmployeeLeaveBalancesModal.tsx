@@ -44,9 +44,7 @@ export const EmployeeLeaveBalancesModal: React.FC<EmployeeLeaveBalancesModalProp
       queryClient.invalidateQueries({ queryKey: ['employee-leave-balances', employee.id] });
       queryClient.invalidateQueries({ queryKey: ['employee-leave-balances'] });
     },
-    onError: (error) => {
-      console.error('Error removing leave balance:', error);
-    },
+    onError: () => {},
   });
 
   // Reactivate balance mutation
@@ -56,9 +54,7 @@ export const EmployeeLeaveBalancesModal: React.FC<EmployeeLeaveBalancesModalProp
       queryClient.invalidateQueries({ queryKey: ['employee-leave-balances', employee.id] });
       queryClient.invalidateQueries({ queryKey: ['employee-leave-balances'] });
     },
-    onError: (error) => {
-      console.error('Error reactivating leave balance:', error);
-    },
+    onError: () => {},
   });
 
   // Assign balance mutation

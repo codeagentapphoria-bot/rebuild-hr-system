@@ -47,7 +47,6 @@ export const LeaveApprovalForm: React.FC<LeaveApprovalFormProps> = ({
 
   const handleApprove = (data: ApprovalFormData) => {
     if (isActionInProgress || isLoading) {
-      console.log('Action already in progress, ignoring duplicate call');
       return;
     }
     setIsActionInProgress(true);
@@ -57,7 +56,6 @@ export const LeaveApprovalForm: React.FC<LeaveApprovalFormProps> = ({
 
   const handleDeny = (data: ApprovalFormData) => {
     if (isActionInProgress || isLoading) {
-      console.log('Action already in progress, ignoring duplicate call');
       return;
     }
     setIsActionInProgress(true);
@@ -71,7 +69,6 @@ export const LeaveApprovalForm: React.FC<LeaveApprovalFormProps> = ({
     e.stopPropagation();
     
     if (isActionInProgress || isLoading) {
-      console.log('Action already in progress, ignoring duplicate call');
       return;
     }
     

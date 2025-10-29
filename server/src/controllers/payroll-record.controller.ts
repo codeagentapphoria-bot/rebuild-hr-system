@@ -6,6 +6,7 @@
 
 import { Request, Response } from 'express';
 import { payrollRecordService } from '../services/payroll-record.service';
+import { payrollPDFService } from '../services/payroll-pdf.service';
 import { payrollBenefitService } from '../services/payroll-benefit.service';
 import { payrollDeductionService } from '../services/payroll-deduction.service';
 import { validatePayrollRecord } from '../middleware/validation/payroll-validation.middleware';
@@ -55,6 +56,59 @@ export class PayrollRecordController {
         message: 'Internal server error',
         timestamp: new Date().toISOString()
       });
+    }
+  }
+
+  /**
+   * Download paystub PDF for a payroll record with RBAC checks
+   */
+  async downloadPaystubPDF(req: any, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const userId = req.user?.userId;
+      const role = req.user?.role;
+
+      // Basic existence check
+      const recordRes = await query(
+        `SELECT pr.user_id, u.department_id
+         FROM payroll_records pr
+         JOIN users u ON pr.user_id = u.id
+         WHERE pr.id = $1`,
+        [id]
+      );
+
+      if (recordRes.rows.length === 0) {
+        res.status(404).json({ success: false, message: 'Payroll record not found', timestamp: new Date().toISOString() });
+        return;
+      }
+
+      const recordUserId = recordRes.rows[0].user_id;
+      const recordDeptId = recordRes.rows[0].department_id;
+
+      if (role === 'employee') {
+        if (recordUserId !== userId) {
+          res.status(403).json({ success: false, message: 'Access denied', timestamp: new Date().toISOString() });
+          return;
+        }
+      } else if (role === 'department_head') {
+        const meRes = await query('SELECT department_id FROM users WHERE id = $1', [userId]);
+        const myDeptId = meRes.rows[0]?.department_id;
+        if (!myDeptId || myDeptId !== recordDeptId) {
+          res.status(403).json({ success: false, message: 'Access denied', timestamp: new Date().toISOString() });
+          return;
+        }
+      }
+
+      const pdfResult = await payrollPDFService.generatePaystubPDF(id);
+      if (!pdfResult.success || !pdfResult.filePath) {
+        res.status(404).json({ success: false, message: pdfResult.message || 'Failed to generate paystub PDF', timestamp: new Date().toISOString() });
+        return;
+      }
+
+      res.download(pdfResult.filePath);
+    } catch (error) {
+      console.error('Error in downloadPaystubPDF controller:', error);
+      res.status(500).json({ success: false, message: 'Internal server error', timestamp: new Date().toISOString() });
     }
   }
 

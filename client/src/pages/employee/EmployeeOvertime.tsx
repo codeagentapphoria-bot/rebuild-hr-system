@@ -129,7 +129,7 @@ export const EmployeeOvertime: React.FC = () => {
       setRequestToDelete(null);
       refetch();
     } catch (error) {
-      console.error('Failed to delete overtime request:', error);
+      
     }
   };
 
@@ -198,11 +198,7 @@ export const EmployeeOvertime: React.FC = () => {
     }
   };
 
-  // Debug logging
-  console.log('Overtime requests response:', overtimeRequests);
-  console.log('Overtime requests data:', overtimeRequests?.data);
-  console.log('Overtime requests data.data:', overtimeRequests?.data?.data);
-  console.log('Is data an array?', Array.isArray(overtimeRequests?.data?.data));
+  
 
   // Filter requests with proper data access (data.data for the actual array)
   const filteredRequests = Array.isArray(overtimeRequests?.data?.data) 

@@ -6,6 +6,8 @@
 
 import { Request, Response } from 'express';
 import { payrollPeriodService } from '../services/payroll-period.service';
+import { query } from '../config/database/connection';
+import { payrollPDFService } from '../services/payroll-pdf.service';
 import { validatePayrollPeriod } from '../middleware/validation/payroll-validation.middleware';
 import { jwtAuthMiddleware } from '../middleware/auth/jwt-auth.middleware';
 
@@ -254,6 +256,45 @@ export class PayrollPeriodController {
         message: 'Internal server error',
         timestamp: new Date().toISOString()
       });
+    }
+  }
+
+  /**
+   * Download combined paystubs PDF for a payroll period.
+   * HR: all employees in the period.
+   * Department Head: only their department.
+   */
+  async downloadCombinedPaystubs(req: any, res: Response): Promise<void> {
+    try {
+      const { id } = req.params; // payroll period id
+      const role = req.user?.role;
+      const userId = req.user?.userId;
+
+      if (!id) {
+        res.status(400).json({ success: false, message: 'Payroll period ID is required', timestamp: new Date().toISOString() });
+        return;
+      }
+
+      let departmentId: string | undefined;
+      if (role === 'department_head') {
+        const me = await query('SELECT department_id FROM users WHERE id = $1', [userId]);
+        departmentId = me.rows[0]?.department_id;
+        if (!departmentId) {
+          res.status(400).json({ success: false, message: 'Department not assigned', timestamp: new Date().toISOString() });
+          return;
+        }
+      }
+
+      const result = await payrollPDFService.generateCombinedPaystubsForPeriod(id, departmentId);
+      if (!result.success || !result.filePath) {
+        res.status(404).json({ success: false, message: result.message || 'Failed to generate PDF', timestamp: new Date().toISOString() });
+        return;
+      }
+
+      res.download(result.filePath);
+    } catch (error) {
+      console.error('Error in downloadCombinedPaystubs controller:', error);
+      res.status(500).json({ success: false, message: 'Internal server error', timestamp: new Date().toISOString() });
     }
   }
 }

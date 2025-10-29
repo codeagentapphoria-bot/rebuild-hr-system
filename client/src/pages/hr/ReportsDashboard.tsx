@@ -69,7 +69,6 @@ export const ReportsDashboard: React.FC = () => {
 
   const handleExportReport = (format: 'pdf' | 'excel' | 'csv') => {
     // Implementation for exporting reports
-    console.log(`Exporting ${selectedReport} as ${format}`);
   };
 
   if (isLoading) {

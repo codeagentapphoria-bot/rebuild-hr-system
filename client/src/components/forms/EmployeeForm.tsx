@@ -68,8 +68,6 @@ export const EmployeeForm: React.FC<EmployeeFormProps> = ({
   });
 
   const handleFormSubmit = (data: EmployeeFormData) => {
-    console.log('Form data before cleanup:', data);
-    
     // Clean up the data
     const cleanedData: any = {};
     
@@ -98,8 +96,6 @@ export const EmployeeForm: React.FC<EmployeeFormProps> = ({
       }
     }
 
-    console.log('Form submitted with cleaned data:', cleanedData);
-    console.log('Data keys:', Object.keys(cleanedData));
     
     onSubmit(cleanedData);
   };

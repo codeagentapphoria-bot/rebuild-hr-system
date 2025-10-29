@@ -92,7 +92,6 @@ export const EmployeeAttendance: React.FC = () => {
 
   const handleTimeCorrection = (data: any) => {
     // This would call the time correction API
-    console.log('Time correction request:', data);
     setShowCorrectionForm(false);
     setSelectedRecord(null);
   };

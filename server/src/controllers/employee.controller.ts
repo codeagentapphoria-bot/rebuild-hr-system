@@ -10,6 +10,7 @@ import { notificationService } from '../services/notification.service';
 import { CreateEmployeeRequest, UpdateEmployeeRequest } from '../types/employee';
 import { CustomError } from '../utils/errors';
 import { query } from '../config/database/connection';
+import { payrollPDFService } from '../services/payroll-pdf.service';
 
 export class EmployeeController {
   /**
@@ -1010,31 +1011,12 @@ export class EmployeeController {
         throw new CustomError('Payroll record not found or access denied', 404);
       }
 
-      // Get benefits and deductions for this payroll record
-      const benefitsResult = await query(
-        `SELECT * FROM payroll_benefits WHERE payroll_record_id = $1`,
-        [id]
-      );
-
-      const deductionsResult = await query(
-        `SELECT * FROM payroll_deductions WHERE payroll_record_id = $1`,
-        [id]
-      );
-
-      // Attach benefits and deductions to the record
-      const record = {
-        ...recordResult.rows[0],
-        benefits: benefitsResult.rows,
-        deductions: deductionsResult.rows
-      };
-
-      res.status(200).json({
-        success: true,
-        message: 'Paystub data retrieved successfully',
-        data: record,
-        timestamp: new Date().toISOString()
-      });
-
+      // Generate and stream PDF
+      const pdfResult = await payrollPDFService.generatePaystubPDF(id);
+      if (!pdfResult.success || !pdfResult.filePath) {
+        throw new CustomError(pdfResult.message || 'Failed to generate paystub PDF', 500);
+      }
+      res.download(pdfResult.filePath);
     } catch (error) {
       next(error);
     }
