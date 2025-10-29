@@ -8,11 +8,12 @@
 import { Router } from 'express';
 import { attendanceController } from '../controllers/attendance.controller';
 import { jwtAuthMiddleware } from '../middleware/auth/jwt-auth.middleware';
+import { kioskAuthMiddleware } from '../middleware/auth/kiosk-auth.middleware';
 
 const router = Router();
 
-// Public kiosk route (no authentication required)
-router.post('/kiosk/attendance', attendanceController.kioskAttendance.bind(attendanceController));
+// Public kiosk route secured by kiosk key
+router.post('/kiosk/attendance', kioskAuthMiddleware.requireKioskKey as any, attendanceController.kioskAttendance.bind(attendanceController));
 
 // Apply authentication middleware to all other attendance routes
 router.use(jwtAuthMiddleware.authenticate as any);

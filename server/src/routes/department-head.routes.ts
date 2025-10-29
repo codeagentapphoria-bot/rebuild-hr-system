@@ -51,6 +51,15 @@ router.post('/', (req, res, next) => {
 });
 
 /**
+ * @route POST /api/department-heads/bulk-import
+ * @desc Bulk import department heads
+ * @access HR only
+ */
+router.post('/bulk-import', (req, res, next) => {
+  departmentHeadController.bulkImportDepartmentHeads(req, res, next);
+});
+
+/**
  * @route PUT /api/department-heads/:id
  * @desc Update department head
  * @access HR only

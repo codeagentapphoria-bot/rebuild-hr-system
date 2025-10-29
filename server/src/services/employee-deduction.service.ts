@@ -149,6 +149,93 @@ export class EmployeeDeductionService {
   }
 
   /**
+   * Bulk import employee deductions
+   */
+  async bulkImportEmployeeDeductions(
+    items: any[],
+    assigned_by: string
+  ): Promise<{ success: boolean; data?: EmployeeDeduction[]; errors?: any[]; message: string; timestamp: string }>
+  {
+    const created: EmployeeDeduction[] = [];
+    const errors: any[] = [];
+
+    try {
+      for (let index = 0; index < items.length; index++) {
+        const raw = items[index];
+
+        try {
+          // Resolve user_id
+          let userId = raw.user_id as string | undefined;
+          if (!userId && raw.user_email) {
+            const r = await query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', [raw.user_email]);
+            userId = r.rows[0]?.id;
+          }
+          if (!userId && raw.user_employee_id) {
+            const r = await query('SELECT id FROM users WHERE employee_id = $1', [raw.user_employee_id]);
+            userId = r.rows[0]?.id;
+          }
+
+          // Resolve deduction_type_id
+          let deductionTypeId = raw.deduction_type_id as string | undefined;
+          if (!deductionTypeId && raw.deduction_name) {
+            const r = await query('SELECT id FROM deduction_types WHERE LOWER(name) = LOWER($1)', [raw.deduction_name]);
+            deductionTypeId = r.rows[0]?.id;
+          }
+
+          const originalAmount = parseFloat(String(raw.original_amount));
+          const monthlyDeduction = parseFloat(String(raw.monthly_deduction));
+          const loanStartDate = String(raw.loan_start_date);
+          const loanEndDate = raw.loan_end_date ? String(raw.loan_end_date) : undefined;
+          const remainingBalance = raw.remaining_balance !== undefined && raw.remaining_balance !== null
+            ? parseFloat(String(raw.remaining_balance))
+            : originalAmount;
+
+          if (!userId || !deductionTypeId || !originalAmount || !monthlyDeduction || !loanStartDate) {
+            throw new Error('Missing required fields for row');
+          }
+
+          const createData: CreateEmployeeDeductionRequest = {
+            user_id: userId,
+            deduction_type_id: deductionTypeId,
+            original_amount: originalAmount,
+            remaining_balance: remainingBalance,
+            monthly_deduction: monthlyDeduction,
+            loan_start_date: loanStartDate,
+            loan_end_date: loanEndDate,
+            assigned_by
+          } as any;
+
+          const result = await this.createEmployeeDeduction(createData);
+          if (result.success && result.data) {
+            created.push(result.data);
+          } else {
+            errors.push({ index: index + 1, error: result.message });
+          }
+        } catch (e: any) {
+          errors.push({ index: index + 1, error: e?.message || 'Unknown error' });
+        }
+      }
+
+      return {
+        success: errors.length === 0,
+        data: created,
+        errors,
+        message: errors.length === 0 ? 'Bulk import completed successfully' : 'Bulk import completed with some errors',
+        timestamp: new Date().toISOString()
+      };
+    } catch (error) {
+      console.error('Error in bulkImportEmployeeDeductions:', error);
+      return {
+        success: false,
+        message: 'Failed to bulk import employee deductions',
+        errors,
+        data: created,
+        timestamp: new Date().toISOString()
+      };
+    }
+  }
+
+  /**
    * Get employee deduction by ID
    */
   async getEmployeeDeductionById(id: string): Promise<EmployeeDeductionResponse> {

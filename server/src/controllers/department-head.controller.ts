@@ -88,6 +88,51 @@ export class DepartmentHeadController {
   }
 
   /**
+   * Bulk import department heads
+   */
+  async bulkImportDepartmentHeads(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const headsData = (req.body as any).departmentHeads || req.body;
+
+      if (!Array.isArray(headsData) || headsData.length === 0) {
+        throw new CustomError('Invalid request. Expected an array of department head data.', 400);
+      }
+
+      // Validate minimally before service call
+      const errors: any[] = [];
+      headsData.forEach((row: any, index: number) => {
+        if (!row.email || !row.full_name || !row.department_id) {
+          errors.push({
+            row: index + 1,
+            error: 'Missing required fields: email, full_name, and department_id are required'
+          });
+        }
+      });
+
+      if (errors.length > 0) {
+        throw new CustomError('Validation failed. Please check the department head data.', 400);
+      }
+
+      const result = await this.departmentHeadService.bulkCreateDepartmentHeads(headsData);
+
+      res.status(200).json({
+        success: result.success,
+        message: result.message,
+        data: result.data,
+        errors: result.errors,
+        summary: {
+          total: headsData.length,
+          success: result.data?.length || 0,
+          failed: result.errors?.length || 0,
+        },
+        timestamp: result.timestamp,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
    * Update department head
    */
   async updateDepartmentHead(req: Request, res: Response, next: NextFunction): Promise<void> {

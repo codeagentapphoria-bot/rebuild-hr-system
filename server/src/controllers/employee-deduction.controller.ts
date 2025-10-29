@@ -33,6 +33,37 @@ export class EmployeeDeductionController {
   }
 
   /**
+   * Bulk import employee deductions
+   */
+  async bulkImportEmployeeDeductions(req: any, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const assigned_by = req.user?.userId;
+      const items = (req.body && (req.body.deductions || req.body.items || req.body)) || [];
+
+      if (!Array.isArray(items) || items.length === 0) {
+        throw new CustomError('Invalid request. Expected an array of deduction assignments.', 400);
+      }
+
+      const result = await (employeeDeductionService as any).bulkImportEmployeeDeductions?.(items, assigned_by);
+
+      res.status(200).json({
+        success: result?.success,
+        message: result?.message,
+        data: result?.data,
+        errors: result?.errors,
+        summary: {
+          total: items.length,
+          success: result?.data?.length || 0,
+          failed: result?.errors?.length || 0
+        },
+        timestamp: result?.timestamp || new Date().toISOString()
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
    * Get employee deduction by ID
    */
   async getEmployeeDeductionById(req: Request, res: Response, next: NextFunction): Promise<void> {

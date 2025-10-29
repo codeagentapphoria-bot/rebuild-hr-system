@@ -5,6 +5,7 @@ import { Search, Plus, Edit, Trash2, Gift, Users } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Alert } from '../../components/ui/Alert';
+import { ConfirmationModal } from '../../components/ui/ConfirmationModal';
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
 import { BenefitTypeForm } from '../../components/forms/BenefitTypeForm';
 import { BenefitCategoryForm } from '../../components/forms/BenefitCategoryForm';
@@ -25,6 +26,8 @@ export const BenefitsManagement: React.FC = () => {
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [deleteType, setDeleteType] = useState<'soft' | 'hard' | null>(null);
+  const [showInitConfirm, setShowInitConfirm] = useState(false);
+  const [feedback, setFeedback] = useState<{ variant: 'success' | 'error' | 'warning' | 'info'; message: string } | null>(null);
   const queryClient = useQueryClient();
 
   // Fetch benefit types
@@ -145,6 +148,20 @@ export const BenefitsManagement: React.FC = () => {
     onError: (error: any) => {
       console.error('Employee benefit assignment soft deletion error:', error);
       console.error('Error response:', error.response?.data);
+    },
+  });
+
+  // Initialize all employee benefits mutation
+  const initializeAllBenefitsMutation = useMutation({
+    mutationFn: () => api.benefits.initializeAllAssignments(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['employee-benefits'] });
+      setFeedback({ variant: 'success', message: 'Benefits initialized for all employees.' });
+      setShowInitConfirm(false);
+    },
+    onError: (error: any) => {
+      const msg = error?.response?.data?.message || 'Failed to initialize benefits for all employees.';
+      setFeedback({ variant: 'error', message: msg });
     },
   });
 
@@ -307,16 +324,38 @@ export const BenefitsManagement: React.FC = () => {
             </Button>
           )}
           {activeTab === 'assignments' && (
-            <Button
-              onClick={() => setShowAssignmentForm(true)}
-              className="flex items-center gap-2"
-            >
-              <Plus className="h-4 w-4" />
-              Assign Benefit
-            </Button>
+            <>
+              <Button
+                onClick={() => setShowAssignmentForm(true)}
+                className="flex items-center gap-2"
+              >
+                <Plus className="h-4 w-4" />
+                Assign Benefit
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => setShowInitConfirm(true)}
+                isLoading={initializeAllBenefitsMutation.isPending}
+                className="flex items-center gap-2"
+              >
+                Initialize Benefits
+              </Button>
+            </>
           )}
         </div>
       </div>
+
+      {/* Feedback Alert */}
+      {feedback && (
+        <Alert
+          variant={feedback.variant}
+          title={feedback.variant === 'success' ? 'Success' : feedback.variant === 'error' ? 'Error' : undefined}
+          onClose={() => setFeedback(null)}
+          className="mt-2"
+        >
+          {feedback.message}
+        </Alert>
+      )}
 
       {/* Tabs */}
       <div className="border-b border-gray-200">
@@ -735,6 +774,19 @@ export const BenefitsManagement: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Initialize All Benefits Confirmation */}
+      <ConfirmationModal
+        isOpen={showInitConfirm}
+        onClose={() => setShowInitConfirm(false)}
+        onConfirm={() => initializeAllBenefitsMutation.mutate()}
+        title="Initialize Benefits for All Employees"
+        message="This will assign all active benefits to every active employee. Do you want to continue?"
+        confirmText="Initialize"
+        cancelText="Cancel"
+        variant="warning"
+        isLoading={initializeAllBenefitsMutation.isPending}
+      />
 
       {/* Employee Benefits Modal */}
       {selectedEmployee && (

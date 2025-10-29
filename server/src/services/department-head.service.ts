@@ -2,6 +2,8 @@ import { query } from '../config/database/connection';
 import { CustomError } from '../utils/errors';
 import { jwtService } from './auth/jwt.service';
 import { emailService } from './email/email.service';
+import { passwordService } from './auth/password.service';
+import { v4 as uuidv4 } from 'uuid';
 
 export interface CreateDepartmentHeadRequest {
   email: string;
@@ -656,5 +658,137 @@ export class DepartmentHeadService {
         timestamp: new Date().toISOString()
       };
     }
+  }
+
+  /**
+   * Bulk create department heads
+   */
+  async bulkCreateDepartmentHeads(headsData: CreateDepartmentHeadRequest[]): Promise<{
+    success: boolean;
+    data?: any[];
+    errors?: any[];
+    message: string;
+    timestamp: string;
+  }> {
+    const results: any[] = [];
+    const errors: any[] = [];
+    const createdDepartmentIds = new Set<string>();
+
+    for (let i = 0; i < headsData.length; i++) {
+      const row = headsData[i];
+
+      try {
+        // Required field validation
+        if (!row.email || !row.full_name || !row.department_id) {
+          errors.push({ row: i + 1, email: row.email || 'N/A', error: 'Missing required fields' });
+          continue;
+        }
+
+        // Email uniqueness
+        const existingUser = await query('SELECT id FROM users WHERE email = $1', [row.email]);
+        if (existingUser.rows.length > 0) {
+          errors.push({ row: i + 1, email: row.email, error: 'Email already exists' });
+          continue;
+        }
+
+        // Department existence
+        const departmentCheck = await query('SELECT id FROM departments WHERE id = $1', [row.department_id]);
+        if (departmentCheck.rows.length === 0) {
+          errors.push({ row: i + 1, email: row.email, error: 'Department not found' });
+          continue;
+        }
+
+        // Prevent multiple heads for same department within this bulk
+        if (createdDepartmentIds.has(row.department_id)) {
+          errors.push({ row: i + 1, email: row.email, error: 'Duplicate department head for the same department in this import' });
+          continue;
+        }
+
+        // Prevent if already has a head in DB
+        const existingDepartmentHead = await query(
+          'SELECT id FROM users WHERE department_id = $1 AND role = $2',
+          [row.department_id, 'department_head']
+        );
+        if (existingDepartmentHead.rows.length > 0) {
+          errors.push({ row: i + 1, email: row.email, error: 'Department already has a department head' });
+          continue;
+        }
+
+        // Create temp password and hash
+        const tempPassword = uuidv4();
+        const hashedPassword = await passwordService.hashPassword(tempPassword);
+
+        // Insert user as department head
+        const insertResult = await query(
+          `INSERT INTO users (
+            email, password_hash, full_name, position, gender, role, department_id,
+            is_active, email_verified
+          ) VALUES ($1, $2, $3, $4, $5, 'department_head', $6, $7, $8)
+          RETURNING *`,
+          [
+            row.email,
+            hashedPassword,
+            row.full_name,
+            row.position || null,
+            row.gender || 'male',
+            row.department_id,
+            row.is_active ?? true,
+            row.email_verified ?? false,
+          ]
+        );
+
+        const newHead = insertResult.rows[0];
+
+        // Generate setup token and send setup email
+        try {
+          const setupTokenData = jwtService.generateSetupToken(newHead.id, row.email);
+          await query('UPDATE users SET setup_token = $1, setup_token_expires = $2 WHERE id = $3', [
+            setupTokenData.token,
+            setupTokenData.expiresAt,
+            newHead.id,
+          ]);
+
+          const setupUrl = process.env.CORS_ORIGIN || 'http://192.168.1.45:5173';
+          await emailService.sendUserSetupEmail({
+            userEmail: row.email,
+            userName: row.full_name,
+            userRole: 'department_head',
+            setupToken: setupTokenData.token,
+            setupUrl: `${setupUrl}/setup-password`,
+          });
+        } catch (emailError) {
+          // Do not fail import if email fails
+          errors.push({ row: i + 1, email: row.email, warning: 'Department head created but setup email failed to send' });
+        }
+
+        // Load profile for response
+        const profileResult = await query(
+          `SELECT u.*, d.name as department_name, d.description as department_description
+           FROM users u
+           LEFT JOIN departments d ON u.department_id = d.id
+           WHERE u.id = $1`,
+          [newHead.id]
+        );
+
+        results.push({
+          row: i + 1,
+          department_head: {
+            ...profileResult.rows[0],
+          },
+          success: true,
+        });
+        createdDepartmentIds.add(row.department_id);
+      } catch (error: any) {
+        errors.push({ row: i + 1, email: row.email || 'N/A', error: error.message || 'Failed to create department head' });
+      }
+    }
+
+    return {
+      success: errors.length === 0,
+      data: results,
+      errors,
+      message: `Bulk import completed. ${results.length} department heads created successfully, ${errors.length} errors.`,
+      timestamp: new Date().toISOString(),
+    };
   }
 }

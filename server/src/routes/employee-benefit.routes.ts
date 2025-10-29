@@ -24,6 +24,7 @@ router.delete('/:id/permanent', jwtAuthMiddleware.requireRole(['hr']), employeeB
 
 // Employee benefit management routes
 router.post('/initialize/:userId', jwtAuthMiddleware.requireRole(['hr']), employeeBenefitController.initializeEmployeeBenefitsForEmployee.bind(employeeBenefitController));
+router.post('/initialize-all', jwtAuthMiddleware.requireRole(['hr']), employeeBenefitController.initializeEmployeeBenefitsForAllEmployees.bind(employeeBenefitController));
 
 // Benefit activation/deactivation routes
 router.post('/:id/activate', jwtAuthMiddleware.requireRole(['hr']), employeeBenefitController.activateEmployeeBenefit.bind(employeeBenefitController));

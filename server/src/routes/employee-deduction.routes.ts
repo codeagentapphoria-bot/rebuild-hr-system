@@ -25,6 +25,7 @@ router.patch('/:id/reactivate', jwtAuthMiddleware.requireRole(['hr']), employeeD
 
 // Employee deduction management routes
 router.post('/:id/payment', jwtAuthMiddleware.requireRole(['hr']), employeeDeductionController.recordDeductionPayment.bind(employeeDeductionController));
+router.post('/bulk-import', jwtAuthMiddleware.requireRole(['hr']), employeeDeductionController.bulkImportEmployeeDeductions.bind(employeeDeductionController));
 
 // Deduction activation/deactivation routes
 router.post('/:id/activate', jwtAuthMiddleware.requireRole(['hr']), employeeDeductionController.activateEmployeeDeduction.bind(employeeDeductionController));

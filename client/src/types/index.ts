@@ -385,3 +385,15 @@ export interface NavigationItem {
   icon: string;
   roles?: string[];
 }
+
+export interface Kiosk {
+  id: string;
+  name: string;
+  location?: string | null;
+  api_key: string;
+  is_active: boolean;
+  last_seen_at?: string | null;
+  last_ip_address?: string | null;
+  created_at: string;
+  updated_at: string;
+}

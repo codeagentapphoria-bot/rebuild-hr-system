@@ -36,6 +36,7 @@ import payrollRecordRoutes from './routes/payroll-record.routes';
 import payrollGenerationRoutes from './routes/payroll-generation.routes';
 import reportsRoutes from './routes/reports.routes';
 import notificationRoutes from './routes/notification.routes';
+import kioskRoutes from './routes/kiosk.routes';
 
 // Import middleware
 import { jwtAuthMiddleware } from './middleware/auth/jwt-auth.middleware';
@@ -103,7 +104,7 @@ app.use(cors({
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Kiosk-Key'],
   optionsSuccessStatus: 200,
   preflightContinue: false
 }));
@@ -120,7 +121,7 @@ app.use('/uploads', (req, res, next) => {
   }
   res.header('Access-Control-Allow-Credentials', 'true');
   res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
-  res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+  res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Kiosk-Key');
   next();
 }, express.static('uploads'));
 
@@ -186,6 +187,7 @@ app.use('/api/payroll/records', payrollRecordRoutes);
 app.use('/api/payroll', payrollRateLimit, payrollGenerationRoutes);
 app.use('/api/reports', reportsRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/kiosks', kioskRoutes);
 
 // File upload routes
 app.post('/api/upload/general', 

@@ -5,6 +5,7 @@ import { Html5Qrcode } from 'html5-qrcode';
 
 import { Button } from '../../components/ui/Button';
 import { Alert } from '../../components/ui/Alert';
+import { Input } from '../../components/ui/Input';
 import { api } from '../../services/api';
 
 export const KioskAttendance: React.FC = () => {
@@ -15,10 +16,14 @@ export const KioskAttendance: React.FC = () => {
   const [scannedEmployee, setScannedEmployee] = useState<any>(null);
   const [currentDateTime, setCurrentDateTime] = useState(new Date());
   const [scanError, setScanError] = useState<string | null>(null);
+  const [kioskKey, setKioskKey] = useState<string | null>(null);
+  const [cameraStreamingSupported, setCameraStreamingSupported] = useState<boolean>(true);
+  const [scannerInitFailed, setScannerInitFailed] = useState<boolean>(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const scanAreaRef = useRef<HTMLDivElement>(null);
   const qrCodeScanner = useRef<Html5Qrcode | null>(null);
+  const scannerRunningRef = useRef<boolean>(false);
   const queryClient = useQueryClient();
 
   // Update date/time every second
@@ -33,7 +38,7 @@ export const KioskAttendance: React.FC = () => {
   const attendanceMutation = useMutation({
     mutationFn: (data: any) => {
       console.log('Submitting attendance:', data);
-      return api.attendance.kioskAttendance(data);
+      return api.attendance.kioskAttendance(data, kioskKey || undefined);
     },
     onSuccess: async (response) => {
       console.log('Attendance submitted successfully:', response);
@@ -69,6 +74,11 @@ export const KioskAttendance: React.FC = () => {
   });
 
   const handleSubmitAttendance = () => {
+    if (!kioskKey) {
+      console.error('Missing kiosk key');
+      setScanError('Kiosk key missing. Use the registered kiosk URL.');
+      return;
+    }
     // Validation
     if (!employeeId) {
       console.error('Employee ID is required');
@@ -164,6 +174,17 @@ export const KioskAttendance: React.FC = () => {
 
   const startQRScanner = async () => {
     try {
+      // Check camera streaming support and secure context
+      const supportsMedia = typeof navigator !== 'undefined' && !!navigator.mediaDevices && !!navigator.mediaDevices.getUserMedia;
+      const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+      const isLocalhost = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+      const secure = (typeof window !== 'undefined' && !!window.isSecureContext) || isLocalhost;
+      if (!supportsMedia || !secure) {
+        setCameraStreamingSupported(false);
+        setScanError('Camera streaming not supported or page not secure (use HTTPS or localhost). Use manual entry below.');
+        return;
+      }
+
       // Check if scanner is already running
       if (qrCodeScanner.current) {
         console.log('Scanner already running');
@@ -216,25 +237,40 @@ export const KioskAttendance: React.FC = () => {
           // Error handling is silent
         }
       );
+      scannerRunningRef.current = true;
     } catch (error) {
       console.error('Error starting QR scanner:', error);
+      setScannerInitFailed(true);
+      setScanError('Error starting QR scanner. Use manual entry below.');
     }
   };
 
   const stopQRScanner = async () => {
     try {
-      if (qrCodeScanner.current) {
-        await qrCodeScanner.current.stop();
-        qrCodeScanner.current.clear();
-        qrCodeScanner.current = null;
-      }
+      if (!qrCodeScanner.current || !scannerRunningRef.current) return;
+      await qrCodeScanner.current.stop();
+      qrCodeScanner.current.clear();
+      qrCodeScanner.current = null;
+      scannerRunningRef.current = false;
     } catch (error) {
-      console.error('Error stopping QR scanner:', error);
+      // Non-fatal: scanner might not be running
+      console.warn('QR scanner not running; nothing to stop');
     }
   };
 
   // Start scanner on mount and cleanup on unmount
   useEffect(() => {
+    // Determine camera streaming support and secure context once
+    try {
+      const supportsMedia = typeof navigator !== 'undefined' && !!navigator.mediaDevices && !!navigator.mediaDevices.getUserMedia;
+      const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+      const isLocalhost = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+      const secure = (typeof window !== 'undefined' && !!window.isSecureContext) || isLocalhost;
+      setCameraStreamingSupported(!!(supportsMedia && secure));
+    } catch {
+      setCameraStreamingSupported(false);
+    }
+
     // Small delay to ensure DOM is ready
     const timer = setTimeout(() => {
       startQRScanner();
@@ -247,12 +283,25 @@ export const KioskAttendance: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Read kiosk key from URL
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const key = params.get('kiosk_key');
+    if (key) {
+      setKioskKey(key);
+    } else {
+      setScanError('Missing kiosk key. Please access this page using a registered kiosk URL.');
+    }
+  }, []);
+
   // Start camera when photo capture mode is shown
   useEffect(() => {
     if (showPhotoCapture) {
       // Add small delay to ensure video element is rendered
       const timer = setTimeout(() => {
-        startCamera();
+        if (cameraStreamingSupported) {
+          startCamera();
+        }
       }, 200);
       
       return () => {
@@ -275,6 +324,49 @@ export const KioskAttendance: React.FC = () => {
         </div>
 
         <div className="p-8">
+          {/* Debug: Kiosk Key Input */}
+          <div className="mb-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+              <Input
+                label="Kiosk Key (debug)"
+                placeholder="Paste kiosk key here"
+                value={kioskKey || ''}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  const extractFromRaw = (input: string): string => {
+                    try {
+                      const trimmed = input.trim();
+                      if (!trimmed) return '';
+                      if (/^https?:\/\//i.test(trimmed)) {
+                        const u = new URL(trimmed);
+                        const k = u.searchParams.get('kiosk_key');
+                        return k || trimmed;
+                      }
+                      const m = trimmed.match(/kiosk_key=([^&\s]+)/i);
+                      if (m) return decodeURIComponent(m[1]);
+                      return trimmed;
+                    } catch {
+                      return input;
+                    }
+                  };
+                  const normalized = extractFromRaw(raw);
+                  setKioskKey(normalized);
+                  if (normalized) setScanError(null);
+                }}
+              />
+              <div className="md:col-span-2 text-sm text-textSecondary">
+                For testing only. In production, use the registered kiosk URL with the key.
+              </div>
+            </div>
+          </div>
+
+          {!kioskKey && (
+            <div className="mb-4">
+              <Alert variant="error" title="Kiosk Not Authorized">
+                Missing kiosk key. Ask HR to generate and use the kiosk link.
+              </Alert>
+            </div>
+          )}
           {!showPhotoCapture ? (
             /* QR Code Scanner */
             <div className="space-y-4">
@@ -316,6 +408,39 @@ export const KioskAttendance: React.FC = () => {
                   </div>
                 )}
               </div>
+              
+              {/* Manual fallback when camera not available or scanner failed */}
+              {(!cameraStreamingSupported || scannerInitFailed) && (
+                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                  <p className="text-sm text-textSecondary mb-3">
+                    Camera streaming is unavailable. Enter your Employee ID manually and proceed.
+                    Ensure this page is served via HTTPS or localhost and that camera permissions are allowed.
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+                    <Input
+                      label="Employee ID (manual)"
+                      placeholder="EMP-YYYY-0000001"
+                      value={employeeId}
+                      onChange={(e) => setEmployeeId(e.target.value)}
+                    />
+                    <div className="md:col-span-2">
+                      <Button
+                        onClick={() => {
+                          if (!employeeId) {
+                            setScanError('Employee ID is required for manual entry.');
+                            return;
+                          }
+                          setScannedEmployee({ employee_id: employeeId, full_name: employeeId });
+                          setShowPhotoCapture(true);
+                          setScanError(null);
+                        }}
+                      >
+                        Proceed to Photo
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
               
               <p className="text-center text-textSecondary text-sm">
                 Position your ID card QR code within the frame
@@ -363,12 +488,37 @@ export const KioskAttendance: React.FC = () => {
                     className="w-full h-80 object-cover rounded"
                   />
                 ) : (
-                  <video
-                    ref={videoRef}
-                    autoPlay
-                    playsInline
-                    className="w-full h-80 object-cover rounded"
-                  />
+                  <>
+                    {cameraStreamingSupported ? (
+                      <video
+                        ref={videoRef}
+                        autoPlay
+                        playsInline
+                        className="w-full h-80 object-cover rounded"
+                      />
+                    ) : (
+                      <div className="space-y-3">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const reader = new FileReader();
+                            reader.onload = () => {
+                              if (typeof reader.result === 'string') {
+                                setCapturedImage(reader.result);
+                              }
+                            };
+                            reader.readAsDataURL(file);
+                          }}
+                          className="text-white"
+                        />
+                        <p className="text-sm text-textSecondary">Upload a photo as a fallback when camera is blocked.</p>
+                      </div>
+                    )}
+                  </>
                 )}
                 <canvas ref={canvasRef} className="hidden" />
               </div>
@@ -429,11 +579,11 @@ export const KioskAttendance: React.FC = () => {
                   <Button 
                     onClick={capturePhoto} 
                     size="lg" 
-                    disabled={!cameraReady}
+                    disabled={!cameraStreamingSupported || !cameraReady}
                     className="relative z-20"
                   >
                     <Camera className="h-5 w-5 mr-2" />
-                    {cameraReady ? 'Capture Photo' : 'Loading Camera...'}
+                    {!cameraStreamingSupported ? 'Camera Unavailable' : (cameraReady ? 'Capture Photo' : 'Loading Camera...')}
                   </Button>
                   {!cameraReady && (
                     <div className="absolute inset-0 flex items-center justify-center text-textSecondary">

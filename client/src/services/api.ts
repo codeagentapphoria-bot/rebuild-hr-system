@@ -83,6 +83,8 @@ export const api = {
     create: (data: any) => apiClient.post('/departments', data),
     update: (id: string, data: any) => apiClient.put(`/departments/${id}`, data),
     delete: (id: string) => apiClient.delete(`/departments/${id}`),
+    bulkImportOrganization: (payload: { departments: any[]; departmentHeads: any[]; employees: any[] }) =>
+      apiClient.post('/departments/bulk-import-organization', payload),
   },
 
   // Employee endpoints
@@ -105,6 +107,7 @@ export const api = {
     getAll: () => apiClient.get('/department-heads'),
     getById: (id: string) => apiClient.get(`/department-heads/${id}`),
     create: (data: any) => apiClient.post('/department-heads', data),
+    bulkImport: (departmentHeads: any[]) => apiClient.post('/department-heads/bulk-import', { departmentHeads }),
     update: (id: string, data: any) => apiClient.put(`/department-heads/${id}`, data),
     delete: (id: string) => apiClient.delete(`/department-heads/${id}`), // Soft delete
     hardDelete: (id: string) => apiClient.delete(`/department-heads/${id}/permanent`), // Hard delete
@@ -119,7 +122,12 @@ export const api = {
     getMyRecords: () => apiClient.get('/employees/attendance-history'),
     clockIn: (data: any) => apiClient.post('/attendance/clock-in', data),
     clockOut: (data: any) => apiClient.post('/attendance/clock-out', data),
-    kioskAttendance: (data: any) => apiClient.post('/attendance/kiosk/attendance', data),
+    kioskAttendance: (data: any, kioskKey?: string) => {
+      const config = kioskKey
+        ? { params: { kiosk_key: kioskKey }, headers: { 'X-Kiosk-Key': kioskKey } }
+        : undefined;
+      return apiClient.post('/attendance/kiosk/attendance', data, config);
+    },
     update: (id: string, data: any) => apiClient.put(`/attendance/${id}`, data),
     getByDate: (date: string) => apiClient.get(`/attendance/date/${date}`),
   },
@@ -179,6 +187,7 @@ export const api = {
     removeBenefit: (id: string) => apiClient.delete(`/employee-benefits/${id}`), // Soft delete
     hardDeleteAssignment: (id: string) => apiClient.delete(`/employee-benefits/${id}/permanent`), // Hard delete
     reactivateAssignment: (id: string) => apiClient.patch(`/employee-benefits/${id}/reactivate`), // Reactivate
+    initializeAllAssignments: () => apiClient.post('/employee-benefits/initialize-all'),
   },
 
   // Benefit Categories endpoints
@@ -204,6 +213,7 @@ export const api = {
     removeDeduction: (id: string) => apiClient.delete(`/employee-deductions/${id}`), // Soft delete
     hardDeleteAssignment: (id: string) => apiClient.delete(`/employee-deductions/${id}/permanent`), // Hard delete
     reactivateAssignment: (id: string) => apiClient.patch(`/employee-deductions/${id}/reactivate`), // Reactivate
+    bulkImportAssignments: (deductions: any[]) => apiClient.post('/employee-deductions/bulk-import', { deductions }),
   },
 
   // Deduction Categories endpoints
@@ -323,6 +333,16 @@ export const api = {
     createBulk: (data: any) => apiClient.post('/notifications/bulk', data),
     notifyDepartmentHeads: (data: any) => apiClient.post('/notifications/notify-department-heads', data),
     notifyHRUsers: (data: any) => apiClient.post('/notifications/notify-hr-users', data),
+  },
+  
+  // Kiosk management endpoints (HR only)
+  kiosks: {
+    getAll: () => apiClient.get('/kiosks'),
+    getById: (id: string) => apiClient.get(`/kiosks/${id}`),
+    create: (data: { name: string; location?: string }) => apiClient.post('/kiosks', data),
+    update: (id: string, data: { name?: string; location?: string; is_active?: boolean }) => apiClient.put(`/kiosks/${id}`, data),
+    remove: (id: string) => apiClient.delete(`/kiosks/${id}`),
+    regenerateKey: (id: string) => apiClient.post(`/kiosks/${id}/regenerate-key`),
   },
 };
 

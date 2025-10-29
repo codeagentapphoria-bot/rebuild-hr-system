@@ -147,4 +147,24 @@ export class DepartmentController {
       next(error);
     }
   }
+
+  /**
+   * Bulk import organization units (departments + department heads + employees)
+   */
+  async bulkImportOrganization(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const payload = req.body as any;
+      const { departments, departmentHeads, employees } = payload || {};
+
+      if (!Array.isArray(departments) || !Array.isArray(departmentHeads) || !Array.isArray(employees)) {
+        throw new CustomError('Invalid request. Expected { departments:[], departmentHeads:[], employees:[] }', 400);
+      }
+
+      const result = await (departmentService as any).bulkImportOrganization?.(departments, departmentHeads, employees);
+
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
 }
