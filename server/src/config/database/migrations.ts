@@ -41,10 +41,14 @@ class MigrationManager {
    */
   async initialize(): Promise<void> {
     try {
-      // Create schema_versions table if it doesn't exist
+      // Ensure required extensions for UUIDs exist
+      await query(`CREATE EXTENSION IF NOT EXISTS "pgcrypto";`);
+      await query(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp";`);
+
+      // Create schema_versions table aligned with canonical baseline (UUID id)
       await query(`
         CREATE TABLE IF NOT EXISTS schema_versions (
-          id SERIAL PRIMARY KEY,
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
           version VARCHAR(20) NOT NULL UNIQUE,
           description TEXT,
           applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -143,6 +147,16 @@ class MigrationManager {
    */
   async applyMigration(migration: Migration): Promise<MigrationResult> {
     try {
+      // Skip if this migration version is already recorded
+      const existing = await query(`SELECT 1 FROM schema_versions WHERE version = $1`, [migration.version]);
+      if (existing.rows.length > 0) {
+        return {
+          success: true,
+          version: migration.version,
+          message: `Migration ${migration.version} already applied, skipping`,
+        };
+      }
+
       await transaction(async (client) => {
         // Execute the migration SQL
         await client.query(migration.up);
