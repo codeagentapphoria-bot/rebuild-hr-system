@@ -740,9 +740,13 @@ export class EmployeeController {
       }
 
       const result = await query(
-        `SELECT * FROM time_correction_requests 
-         WHERE user_id = $1 
-         ORDER BY created_at DESC`,
+        `SELECT 
+           tcr.*,
+           ar.date
+         FROM time_correction_requests tcr
+         JOIN attendance_records ar ON tcr.attendance_record_id = ar.id
+         WHERE tcr.user_id = $1 
+         ORDER BY tcr.created_at DESC`,
         [userId]
       );
 
@@ -763,19 +767,65 @@ export class EmployeeController {
    */
   async submitTimeCorrectionRequest(req: any, res: Response, next: NextFunction): Promise<void> {
     try {
+      console.log('Time correction request received:', req.body);
       const userId = req.user?.userId;
       const { date, correction_type, requested_time, reason } = req.body;
+
+      console.log('User ID:', userId);
+      console.log('Request data:', { date, correction_type, requested_time, reason });
 
       if (!userId) {
         throw new CustomError('User ID not found', 401);
       }
 
+      // Validate required fields
+      if (!date || !correction_type || !requested_time || !reason) {
+        throw new CustomError('Missing required fields: date, correction_type, requested_time, reason', 400);
+      }
+
+      // Validate correction type
+      if (!['morning_in', 'morning_out', 'afternoon_in', 'afternoon_out'].includes(correction_type)) {
+        throw new CustomError('Invalid correction type', 400);
+      }
+
+      console.log('Looking for attendance record for user:', userId, 'date:', date);
+      
+      // Find the attendance record for the given date and user
+      const attendanceRecord = await query(
+        'SELECT id FROM attendance_records WHERE user_id = $1 AND date = $2',
+        [userId, date]
+      );
+
+      console.log('Attendance record query result:', attendanceRecord.rows);
+
+      if (attendanceRecord.rows.length === 0) {
+        throw new CustomError('No attendance record found for the specified date', 404);
+      }
+
+      const attendanceRecordId = attendanceRecord.rows[0].id;
+      console.log('Found attendance record ID:', attendanceRecordId);
+
+      // Check if a time correction request already exists for this attendance record and correction type
+      const existingRequest = await query(
+        'SELECT id FROM time_correction_requests WHERE user_id = $1 AND attendance_record_id = $2 AND correction_type = $3',
+        [userId, attendanceRecordId, correction_type]
+      );
+
+      console.log('Existing request check result:', existingRequest.rows);
+
+      if (existingRequest.rows.length > 0) {
+        throw new CustomError('A time correction request already exists for this date and correction type', 409);
+      }
+
+      console.log('Inserting time correction request...');
       const result = await query(
-        `INSERT INTO time_correction_requests (user_id, date, correction_type, requested_time, reason, status, created_at)
+        `INSERT INTO time_correction_requests (user_id, attendance_record_id, correction_type, requested_time, reason, status, created_at)
          VALUES ($1, $2, $3, $4, $5, 'pending', CURRENT_TIMESTAMP)
          RETURNING *`,
-        [userId, date, correction_type, requested_time, reason]
+        [userId, attendanceRecordId, correction_type, requested_time, reason]
       );
+
+      console.log('Time correction request inserted successfully:', result.rows[0]);
 
       res.status(201).json({
         success: true,
@@ -785,6 +835,7 @@ export class EmployeeController {
       });
 
     } catch (error) {
+      console.error('Error in submitTimeCorrectionRequest:', error);
       next(error);
     }
   }
@@ -951,6 +1002,53 @@ export class EmployeeController {
         message: 'Paystub data retrieved successfully',
         data: record,
         timestamp: new Date().toISOString()
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Bulk import employees from CSV data
+   */
+  async bulkImportEmployees(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const employeesData: CreateEmployeeRequest[] = req.body.employees || req.body;
+
+      if (!Array.isArray(employeesData) || employeesData.length === 0) {
+        throw new CustomError('Invalid request. Expected an array of employee data.', 400);
+      }
+
+      // Validate each employee data
+      const errors: any[] = [];
+      employeesData.forEach((emp, index) => {
+        if (!emp.email || !emp.full_name) {
+          errors.push({
+            row: index + 1,
+            error: 'Missing required fields: email and full_name are required'
+          });
+        }
+      });
+
+      if (errors.length > 0) {
+        throw new CustomError('Validation failed. Please check the employee data.', 400);
+      }
+
+      // Call service to bulk create employees
+      const result = await employeeService.bulkCreateEmployees(employeesData);
+
+      res.status(200).json({
+        success: result.success,
+        message: result.message,
+        data: result.data,
+        errors: result.errors,
+        summary: {
+          total: employeesData.length,
+          success: result.data?.length || 0,
+          failed: result.errors?.length || 0
+        },
+        timestamp: result.timestamp
       });
 
     } catch (error) {

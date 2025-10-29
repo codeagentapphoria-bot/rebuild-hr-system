@@ -42,10 +42,10 @@ export class TimeCorrectionController {
         throw new CustomError('Requested time must be in HH:MM:SS format', 400);
       }
 
-      // Validate time range (8:00 AM to 5:00 PM)
+      // Validate time range (6:00 AM to 8:00 PM)
       const timeDecimal = parseFloat(requested_time.replace(':', '.'));
-      if (timeDecimal < 8.0 || timeDecimal > 17.0) {
-        throw new CustomError('Requested time must be between 8:00 AM and 5:00 PM', 400);
+      if (timeDecimal < 6.0 || timeDecimal > 20.0) {
+        throw new CustomError('Requested time must be between 6:00 AM and 8:00 PM', 400);
       }
 
       const createData: CreateTimeCorrectionRequest = {
@@ -105,10 +105,10 @@ export class TimeCorrectionController {
           throw new CustomError('Approved time must be in HH:MM:SS format', 400);
         }
 
-        // Validate time range (8:00 AM to 5:00 PM)
+        // Validate time range (6:00 AM to 8:00 PM)
         const timeDecimal = parseFloat(approved_time.replace(':', '.'));
-        if (timeDecimal < 8.0 || timeDecimal > 17.0) {
-          throw new CustomError('Approved time must be between 8:00 AM and 5:00 PM', 400);
+        if (timeDecimal < 6.0 || timeDecimal > 20.0) {
+          throw new CustomError('Approved time must be between 6:00 AM and 8:00 PM', 400);
         }
       }
 

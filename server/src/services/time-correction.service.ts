@@ -41,12 +41,12 @@ export class TimeCorrectionService {
         };
       }
 
-      // Validate requested time (must be between 8:00 AM and 5:00 PM)
+      // Validate requested time (must be between 6:00 AM and 8:00 PM)
       const timeDecimal = parseFloat(requested_time.replace(':', '.'));
-      if (timeDecimal < 8.0 || timeDecimal > 17.0) {
+      if (timeDecimal < 6.0 || timeDecimal > 20.0) {
         return {
           success: false,
-          message: 'Requested time must be between 8:00 AM and 5:00 PM',
+          message: 'Requested time must be between 6:00 AM and 8:00 PM',
           timestamp: new Date().toISOString()
         };
       }
@@ -168,12 +168,12 @@ export class TimeCorrectionService {
           };
         }
 
-        // Validate approved time (must be between 8:00 AM and 5:00 PM)
+        // Validate approved time (must be between 6:00 AM and 8:00 PM)
         const timeDecimal = parseFloat(approved_time.replace(':', '.'));
-        if (timeDecimal < 8.0 || timeDecimal > 17.0) {
+        if (timeDecimal < 6.0 || timeDecimal > 20.0) {
           return {
             success: false,
-            message: 'Approved time must be between 8:00 AM and 5:00 PM',
+            message: 'Approved time must be between 6:00 AM and 8:00 PM',
             timestamp: new Date().toISOString()
           };
         }

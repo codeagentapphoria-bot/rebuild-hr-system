@@ -51,7 +51,16 @@ export class AttendanceService {
    */
   async clockIn(data: AttendanceClockInRequest): Promise<AttendanceResponse> {
     try {
-      const { user_id, session, timestamp, qrCodeHash } = data;
+      const { 
+        user_id, 
+        session, 
+        timestamp, 
+        qrCodeHash, 
+        morning_login_captured_image,
+        morning_logout_captured_image,
+        afternoon_login_captured_image,
+        afternoon_logout_captured_image
+      } = data;
 
       // Validate input
       if (!user_id || !session || !timestamp) {
@@ -84,8 +93,10 @@ export class AttendanceService {
             morning_hours_worked, morning_late_deduction_hours,
             afternoon_hours_worked, afternoon_late_deduction_hours,
             total_hours_worked, total_late_deduction_hours,
-            leave_request_id, leave_type_name, notes
-          ) VALUES ($1, $2, $3, 'present', $4, $5, $6, $7, $8, $9, $10, $11, $12)
+            leave_request_id, leave_type_name, notes,
+            morning_login_captured_image, morning_logout_captured_image,
+            afternoon_login_captured_image, afternoon_logout_captured_image
+          ) VALUES ($1, $2, $3, 'present', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
           RETURNING *`,
           [
             user_id, 
@@ -99,18 +110,50 @@ export class AttendanceService {
             0, // total_late_deduction_hours (will be calculated later)
             null, // leave_request_id
             null, // leave_type_name
-            null  // notes
+            null, // notes
+            morning_login_captured_image || null,
+            morning_logout_captured_image || null,
+            afternoon_login_captured_image || null,
+            afternoon_logout_captured_image || null
           ]
         );
         attendanceRecord = result.rows[0];
       } else {
-        // Update existing record
+        // Update existing record - only update image if provided (don't overwrite existing)
+        const setClauses = [`${session}_login_time = $1`];
+        const params: any[] = [time];
+        let paramIndex = 2;
+        
+        // Only update the specific image field if a value is provided
+        if (morning_login_captured_image !== undefined) {
+          setClauses.push(`morning_login_captured_image = $${paramIndex}`);
+          params.push(morning_login_captured_image);
+          paramIndex++;
+        }
+        if (morning_logout_captured_image !== undefined) {
+          setClauses.push(`morning_logout_captured_image = $${paramIndex}`);
+          params.push(morning_logout_captured_image);
+          paramIndex++;
+        }
+        if (afternoon_login_captured_image !== undefined) {
+          setClauses.push(`afternoon_login_captured_image = $${paramIndex}`);
+          params.push(afternoon_login_captured_image);
+          paramIndex++;
+        }
+        if (afternoon_logout_captured_image !== undefined) {
+          setClauses.push(`afternoon_logout_captured_image = $${paramIndex}`);
+          params.push(afternoon_logout_captured_image);
+          paramIndex++;
+        }
+        
+        params.push(user_id, date);
+        
         const result = await query(
           `UPDATE attendance_records 
-           SET ${session}_login_time = $1, updated_at = CURRENT_TIMESTAMP
-           WHERE user_id = $2 AND date = $3
+           SET ${setClauses.join(', ')}, updated_at = CURRENT_TIMESTAMP
+           WHERE user_id = $${paramIndex} AND date = $${paramIndex + 1}
            RETURNING *`,
-          [time, user_id, date]
+          params
         );
         attendanceRecord = result.rows[0];
       }
@@ -144,7 +187,15 @@ export class AttendanceService {
    */
   async clockOut(data: AttendanceClockOutRequest): Promise<AttendanceResponse> {
     try {
-      const { user_id, session, timestamp } = data;
+      const { 
+        user_id, 
+        session, 
+        timestamp, 
+        morning_login_captured_image,
+        morning_logout_captured_image,
+        afternoon_login_captured_image,
+        afternoon_logout_captured_image
+      } = data;
 
       // Validate input
       if (!user_id || !session || !timestamp) {
@@ -175,13 +226,41 @@ export class AttendanceService {
         };
       }
 
-      // Update the logout time
+      // Update the logout time - only update image if provided (don't overwrite existing)
+      const setClauses = [`${session}_logout_time = $1`];
+      const params: any[] = [time];
+      let paramIndex = 2;
+      
+      // Only update the specific image field if a value is provided
+      if (morning_login_captured_image !== undefined) {
+        setClauses.push(`morning_login_captured_image = $${paramIndex}`);
+        params.push(morning_login_captured_image);
+        paramIndex++;
+      }
+      if (morning_logout_captured_image !== undefined) {
+        setClauses.push(`morning_logout_captured_image = $${paramIndex}`);
+        params.push(morning_logout_captured_image);
+        paramIndex++;
+      }
+      if (afternoon_login_captured_image !== undefined) {
+        setClauses.push(`afternoon_login_captured_image = $${paramIndex}`);
+        params.push(afternoon_login_captured_image);
+        paramIndex++;
+      }
+      if (afternoon_logout_captured_image !== undefined) {
+        setClauses.push(`afternoon_logout_captured_image = $${paramIndex}`);
+        params.push(afternoon_logout_captured_image);
+        paramIndex++;
+      }
+      
+      params.push(user_id, date);
+      
       const result = await query(
         `UPDATE attendance_records 
-         SET ${session}_logout_time = $1, updated_at = CURRENT_TIMESTAMP
-         WHERE user_id = $2 AND date = $3
+         SET ${setClauses.join(', ')}, updated_at = CURRENT_TIMESTAMP
+         WHERE user_id = $${paramIndex} AND date = $${paramIndex + 1}
          RETURNING *`,
-        [time, user_id, date]
+        params
       );
 
       let attendanceRecord = result.rows[0];

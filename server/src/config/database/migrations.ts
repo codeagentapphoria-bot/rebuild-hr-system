@@ -31,7 +31,7 @@ class MigrationManager {
   private migrationsPath: string;
   private currentVersion: string | null = null;
 
-  constructor(migrationsPath: string = './database/schemas') {
+  constructor(migrationsPath: string = './database/migrations') {
     this.migrationsPath = migrationsPath;
   }
 

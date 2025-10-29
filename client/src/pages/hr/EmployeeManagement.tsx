@@ -1,21 +1,25 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, Edit, Trash2, User, Building } from 'lucide-react';
+import { Plus, Search, Edit, Trash2, User, Building, Upload } from 'lucide-react';
 
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Alert } from '../../components/ui/Alert';
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
 import { EmployeeForm } from '../../components/forms/EmployeeForm';
+import { EmployeeBulkImport } from '../../components/forms/EmployeeBulkImport';
 import { api } from '../../services/api';
 import type { Employee, Department } from '../../types';
 
 export const EmployeeManagement: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [showForm, setShowForm] = useState(false);
+  const [showBulkImport, setShowBulkImport] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [deleteType, setDeleteType] = useState<'soft' | 'hard' | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
   // Fetch employees
@@ -25,20 +29,65 @@ export const EmployeeManagement: React.FC = () => {
   });
 
   // Fetch departments for assignment
-  const { data: departments } = useQuery({
+  const { data: departments, isLoading: isLoadingDepartments } = useQuery({
     queryKey: ['departments'],
     queryFn: () => api.departments.getAll(),
   });
 
   // Create employee mutation
   const createMutation = useMutation({
-    mutationFn: (data: any) => api.employees.create(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['employees'] });
+    mutationFn: (data: any) => {
+      console.log('Mutation function called with data:', data);
+      return api.employees.create(data);
+    },
+    onSuccess: (response, variables, context) => {
+      console.log('✅ Employee creation SUCCESS - onSuccess callback triggered');
+      console.log('Response:', response);
+      console.log('showForm state BEFORE setShowForm(false):', showForm);
+      
+      // Close modal immediately
       setShowForm(false);
+      setErrorMessage(null);
+      
+      console.log('showForm state AFTER setShowForm(false):', false);
+      
+      // Show success message
+      setSuccessMessage('Employee created successfully!');
+      setTimeout(() => setSuccessMessage(null), 3000);
+      
+      // Invalidate and refetch employees list
+      queryClient.invalidateQueries({ queryKey: ['employees'] });
     },
     onError: (error: any) => {
-      console.error('Employee creation error:', error);
+      console.error('❌ Employee creation ERROR - onError callback triggered');
+      console.error('Error:', error);
+      console.error('Error response:', error.response?.data);
+      console.error('Error status:', error.response?.status);
+      console.error('Full error object:', JSON.stringify(error.response?.data, null, 2));
+      
+      // Try to extract the most useful error message
+      const errorData = error.response?.data;
+      let errorMsg = 'Failed to create employee. Please try again.';
+      
+      if (errorData?.error?.message) {
+        errorMsg = errorData.error.message;
+      } else if (errorData?.message) {
+        errorMsg = errorData.message;
+      } else if (errorData?.error) {
+        errorMsg = JSON.stringify(errorData.error);
+      } else if (error.message) {
+        errorMsg = error.message;
+      }
+      
+      console.log('Setting error message:', errorMsg);
+      setErrorMessage(errorMsg);
+      
+      // Keep modal open so user can see the error and fix it
+      // If you want to auto-close on error, uncomment the following:
+      // setTimeout(() => {
+      //   setShowForm(false);
+      //   setErrorMessage(null);
+      // }, 5000);
     },
   });
 
@@ -116,7 +165,18 @@ export const EmployeeManagement: React.FC = () => {
   const inactiveEmployees = filteredEmployees.filter((emp: Employee) => !emp.is_active);
 
   const handleCreate = (data: any) => {
-    createMutation.mutate(data);
+    console.log('📤 handleCreate called with data:', data);
+    console.log('Current showForm state:', showForm);
+    createMutation.mutate(data, {
+      onSuccess: (response) => {
+        console.log('🎉 Mutation onSuccess in handleCreate');
+        console.log('Response:', response);
+      },
+      onError: (error) => {
+        console.log('💥 Mutation onError in handleCreate');
+        console.log('Error:', error);
+      }
+    });
   };
 
   const handleUpdate = (data: any) => {
@@ -155,14 +215,64 @@ export const EmployeeManagement: React.FC = () => {
           <h1 className="text-2xl font-bold text-textPrimary">Employee Management</h1>
           <p className="text-textSecondary">Manage employees and their information</p>
         </div>
-        <Button
-          onClick={() => setShowForm(true)}
-          className="flex items-center gap-2"
-        >
-          <Plus className="h-4 w-4" />
-          Add Employee
-        </Button>
+        <div className="flex items-center gap-3">
+          <Button
+            variant="outline"
+            onClick={() => setShowBulkImport(true)}
+            className="flex items-center gap-2"
+          >
+            <Upload className="h-4 w-4" />
+            Bulk Import
+          </Button>
+          <Button
+            onClick={() => setShowForm(true)}
+            className="flex items-center gap-2"
+          >
+            <Plus className="h-4 w-4" />
+            Add Employee
+          </Button>
+        </div>
       </div>
+
+      {/* Error Message */}
+      {errorMessage && (
+        <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <svg className="h-5 w-5 text-red-400" fill="currentColor" viewBox="0 0 20 20">
+              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+            </svg>
+            <span className="font-medium">Error: {errorMessage}</span>
+          </div>
+          <button
+            onClick={() => setErrorMessage(null)}
+            className="text-red-400 hover:text-red-600 transition-colors"
+          >
+            <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
+              <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+            </svg>
+          </button>
+        </div>
+      )}
+
+      {/* Success Message */}
+      {successMessage && (
+        <div className="bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <svg className="h-5 w-5 text-green-400" fill="currentColor" viewBox="0 0 20 20">
+              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+            </svg>
+            <span className="font-medium">{successMessage}</span>
+          </div>
+          <button
+            onClick={() => setSuccessMessage(null)}
+            className="text-green-400 hover:text-green-600 transition-colors"
+          >
+            <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
+              <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+            </svg>
+          </button>
+        </div>
+      )}
 
       {/* Search and Filters */}
       <div className="flex items-center gap-4">
@@ -382,6 +492,18 @@ export const EmployeeManagement: React.FC = () => {
             )}
           </div>
         </div>
+      )}
+
+      {/* Bulk Import Modal */}
+      {showBulkImport && (
+        <EmployeeBulkImport
+          departments={departments?.data?.data || []}
+          onSuccess={() => {
+            setShowBulkImport(false);
+            queryClient.invalidateQueries({ queryKey: ['employees'] });
+          }}
+          onCancel={() => setShowBulkImport(false)}
+        />
       )}
     </div>
   );

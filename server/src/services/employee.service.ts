@@ -15,6 +15,8 @@ import {
 } from '../types/employee';
 import { jwtService } from './auth/jwt.service';
 import { emailService } from './email/email.service';
+import { passwordService } from './auth/password.service';
+import { v4 as uuidv4 } from 'uuid';
 
 export class EmployeeService {
   /**
@@ -168,13 +170,164 @@ export class EmployeeService {
         timestamp: new Date().toISOString()
       };
 
-    } catch (error) {
+    } catch (error: any) {
+      console.error('Error in createEmployee service:', error);
+      console.error('Error details:', error.message, error.code, error.detail);
+      
       return {
         success: false,
-        message: 'Failed to create employee',
+        message: error.message || 'Failed to create employee',
         timestamp: new Date().toISOString()
       };
     }
+  }
+
+  /**
+   * Bulk create employees from CSV data
+   */
+  async bulkCreateEmployees(employeesData: CreateEmployeeRequest[]): Promise<{
+    success: boolean;
+    data?: any[];
+    errors?: any[];
+    message: string;
+    timestamp: string;
+  }> {
+    const results: any[] = [];
+    const errors: any[] = [];
+
+    for (let i = 0; i < employeesData.length; i++) {
+      const employeeData = employeesData[i];
+      
+      try {
+        // Validate required fields
+        if (!employeeData.email || !employeeData.full_name) {
+          errors.push({
+            row: i + 1,
+            email: employeeData.email || 'N/A',
+            error: 'Missing required fields: email and full_name are required'
+          });
+          continue;
+        }
+
+        // Check if email already exists
+        const existingUser = await query(
+          'SELECT id FROM users WHERE email = $1',
+          [employeeData.email]
+        );
+
+        if (existingUser.rows.length > 0) {
+          errors.push({
+            row: i + 1,
+            email: employeeData.email,
+            error: 'Email already exists'
+          });
+          continue;
+        }
+
+        // Generate employee ID
+        const employeeIdResult = await this.generateEmployeeId();
+        if (!employeeIdResult.employee_id) {
+          errors.push({
+            row: i + 1,
+            email: employeeData.email,
+            error: 'Failed to generate employee ID'
+          });
+          continue;
+        }
+
+        // Create temporary password (will be replaced during setup)
+        const tempPassword = uuidv4();
+        const hashedPassword = await passwordService.hashPassword(tempPassword);
+
+        // Insert new employee
+        const insertResult = await query(
+          `INSERT INTO users (
+            email, password_hash, full_name, position, gender, role, department_id, 
+            employee_id, monthly_salary, is_active, email_verified
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+          RETURNING *`,
+          [
+            employeeData.email,
+            hashedPassword,
+            employeeData.full_name,
+            employeeData.position || '',
+            employeeData.gender || 'male',
+            'employee',
+            employeeData.department_id,
+            employeeIdResult.employee_id,
+            employeeData.monthly_salary || null,
+            employeeData.is_active ?? true,
+            false
+          ]
+        );
+
+        const newEmployee = insertResult.rows[0];
+
+        // Get employee profile
+        const profileResult = await query(
+          `SELECT u.*, d.name as department_name, d.description as department_description
+           FROM users u
+           LEFT JOIN departments d ON u.department_id = d.id
+           WHERE u.id = $1`,
+          [newEmployee.id]
+        );
+
+        const employeeProfile = this.buildEmployeeProfile(profileResult.rows[0]);
+
+        // Generate setup token and send setup email
+        try {
+          const setupTokenData = jwtService.generateSetupToken(newEmployee.id, employeeData.email);
+          
+          // Update user with setup token
+          await query(
+            'UPDATE users SET setup_token = $1, setup_token_expires = $2 WHERE id = $3',
+            [setupTokenData.token, setupTokenData.expiresAt, newEmployee.id]
+          );
+
+          // Send setup email
+          const setupUrl = process.env.CORS_ORIGIN || 'http://localhost:5173';
+          await emailService.sendUserSetupEmail({
+            userEmail: employeeData.email,
+            userName: employeeData.full_name,
+            userRole: 'employee',
+            setupToken: setupTokenData.token,
+            setupUrl: `${setupUrl}/setup-password`
+          });
+
+          console.log(`Setup email sent successfully to: ${employeeData.email}`);
+        } catch (emailError) {
+          console.error(`Failed to send setup email for ${employeeData.email}:`, emailError);
+          // Don't fail the employee creation if email fails, but log it
+          errors.push({
+            row: i + 1,
+            email: employeeData.email,
+            warning: 'Employee created but setup email failed to send'
+          });
+        }
+
+        results.push({
+          row: i + 1,
+          employee: employeeProfile,
+          success: true
+        });
+
+      } catch (error: any) {
+        console.error(`Error creating employee at row ${i + 1}:`, error);
+        errors.push({
+          row: i + 1,
+          email: employeeData.email || 'N/A',
+          error: error.message || 'Failed to create employee'
+        });
+      }
+    }
+
+    return {
+      success: errors.length === 0,
+      data: results,
+      errors: errors,
+      message: `Bulk import completed. ${results.length} employees created successfully, ${errors.length} errors.`,
+      timestamp: new Date().toISOString()
+    };
   }
 
   /**

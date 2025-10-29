@@ -69,11 +69,15 @@ export interface AttendanceRecord {
   morning_logout_time?: string;
   morning_hours_worked?: number;
   morning_late_deduction_hours?: number;
+  morning_login_captured_image?: string;
+  morning_logout_captured_image?: string;
   // Afternoon session
   afternoon_login_time?: string;
   afternoon_logout_time?: string;
   afternoon_hours_worked?: number;
   afternoon_late_deduction_hours?: number;
+  afternoon_login_captured_image?: string;
+  afternoon_logout_captured_image?: string;
   // Daily totals
   total_hours_worked?: number;
   total_late_deduction_hours?: number;
@@ -85,15 +89,31 @@ export interface AttendanceRecord {
   is_late?: boolean;
   is_early_departure?: boolean;
   notes?: string;
-  kiosk_location?: string;
-  captured_image?: string;
   status?: 'present' | 'absent' | 'late' | 'half_day' | 'on_leave';
   leave_request_id?: string;
   leave_type_name?: string;
   created_at: string;
   updated_at: string;
+  employee_id?: string;
+  department_name?: string;
+}
+
+export interface TimeCorrectionRequest {
+  id: string;
+  user_id: string;
+  attendance_record_id: string;
+  correction_type: 'morning_in' | 'morning_out' | 'afternoon_in' | 'afternoon_out';
+  requested_time: string;
+  reason: string;
+  approved_time?: string;
+  status: 'pending' | 'approved' | 'denied';
+  approved_by?: string;
+  approved_at?: string;
+  approval_comments?: string;
+  created_at: string;
+  updated_at: string;
   // Additional fields from queries
-  full_name?: string;
+  employee_name?: string;
   employee_id?: string;
   department_name?: string;
 }

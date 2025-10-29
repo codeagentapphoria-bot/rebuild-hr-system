@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Search, Download, Clock, Users, Building, Calendar } from 'lucide-react';
+import { Search, Download, Clock, Users, Building, Calendar, X, Camera, MapPin, RefreshCw } from 'lucide-react';
 
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -13,10 +13,12 @@ export const AttendanceManagement: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
   const [selectedDepartment, setSelectedDepartment] = useState<string>('');
+  const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [selectedRecord, setSelectedRecord] = useState<AttendanceRecord | null>(null);
   const queryClient = useQueryClient();
 
   // Fetch attendance records
-  const { data: attendanceRecords, isLoading, error } = useQuery({
+  const { data: attendanceRecords, isLoading, error, refetch } = useQuery({
     queryKey: ['attendance', selectedDate, selectedDepartment],
     queryFn: async () => {
       const response = await api.attendance.getRecords({ 
@@ -41,6 +43,23 @@ export const AttendanceManagement: React.FC = () => {
     queryFn: () => api.departments.getAll(),
   });
 
+  // Handle row click to show details
+  const handleRowClick = (record: AttendanceRecord) => {
+    console.log('=== ROW CLICKED ===');
+    console.log('Record:', record);
+    console.log('Setting selected record...');
+    setSelectedRecord(record);
+    console.log('Setting show modal to true...');
+    setShowDetailsModal(true);
+    console.log('=== END ROW CLICK ===');
+  };
+
+  // Close modal
+  const handleCloseModal = () => {
+    setShowDetailsModal(false);
+    setSelectedRecord(null);
+  };
+
 
 
   // Filter records based on search term
@@ -49,13 +68,15 @@ export const AttendanceManagement: React.FC = () => {
     if (!employee) return false;
     
     const matchesSearch = 
-      (employee.first_name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
-      (employee.last_name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+      (employee.full_name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
       (employee.email?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
       (employee.employee_id?.toLowerCase() || '').includes(searchTerm.toLowerCase());
     
     return matchesSearch;
   }) || [];
+
+  console.log('Attendance records:', attendanceRecords?.data?.data);
+  console.log('Employees:', employees?.data?.data);
 
 
   const getEmployeeName = (userId: string) => {
@@ -132,6 +153,15 @@ export const AttendanceManagement: React.FC = () => {
           <h1 className="text-2xl font-bold text-textPrimary">Attendance Management</h1>
           <p className="text-textSecondary">View and monitor employee attendance records</p>
         </div>
+        <Button
+          onClick={() => refetch()}
+          variant="outline"
+          size="sm"
+          className="flex items-center gap-2"
+        >
+          <RefreshCw className="h-4 w-4" />
+          Refresh
+        </Button>
       </div>
 
       {/* Filters */}
@@ -190,7 +220,11 @@ export const AttendanceManagement: React.FC = () => {
         ) : (
           <div className="divide-y divide-gray-200">
             {filteredRecords.map((record: AttendanceRecord) => (
-              <div key={record.id} className="p-6 hover:bg-gray-50">
+              <div 
+                key={record.id} 
+                className="p-6 hover:bg-gray-50 cursor-pointer transition-colors duration-200"
+                onClick={() => handleRowClick(record)}
+              >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-4">
                     <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center">
@@ -301,6 +335,246 @@ export const AttendanceManagement: React.FC = () => {
         )}
       </div>
 
+      {/* Attendance Details Modal */}
+      {showDetailsModal && selectedRecord && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between p-6 border-b border-gray-200">
+              <div>
+                <h3 className="text-xl font-semibold text-textPrimary">Attendance Details</h3>
+                <p className="text-textSecondary">
+                  {getEmployeeName(selectedRecord.user_id)} - {new Date(selectedRecord.date).toLocaleDateString()}
+                </p>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleCloseModal}
+                className="p-2"
+              >
+                <X className="h-5 w-5" />
+              </Button>
+            </div>
+
+            <div className="p-6 space-y-6">
+              {/* Employee Information */}
+              <div className="bg-gray-50 rounded-lg p-4">
+                <h4 className="text-lg font-semibold text-textPrimary mb-3">Employee Information</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-sm text-textSecondary">Employee Name</p>
+                    <p className="font-semibold text-textPrimary">{getEmployeeName(selectedRecord.user_id)}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-textSecondary">Department</p>
+                    <p className="font-semibold text-textPrimary">{getDepartmentName(selectedRecord.user_id)}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-textSecondary">Date</p>
+                    <p className="font-semibold text-textPrimary">{new Date(selectedRecord.date).toLocaleDateString()}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-textSecondary">Status</p>
+                    <span className={`inline-block px-2 py-1 rounded text-xs font-semibold ${
+                      selectedRecord.status === 'present' ? 'bg-green-100 text-green-800' :
+                      selectedRecord.status === 'late' ? 'bg-yellow-100 text-yellow-800' :
+                      selectedRecord.status === 'half_day' ? 'bg-blue-100 text-blue-800' :
+                      selectedRecord.status === 'absent' ? 'bg-red-100 text-red-800' :
+                      'bg-gray-100 text-gray-800'
+                    }`}>
+                      {selectedRecord.status || 'N/A'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Morning Session Details */}
+              <div className="bg-blue-50 rounded-lg p-4">
+                <h4 className="text-lg font-semibold text-textPrimary mb-3 flex items-center gap-2">
+                  <Clock className="h-5 w-5" />
+                  Morning Session
+                </h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-sm text-textSecondary">Clock In Time</p>
+                    <p className="font-semibold text-textPrimary">
+                      {selectedRecord.morning_login_time ? formatTime(selectedRecord.morning_login_time) : 'Not recorded'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-textSecondary">Clock Out Time</p>
+                    <p className="font-semibold text-textPrimary">
+                      {selectedRecord.morning_logout_time ? formatTime(selectedRecord.morning_logout_time) : 'Not recorded'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-textSecondary">Hours Worked</p>
+                    <p className="font-semibold text-textPrimary">
+                      {selectedRecord.morning_hours_worked || 0} hours
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-textSecondary">Late Deduction</p>
+                    <p className="font-semibold text-textPrimary">
+                      {selectedRecord.morning_late_deduction_hours || 0} hours
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Afternoon Session Details */}
+              <div className="bg-green-50 rounded-lg p-4">
+                <h4 className="text-lg font-semibold text-textPrimary mb-3 flex items-center gap-2">
+                  <Clock className="h-5 w-5" />
+                  Afternoon Session
+                </h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-sm text-textSecondary">Clock In Time</p>
+                    <p className="font-semibold text-textPrimary">
+                      {selectedRecord.afternoon_login_time ? formatTime(selectedRecord.afternoon_login_time) : 'Not recorded'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-textSecondary">Clock Out Time</p>
+                    <p className="font-semibold text-textPrimary">
+                      {selectedRecord.afternoon_logout_time ? formatTime(selectedRecord.afternoon_logout_time) : 'Not recorded'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-textSecondary">Hours Worked</p>
+                    <p className="font-semibold text-textPrimary">
+                      {selectedRecord.afternoon_hours_worked || 0} hours
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-textSecondary">Late Deduction</p>
+                    <p className="font-semibold text-textPrimary">
+                      {selectedRecord.afternoon_late_deduction_hours || 0} hours
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Daily Summary */}
+              <div className="bg-purple-50 rounded-lg p-4">
+                <h4 className="text-lg font-semibold text-textPrimary mb-3">Daily Summary</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-sm text-textSecondary">Total Hours Worked</p>
+                    <p className="font-semibold text-textPrimary text-lg">
+                      {selectedRecord.total_hours_worked || 0} hours
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-textSecondary">Total Late Deduction</p>
+                    <p className="font-semibold text-textPrimary text-lg">
+                      {selectedRecord.total_late_deduction_hours || 0} hours
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Additional Information */}
+              {selectedRecord.notes && (
+                <div className="bg-yellow-50 rounded-lg p-4">
+                  <h4 className="text-lg font-semibold text-textPrimary mb-3">Additional Information</h4>
+                  <div className="space-y-3">
+                    <div>
+                      <p className="text-sm text-textSecondary">Notes</p>
+                      <p className="font-semibold text-textPrimary">{selectedRecord.notes}</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Captured Images */}
+              {(selectedRecord.morning_login_captured_image || 
+                selectedRecord.morning_logout_captured_image || 
+                selectedRecord.afternoon_login_captured_image || 
+                selectedRecord.afternoon_logout_captured_image) && (
+                <div className="bg-gray-50 rounded-lg p-4">
+                  <h4 className="text-lg font-semibold text-textPrimary mb-3 flex items-center gap-2">
+                    <Camera className="h-5 w-5" />
+                    Captured Images
+                  </h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Morning Login Image */}
+                    {selectedRecord.morning_login_captured_image && (
+                      <div className="bg-white rounded-lg p-3">
+                        <h5 className="text-sm font-medium text-textPrimary mb-2">Morning Clock In</h5>
+                        <img
+                          src={`http://localhost:3000${selectedRecord.morning_login_captured_image}`}
+                          alt="Morning clock in capture"
+                          className="w-full h-48 object-cover rounded-lg shadow-sm"
+                          onError={(e) => {
+                            console.error('Morning login image failed to load:', selectedRecord.morning_login_captured_image);
+                            e.currentTarget.style.display = 'none';
+                          }}
+                        />
+                      </div>
+                    )}
+                    
+                    {/* Morning Logout Image */}
+                    {selectedRecord.morning_logout_captured_image && (
+                      <div className="bg-white rounded-lg p-3">
+                        <h5 className="text-sm font-medium text-textPrimary mb-2">Morning Clock Out</h5>
+                        <img
+                          src={`http://localhost:3000${selectedRecord.morning_logout_captured_image}`}
+                          alt="Morning clock out capture"
+                          className="w-full h-48 object-cover rounded-lg shadow-sm"
+                          onError={(e) => {
+                            console.error('Morning logout image failed to load:', selectedRecord.morning_logout_captured_image);
+                            e.currentTarget.style.display = 'none';
+                          }}
+                        />
+                      </div>
+                    )}
+                    
+                    {/* Afternoon Login Image */}
+                    {selectedRecord.afternoon_login_captured_image && (
+                      <div className="bg-white rounded-lg p-3">
+                        <h5 className="text-sm font-medium text-textPrimary mb-2">Afternoon Clock In</h5>
+                        <img
+                          src={`http://localhost:3000${selectedRecord.afternoon_login_captured_image}`}
+                          alt="Afternoon clock in capture"
+                          className="w-full h-48 object-cover rounded-lg shadow-sm"
+                          onError={(e) => {
+                            console.error('Afternoon login image failed to load:', selectedRecord.afternoon_login_captured_image);
+                            e.currentTarget.style.display = 'none';
+                          }}
+                        />
+                      </div>
+                    )}
+                    
+                    {/* Afternoon Logout Image */}
+                    {selectedRecord.afternoon_logout_captured_image && (
+                      <div className="bg-white rounded-lg p-3">
+                        <h5 className="text-sm font-medium text-textPrimary mb-2">Afternoon Clock Out</h5>
+                        <img
+                          src={`http://localhost:3000${selectedRecord.afternoon_logout_captured_image}`}
+                          alt="Afternoon clock out capture"
+                          className="w-full h-48 object-cover rounded-lg shadow-sm"
+                          onError={(e) => {
+                            console.error('Afternoon logout image failed to load:', selectedRecord.afternoon_logout_captured_image);
+                            e.currentTarget.style.display = 'none';
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end p-6 border-t border-gray-200">
+              <Button onClick={handleCloseModal}>
+                Close
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

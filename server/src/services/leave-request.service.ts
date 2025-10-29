@@ -391,6 +391,18 @@ export class LeaveRequestService {
    */
   private async createAttendanceRecordsForLeave(leaveRequest: LeaveRequest): Promise<void> {
     try {
+      // Get leave type name
+      const leaveTypeResult = await query(
+        'SELECT name FROM leave_types WHERE id = $1',
+        [leaveRequest.leave_type_id]
+      );
+      
+      if (leaveTypeResult.rows.length === 0) {
+        throw new Error(`Leave type not found: ${leaveRequest.leave_type_id}`);
+      }
+      
+      const leaveTypeName = leaveTypeResult.rows[0].name;
+      
       const startDate = new Date(leaveRequest.start_date);
       const endDate = new Date(leaveRequest.end_date);
       const currentDate = new Date(startDate);
@@ -419,14 +431,14 @@ export class LeaveRequestService {
                 leaveRequest.user_id, 
                 dateString, 
                 leaveRequest.id, 
-                leaveRequest.leave_type_id,
+                leaveTypeName, // Fixed: Use leave type name instead of ID
                 8, // morning_hours_worked (8 hours for leave)
                 0, // morning_late_deduction_hours (no deduction for leave)
                 0, // afternoon_hours_worked (already included in morning for leave)
                 0, // afternoon_late_deduction_hours (no deduction for leave)
                 8, // total_hours_worked (8 hours for leave)
                 0, // total_late_deduction_hours (no deduction for leave)
-                `Leave: ${leaveRequest.leave_type_id}` // notes
+                `Leave: ${leaveTypeName}` // Fixed: Use leave type name in notes
               ]
             );
           }

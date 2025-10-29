@@ -84,7 +84,6 @@ export const KioskAttendance: React.FC = () => {
     const attendanceData = {
       employee_id: employeeId,
       photo: capturedImage,
-      kiosk_location: 'Main Office Kiosk',
     };
 
     attendanceMutation.mutate(attendanceData);

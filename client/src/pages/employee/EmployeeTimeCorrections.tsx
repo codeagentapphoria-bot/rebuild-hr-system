@@ -23,6 +23,7 @@ export const EmployeeTimeCorrections: React.FC = () => {
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [formErrors, setFormErrors] = useState<{[key: string]: string}>({});
   const [requestForm, setRequestForm] = useState({
     date: '',
     correction_type: '',
@@ -36,8 +37,51 @@ export const EmployeeTimeCorrections: React.FC = () => {
     queryFn: () => api.employee.getTimeCorrections(),
   });
 
+  // Validate time correction form
+  const validateForm = () => {
+    const errors: {[key: string]: string} = {};
+    
+    if (!requestForm.date) {
+      errors.date = 'Date is required';
+    }
+    
+    if (!requestForm.correction_type) {
+      errors.correction_type = 'Correction type is required';
+    }
+    
+    if (!requestForm.requested_time) {
+      errors.requested_time = 'Requested time is required';
+    } else {
+      // Validate time is between 06:00 and 20:00
+      const time = requestForm.requested_time;
+      const [hours, minutes] = time.split(':').map(Number);
+      const timeInMinutes = hours * 60 + minutes;
+      const minTime = 6 * 60; // 06:00
+      const maxTime = 20 * 60; // 20:00
+      
+      if (timeInMinutes < minTime || timeInMinutes > maxTime) {
+        errors.requested_time = 'Time must be between 06:00 and 20:00';
+      }
+    }
+    
+    if (!requestForm.reason.trim()) {
+      errors.reason = 'Reason is required';
+    } else if (requestForm.reason.trim().length < 10) {
+      errors.reason = 'Reason must be at least 10 characters long';
+    }
+    
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
   const handleSubmitRequest = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Validate form before submission
+    if (!validateForm()) {
+      return;
+    }
+    
     try {
       await api.employee.submitTimeCorrectionRequest(requestForm);
       setShowRequestForm(false);
@@ -47,6 +91,7 @@ export const EmployeeTimeCorrections: React.FC = () => {
         requested_time: '',
         reason: '',
       });
+      setFormErrors({});
       // Refetch data
     } catch (error) {
       console.error('Failed to submit time correction request:', error);
@@ -58,6 +103,14 @@ export const EmployeeTimeCorrections: React.FC = () => {
       ...prev,
       [field]: value,
     }));
+    
+    // Clear error for this field when user starts typing
+    if (formErrors[field]) {
+      setFormErrors(prev => ({
+        ...prev,
+        [field]: '',
+      }));
+    }
   };
 
   const getStatusIcon = (status: string) => {
@@ -104,11 +157,12 @@ export const EmployeeTimeCorrections: React.FC = () => {
   // Debug logging
   console.log('Time corrections response:', timeCorrections);
   console.log('Time corrections data:', timeCorrections?.data);
-  console.log('Is data an array?', Array.isArray(timeCorrections?.data));
+  console.log('Time corrections data.data:', timeCorrections?.data?.data);
+  console.log('Is data.data an array?', Array.isArray(timeCorrections?.data?.data));
 
   // Filter requests with proper data access
-  const filteredRequests = Array.isArray(timeCorrections?.data) 
-    ? timeCorrections.data.filter((request: TimeCorrectionRequest) => {
+  const filteredRequests = Array.isArray(timeCorrections?.data?.data) 
+    ? timeCorrections.data.data.filter((request: TimeCorrectionRequest) => {
         const matchesSearch = request.reason.toLowerCase().includes(searchTerm.toLowerCase());
         const matchesStatus = statusFilter === 'all' || request.status === statusFilter;
         return matchesSearch && matchesStatus;
@@ -165,6 +219,9 @@ export const EmployeeTimeCorrections: React.FC = () => {
                   onChange={(e) => handleInputChange('date', e.target.value)}
                   required
                 />
+                {formErrors.date && (
+                  <p className="text-red-500 text-sm mt-1">{formErrors.date}</p>
+                )}
               </div>
 
               <div>
@@ -183,6 +240,9 @@ export const EmployeeTimeCorrections: React.FC = () => {
                   <option value="afternoon_in">Afternoon Clock In</option>
                   <option value="afternoon_out">Afternoon Clock Out</option>
                 </select>
+                {formErrors.correction_type && (
+                  <p className="text-red-500 text-sm mt-1">{formErrors.correction_type}</p>
+                )}
               </div>
 
               <div>
@@ -195,6 +255,9 @@ export const EmployeeTimeCorrections: React.FC = () => {
                   onChange={(e) => handleInputChange('requested_time', e.target.value)}
                   required
                 />
+                {formErrors.requested_time && (
+                  <p className="text-red-500 text-sm mt-1">{formErrors.requested_time}</p>
+                )}
               </div>
 
               <div>
@@ -209,6 +272,9 @@ export const EmployeeTimeCorrections: React.FC = () => {
                   rows={3}
                   required
                 />
+                {formErrors.reason && (
+                  <p className="text-red-500 text-sm mt-1">{formErrors.reason}</p>
+                )}
               </div>
 
               <div className="flex items-center gap-3 pt-4">

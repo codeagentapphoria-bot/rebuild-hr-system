@@ -34,6 +34,7 @@ router.get('/payroll-records/:id/download', jwtAuthMiddleware.requireRole(['empl
 
 // Employee CRUD routes - /:id route MUST BE LAST to avoid catching specific routes
 router.post('/', jwtAuthMiddleware.requireRole(['hr']), employeeController.createEmployee.bind(employeeController));
+router.post('/bulk-import', jwtAuthMiddleware.requireRole(['hr']), employeeController.bulkImportEmployees.bind(employeeController));
 router.get('/', jwtAuthMiddleware.requireRole(['hr', 'department_head']), employeeController.getAllEmployees.bind(employeeController));
 router.get('/department/:departmentId', jwtAuthMiddleware.requireRole(['hr', 'department_head']), employeeController.getEmployeesByDepartment.bind(employeeController));
 router.put('/:id', jwtAuthMiddleware.requireRole(['hr']), employeeController.updateEmployee.bind(employeeController));

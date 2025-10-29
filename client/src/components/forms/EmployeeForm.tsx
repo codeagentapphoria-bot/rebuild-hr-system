@@ -15,7 +15,10 @@ const employeeSchema = z.object({
   gender: z.enum(['male', 'female']).optional(),
   role: z.enum(['employee']).default('employee'),
   department_id: z.string().min(1, 'Department is required'),
-  monthly_salary: z.number().min(0, 'Salary must be positive').optional(),
+  monthly_salary: z.preprocess(
+    (val) => val === '' || val === undefined ? undefined : Number(val),
+    z.number().min(0, 'Salary must be positive').optional()
+  ),
   is_active: z.boolean().default(true),
 });
 
@@ -64,6 +67,43 @@ export const EmployeeForm: React.FC<EmployeeFormProps> = ({
     },
   });
 
+  const handleFormSubmit = (data: EmployeeFormData) => {
+    console.log('Form data before cleanup:', data);
+    
+    // Clean up the data
+    const cleanedData: any = {};
+    
+    // Process each field
+    for (const [key, value] of Object.entries(data)) {
+      // Skip undefined values
+      if (value === undefined) continue;
+      
+      // For department_id, convert empty string to null
+      if (key === 'department_id') {
+        cleanedData[key] = value === '' ? null : value;
+      }
+      // For gender, keep as is
+      else if (key === 'gender') {
+        cleanedData[key] = value;
+      }
+      // For monthly_salary, skip if NaN or empty
+      else if (key === 'monthly_salary') {
+        if (value !== '' && value !== null && !(typeof value === 'number' && isNaN(value))) {
+          cleanedData[key] = value;
+        }
+      }
+      // For other fields, skip empty strings
+      else if (value !== '') {
+        cleanedData[key] = value;
+      }
+    }
+
+    console.log('Form submitted with cleaned data:', cleanedData);
+    console.log('Data keys:', Object.keys(cleanedData));
+    
+    onSubmit(cleanedData);
+  };
+
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
@@ -81,35 +121,7 @@ export const EmployeeForm: React.FC<EmployeeFormProps> = ({
           </Button>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          {!initialData && (
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
-              <div className="flex items-start">
-                <div className="flex-shrink-0">
-                  <svg className="h-5 w-5 text-blue-400" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
-                  </svg>
-                </div>
-                <div className="ml-3">
-                  <h3 className="text-sm font-medium text-blue-800">
-                    Employee Account Creation
-                  </h3>
-                  <div className="mt-1 text-sm text-blue-700">
-                    <p>
-                      This form creates employee accounts. The system will automatically:
-                    </p>
-                    <ul className="mt-2 list-disc list-inside space-y-1">
-                      <li>Set role as "Employee" (HR and Department Head roles are created separately)</li>
-                      <li>Generate a unique employee ID (EMP-YEAR-0000001)</li>
-                      <li>Generate a temporary password</li>
-                      <li>Send a setup email to the employee</li>
-                      <li>Allow the employee to create their own password</li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
+        <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <Input

@@ -15,12 +15,16 @@ export interface AttendanceRecord {
   morning_logout_time?: string;
   morning_hours_worked: number;
   morning_late_deduction_hours: number;
+  morning_login_captured_image?: string;
+  morning_logout_captured_image?: string;
   
   // Afternoon Session
   afternoon_login_time?: string;
   afternoon_logout_time?: string;
   afternoon_hours_worked: number;
   afternoon_late_deduction_hours: number;
+  afternoon_login_captured_image?: string;
+  afternoon_logout_captured_image?: string;
   
   // Daily Totals
   total_hours_worked: number;
@@ -88,12 +92,20 @@ export interface AttendanceClockInRequest {
   session: 'morning' | 'afternoon';
   timestamp: Date;
   qrCodeHash?: string;
+  morning_login_captured_image?: string;
+  morning_logout_captured_image?: string;
+  afternoon_login_captured_image?: string;
+  afternoon_logout_captured_image?: string;
 }
 
 export interface AttendanceClockOutRequest {
   user_id: string;
   session: 'morning' | 'afternoon';
   timestamp: Date;
+  morning_login_captured_image?: string;
+  morning_logout_captured_image?: string;
+  afternoon_login_captured_image?: string;
+  afternoon_logout_captured_image?: string;
 }
 
 export interface CreateOvertimeRequest {

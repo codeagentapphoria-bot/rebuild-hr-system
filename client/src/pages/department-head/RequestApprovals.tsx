@@ -8,7 +8,7 @@ import { Alert } from '../../components/ui/Alert';
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
 import { LeaveApprovalForm } from '../../components/forms/LeaveApprovalForm';
 import { OvertimeApprovalForm } from '../../components/forms/OvertimeApprovalForm';
-import { TimeCorrectionForm } from '../../components/forms/TimeCorrectionForm';
+import { TimeCorrectionApprovalForm } from '../../components/forms/TimeCorrectionApprovalForm';
 import { api } from '../../services/api';
 
 export const RequestApprovals: React.FC = () => {
@@ -66,6 +66,27 @@ export const RequestApprovals: React.FC = () => {
     },
   });
 
+  // Approve/deny mutations for time corrections
+  const approveTimeCorrectionMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) => 
+      api.departmentHead.approveTimeCorrectionRequest(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pending-requests'] });
+      setShowApprovalForm(false);
+      setSelectedRequest(null);
+    },
+  });
+
+  const denyTimeCorrectionMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) => 
+      api.departmentHead.denyTimeCorrectionRequest(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pending-requests'] });
+      setShowApprovalForm(false);
+      setSelectedRequest(null);
+    },
+  });
+
   // Filter requests
   const requestsArray = Array.isArray(pendingRequests?.data?.data) 
     ? pendingRequests.data.data 
@@ -90,6 +111,31 @@ export const RequestApprovals: React.FC = () => {
   const handleApproveOvertime = (data: any) => {
     if (selectedRequest) {
       approveOvertimeMutation.mutate({ id: selectedRequest.id, data });
+    }
+  };
+
+  const handleTimeCorrectionApproval = (data: any) => {
+    if (selectedRequest) {
+      approveTimeCorrectionMutation.mutate({ 
+        id: selectedRequest.id, 
+        data: {
+          approved_time: data.approved_time,
+          approval_comments: data.approval_comments,
+          status: 'approved'
+        }
+      });
+    }
+  };
+
+  const handleTimeCorrectionDenial = (data: any) => {
+    if (selectedRequest) {
+      denyTimeCorrectionMutation.mutate({ 
+        id: selectedRequest.id, 
+        data: {
+          approval_comments: data.approval_comments,
+          status: 'denied'
+        }
+      });
     }
   };
 
@@ -354,13 +400,15 @@ export const RequestApprovals: React.FC = () => {
             )}
             
             {activeTab === 'time-corrections' && (
-              <TimeCorrectionForm
-                onSubmit={handleApproveOvertime}
+              <TimeCorrectionApprovalForm
+                request={selectedRequest}
+                onApprove={handleTimeCorrectionApproval}
+                onDeny={handleTimeCorrectionDenial}
                 onCancel={() => {
                   setShowApprovalForm(false);
                   setSelectedRequest(null);
                 }}
-                isLoading={approveOvertimeMutation.isPending || denyOvertimeMutation.isPending}
+                isLoading={approveTimeCorrectionMutation.isPending || denyTimeCorrectionMutation.isPending}
               />
             )}
           </div>

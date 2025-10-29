@@ -494,18 +494,25 @@ export class AttendanceController {
       }
 
       // Save photo if provided
-      let photoPath = null;
+      let photoPath: string | undefined = undefined;
       if (photo) {
         // Save photo to disk
         const fs = require('fs').promises;
         const path = require('path');
-        const uploadsDir = path.join(__dirname, '../../uploads/kiosk-photos');
+        
+        // Use absolute path from process.cwd() (server root directory)
+        const uploadsDir = path.join(process.cwd(), 'uploads', 'kiosk-photos');
         await fs.mkdir(uploadsDir, { recursive: true });
         
         const filename = `${employee.employee_id}_${Date.now()}.jpg`;
-        photoPath = path.join(uploadsDir, filename);
+        const fullPath = path.join(uploadsDir, filename);
         const base64Data = photo.replace(/^data:image\/jpeg;base64,/, '');
-        await fs.writeFile(photoPath, base64Data, 'base64');
+        await fs.writeFile(fullPath, base64Data, 'base64');
+        
+        console.log('Photo saved to:', fullPath);
+        
+        // Store relative URL path for frontend access
+        photoPath = `/uploads/kiosk-photos/${filename}`;
       }
 
       // Call attendance service to record attendance
@@ -513,7 +520,11 @@ export class AttendanceController {
         user_id: employee.id,
         session,
         timestamp: now,
-        qrCodeHash: qr_code_hash || null
+        qrCodeHash: qr_code_hash || undefined,
+        morning_login_captured_image: session === 'morning' && attendanceAction === 'clock_in' ? photoPath : undefined,
+        morning_logout_captured_image: session === 'morning' && attendanceAction === 'clock_out' ? photoPath : undefined,
+        afternoon_login_captured_image: session === 'afternoon' && attendanceAction === 'clock_in' ? photoPath : undefined,
+        afternoon_logout_captured_image: session === 'afternoon' && attendanceAction === 'clock_out' ? photoPath : undefined
       };
 
       let result;
