@@ -832,6 +832,10 @@ export class EmployeeController {
          FROM payroll_records pr
          JOIN payroll_periods pp ON pr.payroll_period_id = pp.id
          WHERE pr.user_id = $1
+           AND (
+             pp.status IN ('distributed', 'completed')
+             OR pr.status = 'distributed'
+           )
          ORDER BY pp.start_date DESC`,
         [userId]
       );
@@ -870,7 +874,12 @@ export class EmployeeController {
            COALESCE(AVG(pr.net_pay), 0) as average_net_pay
          FROM payroll_records pr
          JOIN payroll_periods pp ON pr.payroll_period_id = pp.id
-         WHERE pr.user_id = $1 AND EXTRACT(YEAR FROM pp.start_date) = $2`,
+         WHERE pr.user_id = $1 
+           AND EXTRACT(YEAR FROM pp.start_date) = $2
+           AND (
+             pp.status IN ('distributed', 'completed')
+             OR pr.status = 'distributed'
+           )`,
         [userId, currentYear]
       );
 
@@ -890,6 +899,10 @@ export class EmployeeController {
          FROM payroll_records pr
          JOIN payroll_periods pp ON pr.payroll_period_id = pp.id
          WHERE pr.user_id = $1
+           AND (
+             pp.status IN ('distributed', 'completed')
+             OR pr.status = 'distributed'
+           )
          ORDER BY pp.start_date DESC
          LIMIT 1`,
         [userId]

@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, RefreshCcw, Copy, Trash, Monitor, Check, X } from 'lucide-react';
+import { Plus, RefreshCcw, Copy, Trash, Monitor, Check } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Alert } from '../../components/ui/Alert';
@@ -93,13 +93,13 @@ export const KioskManagement: React.FC = () => {
     }
   };
 
-  const copyUrl = async (kiosk: Kiosk) => {
-    const url = `${window.location.origin}/kiosk/attendance?kiosk_key=${kiosk.api_key}`;
-    const ok = await copyToClipboard(url);
+  const copyKey = async (kiosk: Kiosk) => {
+    const key = kiosk.api_key;
+    const ok = await copyToClipboard(key);
     if (!ok) {
       // As a last resort, show a prompt for manual copy
       try {
-        window.prompt('Copy kiosk URL', url);
+        window.prompt('Copy kiosk key', key);
       } catch (e) {
         // ignore
       }
@@ -158,7 +158,9 @@ export const KioskManagement: React.FC = () => {
           <div className="p-6"><LoadingSpinner /></div>
         ) : isError ? (
           <div className="p-6">
-            <Alert variant="error" title="Failed to load kiosks" />
+            <Alert variant="error" title="Failed to load kiosks">
+              Please try again.
+            </Alert>
           </div>
         ) : kiosks.length === 0 ? (
           <div className="p-6 text-textSecondary">No kiosks registered yet.</div>
@@ -183,8 +185,8 @@ export const KioskManagement: React.FC = () => {
                     <td className="px-4 py-3 whitespace-nowrap">
                       <div className="flex items-center gap-2">
                         <code className="text-xs bg-gray-100 px-2 py-1 rounded select-all">{kiosk.api_key.slice(0, 6)}••••{kiosk.api_key.slice(-4)}</code>
-                        <Button variant="outline" size="sm" onClick={() => copyUrl(kiosk)}>
-                          <Copy className="h-4 w-4 mr-1" /> Copy URL
+                        <Button variant="outline" size="sm" onClick={() => copyKey(kiosk)}>
+                          <Copy className="h-4 w-4 mr-1" /> Copy
                         </Button>
                         {copySuccessId === kiosk.id && (
                           <span className="text-green-600 text-sm flex items-center gap-1"><Check className="h-4 w-4" /> Copied</span>
@@ -223,7 +225,7 @@ export const KioskManagement: React.FC = () => {
       <ConfirmationModal
         isOpen={!!deleteTarget}
         title="Delete Kiosk"
-        description={`Are you sure you want to delete "${deleteTarget?.name}"? This action cannot be undone.`}
+        message={`Are you sure you want to delete "${deleteTarget?.name}"? This action cannot be undone.`}
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
         confirmText="Delete"
@@ -232,7 +234,7 @@ export const KioskManagement: React.FC = () => {
       <ConfirmationModal
         isOpen={!!regenTarget}
         title="Regenerate Kiosk Key"
-        description={`Regenerate API key for "${regenTarget?.name}"? The previous key will stop working immediately.`}
+        message={`Regenerate API key for "${regenTarget?.name}"? The previous key will stop working immediately.`}
         onClose={() => setRegenTarget(null)}
         onConfirm={() => regenTarget && regenerateMutation.mutate(regenTarget.id)}
         confirmText="Regenerate"

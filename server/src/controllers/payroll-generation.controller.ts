@@ -271,11 +271,11 @@ export class PayrollGenerationController {
 
       const period = periodResult.rows[0];
 
-      // Check if period can be reprocessed (processing or hr_review status)
-      if (period.status !== 'processing' && period.status !== 'hr_review') {
+      // Check if period can be reprocessed (processing, department_review, or hr_review status)
+      if (!['processing', 'department_review', 'hr_review'].includes(period.status)) {
         res.status(400).json({
           success: false,
-          message: 'Payroll period can only be reprocessed when status is processing or hr_review',
+          message: 'Payroll period can only be reprocessed when status is processing, department_review, or hr_review',
           timestamp: new Date().toISOString()
         });
         return;
@@ -302,6 +302,12 @@ export class PayrollGenerationController {
       const result = await payrollGenerationService.regeneratePayrollForPeriod(periodId, (req as any).user?.userId || 'system');
 
       if (result.success) {
+        // Ensure period status is reset for department review after regeneration
+        await query(
+          'UPDATE payroll_periods SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+          ['department_review', periodId]
+        );
+
         // Notify department heads that payroll has been reprocessed
         try {
           const periodName = period.period_name || '';
@@ -369,10 +375,11 @@ export class PayrollGenerationController {
       }
 
       const period = periodResult.rows[0];
-      if (period.status !== 'processing') {
+      // Allow submitting for review when the period is in draft or processing
+      if (!['draft', 'processing'].includes(period.status)) {
         res.status(400).json({
           success: false,
-          message: 'Payroll period must be in processing status to send for review',
+          message: 'Payroll period must be in draft or processing status to send for review',
           timestamp: new Date().toISOString()
         });
         return;
@@ -441,27 +448,35 @@ export class PayrollGenerationController {
         return;
       }
 
-      // Get all departments that have employees in this payroll period
+      // Get all departments with breakdowns for approvals and HR review requests
       const departmentsResult = await query(`
         SELECT 
-          pr.department_name,
-          COUNT(pr.id) as total_employees,
-          COUNT(CASE WHEN pr.status = 'approved_by_department' THEN 1 END) as approved_employees,
+          COALESCE(d.name, pr.department_name, 'Unknown Department') AS department_name,
+          u.department_id,
+          COUNT(pr.id) AS total_employees,
+          COUNT(CASE WHEN pr.status = 'approved_by_department' THEN 1 END) AS approved_employees,
+          COUNT(CASE WHEN pr.status = 'hr_review_requested' THEN 1 END) AS hr_review_requested_employees,
+          COUNT(CASE WHEN pr.status NOT IN ('approved_by_department', 'hr_review_requested') THEN 1 END) AS pending_employees,
           CASE 
             WHEN COUNT(pr.id) = COUNT(CASE WHEN pr.status = 'approved_by_department' THEN 1 END) 
             THEN true 
             ELSE false 
-          END as is_approved
+          END AS is_approved
         FROM payroll_records pr
+        JOIN users u ON pr.user_id = u.id
+        LEFT JOIN departments d ON u.department_id = d.id
         WHERE pr.payroll_period_id = $1
-        GROUP BY pr.department_name
-        ORDER BY pr.department_name
+        GROUP BY u.department_id, d.name, pr.department_name
+        ORDER BY d.name NULLS LAST, pr.department_name
       `, [periodId]);
 
       const departments = departmentsResult.rows;
       const allApproved = departments.every((dept: any) => dept.is_approved);
       const totalDepartments = departments.length;
       const approvedDepartments = departments.filter((dept: any) => dept.is_approved).length;
+      const pendingDepartments = totalDepartments - approvedDepartments;
+      const hrReviewRequestedDepartments = departments.filter((dept: any) => Number(dept.hr_review_requested_employees || 0) > 0).length;
+      const hrReviewRequestedEmployees = departments.reduce((sum: number, dept: any) => sum + Number(dept.hr_review_requested_employees || 0), 0);
 
       res.status(200).json({
         success: true,
@@ -470,7 +485,9 @@ export class PayrollGenerationController {
           allApproved,
           totalDepartments,
           approvedDepartments,
-          pendingDepartments: totalDepartments - approvedDepartments
+          pendingDepartments,
+          hrReviewRequestedDepartments,
+          hrReviewRequestedEmployees
         },
         timestamp: new Date().toISOString()
       });

@@ -4,19 +4,21 @@ import { X, Users, Building, Clock, DollarSign, TrendingUp, TrendingDown, Downlo
 import { Button } from '../ui/Button';
 import { LoadingSpinner } from '../ui/LoadingSpinner';
 import { api } from '../../services/api';
-import type { PayrollPeriod, PayrollRecord, Employee, Department } from '../../types';
+import type { PayrollPeriod, PayrollRecord, Employee } from '../../types';
 import { FeedbackModal } from '../ui/FeedbackModal';
 
 interface PayrollDetailsModalProps {
   period: PayrollPeriod;
   onClose: () => void;
   onReprocess?: (periodId: string) => void;
+  filterToHrReviewDepartments?: boolean;
 }
 
 export const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
   period,
   onClose,
-  onReprocess
+  onReprocess,
+  filterToHrReviewDepartments = false
 }) => {
   const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
   const [downloadModal, setDownloadModal] = useState<{ open: boolean; status: 'loading' | 'success' | 'error'; title?: string; message?: string }>({ open: false, status: 'loading' });
@@ -34,14 +36,25 @@ export const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
   });
 
   // Fetch departments
-  const { data: departments } = useQuery({
-    queryKey: ['departments'],
-    queryFn: () => api.departments.getAll(),
-  });
+  // Departments list no longer needed here; derive departments from records/notes
 
-  const records = payrollRecords?.data?.data || [];
+  // If department heads requested HR review for specific departments, limit to those
+  const rawRecords = payrollRecords?.data?.data || [];
+  let records = rawRecords;
+  if (filterToHrReviewDepartments) {
+    const hrReviewDepartments = new Set<string>();
+    if (period?.notes) {
+      const lines = String(period.notes).split(/\r?\n/);
+      for (const line of lines) {
+        const match = line.match(/\[(.*?)\]/);
+        if (match && match[1]) hrReviewDepartments.add(match[1].trim());
+      }
+    }
+    if (hrReviewDepartments.size > 0) {
+      records = rawRecords.filter((r: PayrollRecord) => hrReviewDepartments.has(r.department_name || ''));
+    }
+  }
   const employeesList = employees?.data?.data || [];
-  const departmentsList = departments?.data?.data || [];
   // Group records by department (use department_name from payroll record)
   const recordsByDepartment = records.reduce((acc: Record<string, Array<PayrollRecord & { employee?: Employee }>>, record: PayrollRecord) => {
     const employee = employeesList.find((emp: Employee) => emp.id === record.user_id);
@@ -156,7 +169,7 @@ export const PayrollDetailsModal: React.FC<PayrollDetailsModalProps> = ({
                 </>
               )}
             </Button>
-            {onReprocess && (period.status === 'processing' || period.status === 'hr_review') && (
+            {onReprocess && (period.status === 'processing' || period.status === 'hr_review' || period.status === 'department_review') && (
               <Button
                 variant="outline"
                 size="sm"

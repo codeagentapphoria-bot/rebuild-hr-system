@@ -28,14 +28,14 @@ export class KioskController {
       const apiKey = crypto.randomBytes(32).toString('hex');
 
       const { query } = await import('../config/database/connection');
-      const result = await query(
-        'INSERT INTO kiosks (name, location, api_key) VALUES ($1, $2, $3) RETURNING id, name, location, api_key, is_active, created_at, updated_at',
+      await query(
+        'INSERT INTO kiosks (name, location, api_key) VALUES ($1, $2, $3)',
         [name, location || null, apiKey]
       );
 
       res.status(201).json({
         success: true,
-        data: result.rows[0],
+        data: apiKey, // return only the raw kiosk key per requirement
         message: 'Kiosk created successfully',
         timestamp: new Date().toISOString(),
       });

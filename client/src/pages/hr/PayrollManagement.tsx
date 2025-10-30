@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Search, Download, DollarSign, Calendar, Users, CheckCircle, Clock, Eye, RotateCcw, Send, Play } from 'lucide-react';
 // Client-side PDF generation removed in favor of server-generated PDFs
@@ -31,6 +31,21 @@ export const PayrollManagement: React.FC = () => {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
 
+  // Honor deep-linking from notifications: ?tab=corrections&period_id=...
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get('tab');
+      const p = params.get('period_id');
+      if (tab === 'corrections') {
+        setActiveTab('corrections');
+        if (p) setSelectedPeriod(p);
+      }
+    } catch (_) {
+      // ignore parsing errors
+    }
+  }, []);
+
   // Fetch payroll periods
   const { data: payrollPeriods, isLoading: periodsLoading, error: periodsError } = useQuery({
     queryKey: ['payroll-periods'],
@@ -57,6 +72,13 @@ export const PayrollManagement: React.FC = () => {
     queryKey: ['department-approval-status', showApprovalStatus],
     queryFn: () => api.payroll.getDepartmentApprovalStatus(showApprovalStatus!),
     enabled: !!showApprovalStatus,
+    // Reduce server load to avoid rate limits
+    staleTime: 60 * 1000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchInterval: false,
+    refetchOnMount: false,
   });
 
 
@@ -291,10 +313,7 @@ export const PayrollManagement: React.FC = () => {
     }
   };
 
-  // Handle view department approval status
-  const handleViewApprovalStatus = (periodId: string) => {
-    setShowApprovalStatus(periodId);
-  };
+  // (Removed) View department approval status modal trigger
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -543,7 +562,7 @@ export const PayrollManagement: React.FC = () => {
                         <Eye className="h-4 w-4" />
                         View Details
                       </Button>
-                      {(period.status === 'processing' || period.status === 'hr_review') && (
+                      {(period.status === 'processing' || period.status === 'hr_review' || period.status === 'department_review') && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -564,7 +583,7 @@ export const PayrollManagement: React.FC = () => {
                           )}
                         </Button>
                       )}
-                      {period.status === 'processing' && (
+                      {(period.status === 'draft' || period.status === 'processing') && (
                         <Button
                           variant="primary"
                           size="sm"
@@ -587,24 +606,17 @@ export const PayrollManagement: React.FC = () => {
                       )}
                       {period.status === 'hr_review' && (
                         <>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleViewApprovalStatus(period.id)}
-                            className="flex items-center gap-2"
-                          >
-                            <Users className="h-4 w-4" />
-                            View Approval Status
-                          </Button>
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            onClick={() => handleApprovePeriod(period.id)}
-                            className="flex items-center gap-2"
-                          >
-                            <CheckCircle className="h-4 w-4" />
-                            Approve Period
-                          </Button>
+                          {departmentApprovalStatus?.data?.allApproved && (
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => handleApprovePeriod(period.id)}
+                              className="flex items-center gap-2"
+                            >
+                              <CheckCircle className="h-4 w-4" />
+                              Approve Period
+                            </Button>
+                          )}
                         </>
                       )}
                       {period.status === 'approved' && (
@@ -735,17 +747,17 @@ export const PayrollManagement: React.FC = () => {
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
             <h4 className="font-semibold text-textPrimary mb-4 flex items-center gap-2">
               <Clock className="h-5 w-5 text-yellow-600" />
-              Pending HR Review ({payrollPeriods?.data?.data?.filter((p: PayrollPeriod) => p.status === 'hr_review').length || 0})
+              Pending HR Review ({payrollPeriods?.data?.data?.filter((p: PayrollPeriod) => p.status === 'hr_review' || (p.status === 'department_review' && !!p.notes)).length || 0})
             </h4>
             
-            {payrollPeriods?.data?.data?.filter((p: PayrollPeriod) => p.status === 'hr_review').length === 0 ? (
+            {payrollPeriods?.data?.data?.filter((p: PayrollPeriod) => p.status === 'hr_review' || (p.status === 'department_review' && !!p.notes)).length === 0 ? (
               <div className="text-center py-8">
                 <CheckCircle className="h-12 w-12 text-green-400 mx-auto mb-4" />
                 <p className="text-textSecondary">No payroll periods pending HR review</p>
               </div>
             ) : (
               <div className="space-y-4">
-                {payrollPeriods?.data?.data?.filter((p: PayrollPeriod) => p.status === 'hr_review').map((period: PayrollPeriod) => (
+                {payrollPeriods?.data?.data?.filter((p: PayrollPeriod) => p.status === 'hr_review' || (p.status === 'department_review' && !!p.notes)).map((period: PayrollPeriod) => (
                   <div key={period.id} className="border border-yellow-200 bg-yellow-50 rounded-lg p-6">
                     <div className="flex items-start justify-between mb-4">
                       <div>
@@ -831,6 +843,7 @@ export const PayrollManagement: React.FC = () => {
             setSelectedPeriodForDetails(null);
           }}
           onReprocess={handleReprocess}
+          filterToHrReviewDepartments={activeTab === 'corrections'}
         />
       )}
 
@@ -860,22 +873,22 @@ export const PayrollManagement: React.FC = () => {
                 <div className="space-y-4">
                   {/* Summary */}
                   <div className="bg-gray-50 p-4 rounded-lg">
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-center">
                       <div>
                         <div className="text-2xl font-bold text-textPrimary">
-                          {departmentApprovalStatus.data.totalDepartments}
+                          {departmentApprovalStatus.data.totalDepartments ?? 0}
                         </div>
                         <div className="text-sm text-textSecondary">Total Departments</div>
                       </div>
                       <div>
                         <div className="text-2xl font-bold text-green-600">
-                          {departmentApprovalStatus.data.approvedDepartments}
+                          {departmentApprovalStatus.data.approvedDepartments ?? 0}
                         </div>
                         <div className="text-sm text-textSecondary">Approved</div>
                       </div>
                       <div>
                         <div className="text-2xl font-bold text-yellow-600">
-                          {departmentApprovalStatus.data.pendingDepartments}
+                          {departmentApprovalStatus.data.pendingDepartments ?? 0}
                         </div>
                         <div className="text-sm text-textSecondary">Pending</div>
                       </div>
@@ -885,19 +898,30 @@ export const PayrollManagement: React.FC = () => {
                         </div>
                         <div className="text-sm text-textSecondary">Ready to Approve</div>
                       </div>
+                      <div>
+                        <div className="text-2xl font-bold text-amber-600">
+                          {departmentApprovalStatus.data.hrReviewRequestedDepartments ?? 0}
+                        </div>
+                        <div className="text-sm text-textSecondary">HR Review Requested</div>
+                      </div>
                     </div>
                   </div>
 
                   {/* Department Details */}
                   <div className="space-y-3">
                     <h3 className="text-lg font-semibold text-textPrimary">Department Details</h3>
-                    {departmentApprovalStatus.data.departments.map((dept: any, index: number) => (
+                    {(departmentApprovalStatus.data?.departments ?? []).length === 0 && (
+                      <div className="text-sm text-textSecondary">No department approvals yet.</div>
+                    )}
+                    {(departmentApprovalStatus.data?.departments ?? []).map((dept: any, index: number) => (
                       <div
                         key={index}
                         className={`p-4 rounded-lg border ${
-                          dept.is_approved 
-                            ? 'bg-green-50 border-green-200' 
-                            : 'bg-yellow-50 border-yellow-200'
+                          dept.is_approved
+                            ? 'bg-green-50 border-green-200'
+                            : (dept.hr_review_requested_employees ?? 0) > 0
+                              ? 'bg-amber-50 border-amber-200'
+                              : 'bg-yellow-50 border-yellow-200'
                         }`}
                       >
                         <div className="flex items-center justify-between">
@@ -906,15 +930,21 @@ export const PayrollManagement: React.FC = () => {
                             <p className="text-sm text-textSecondary">
                               {dept.approved_employees} of {dept.total_employees} employees approved
                             </p>
+                            {(dept.hr_review_requested_employees ?? 0) > 0 && (
+                              <p className="text-xs text-amber-700 mt-1">
+                                {dept.hr_review_requested_employees} requested HR review
+                              </p>
+                            )}
                           </div>
                           <div className="flex items-center gap-2">
-                            <span
-                              className={`px-2 py-1 rounded-full text-xs font-medium ${
-                                dept.is_approved
-                                  ? 'bg-green-100 text-green-800'
-                                  : 'bg-yellow-100 text-yellow-800'
-                              }`}
-                            >
+                            {(dept.hr_review_requested_employees ?? 0) > 0 && (
+                              <span className="px-2 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+                                HR Review Requested
+                              </span>
+                            )}
+                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                              dept.is_approved ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'
+                            }`}>
                               {dept.is_approved ? 'Approved' : 'Pending'}
                             </span>
                           </div>
