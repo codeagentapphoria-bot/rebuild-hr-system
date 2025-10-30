@@ -28,7 +28,6 @@ interface PayrollRecord {
 
 export const EmployeePayroll: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
   const [isDownloading, setIsDownloading] = useState(false);
   const { user } = useAuthStore();
   const location = useLocation();
@@ -192,8 +191,7 @@ export const EmployeePayroll: React.FC = () => {
   const filteredRecords = Array.isArray(payrollRecords?.data?.data) 
     ? payrollRecords.data.data.filter((record: PayrollRecord) => {
         const matchesSearch = record.period_name?.toLowerCase().includes(searchTerm.toLowerCase()) || false;
-        const matchesStatus = statusFilter === 'all' || record.status === statusFilter;
-        return matchesSearch && matchesStatus;
+        return matchesSearch;
       })
     : [];
 
@@ -285,7 +283,7 @@ export const EmployeePayroll: React.FC = () => {
         </div>
       )}
 
-      {/* Filters */}
+      {/* Search */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
         <div className="flex items-center gap-4">
           <div className="flex-1">
@@ -298,20 +296,6 @@ export const EmployeePayroll: React.FC = () => {
                 className="pl-10"
               />
             </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <Filter className="h-4 w-4 text-gray-400" />
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-            >
-              <option value="all">All Status</option>
-              <option value="pending">Pending</option>
-              <option value="approved_by_department">Approved by Department</option>
-              <option value="approved_by_hr">Approved by HR</option>
-              <option value="distributed">Distributed</option>
-            </select>
           </div>
         </div>
       </div>

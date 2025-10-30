@@ -611,16 +611,45 @@ export class DepartmentDashboardController {
    */
   async getPayrollPeriods(req: any, res: Response, next: NextFunction): Promise<void> {
     try {
-      const payrollPeriodService = new PayrollPeriodService();
-      
-      // Get all payroll periods that are in department_review status
-      const result = await payrollPeriodService.getPayrollPeriodsByStatus('department_review');
-      
-      if (result.success) {
-        res.status(200).json(result);
-      } else {
-        res.status(400).json(result);
+      const userId = req.user?.userId;
+
+      if (!userId) {
+        throw new CustomError('User ID not found', 401);
       }
+
+      // Find this department id
+      const userResult = await query(
+        'SELECT department_id FROM users WHERE id = $1',
+        [userId]
+      );
+
+      if (userResult.rows.length === 0) {
+        throw new CustomError('User not found', 404);
+      }
+
+      const departmentId = userResult.rows[0].department_id;
+      if (!departmentId) {
+        throw new CustomError('Department not assigned', 400);
+      }
+
+      // Get payroll periods visible to this department head that still need action
+      const periodsResult = await query(`
+        SELECT DISTINCT pp.*
+        FROM payroll_periods pp
+        JOIN payroll_records pr ON pp.id = pr.payroll_period_id
+        JOIN users u ON pr.user_id = u.id
+        WHERE u.department_id = $1
+          AND pp.status IN ('department_review', 'hr_review')
+          AND pr.status IN ('pending', 'hr_review_requested')
+        ORDER BY pp.start_date DESC
+      `, [departmentId]);
+
+      res.status(200).json({
+        success: true,
+        data: periodsResult.rows,
+        message: 'Payroll periods pending department action retrieved successfully',
+        timestamp: new Date().toISOString()
+      });
     } catch (error: any) {
       next(error);
     }
@@ -653,9 +682,24 @@ export class DepartmentDashboardController {
         throw new CustomError('Department not assigned', 400);
       }
 
-      // Get payroll periods where this department has approved payroll records
+      // Get payroll periods where this department has all payroll records approved
       const result = await query(`
-        SELECT DISTINCT 
+        WITH dept_records AS (
+          SELECT 
+            pp.id as period_id,
+            COUNT(pr.id) as total_employees,
+            COUNT(CASE WHEN pr.status = 'approved_by_department' THEN 1 END) as approved_employees,
+            SUM(pr.gross_pay) as total_gross_pay,
+            SUM(pr.total_benefits) as total_benefits,
+            SUM(pr.total_deductions) as total_deductions,
+            SUM(pr.net_pay) as total_net_pay
+          FROM payroll_periods pp
+          JOIN payroll_records pr ON pp.id = pr.payroll_period_id
+          JOIN users u ON pr.user_id = u.id
+          WHERE u.department_id = $1
+          GROUP BY pp.id
+        )
+        SELECT 
           pp.id,
           pp.period_name,
           pp.start_date,
@@ -663,18 +707,14 @@ export class DepartmentDashboardController {
           pp.status,
           pp.generated_at,
           pp.completed_at,
-          COUNT(pr.id) as total_employees,
-          SUM(pr.gross_pay) as total_gross_pay,
-          SUM(pr.total_benefits) as total_benefits,
-          SUM(pr.total_deductions) as total_deductions,
-          SUM(pr.net_pay) as total_net_pay
+          dr.total_employees,
+          dr.total_gross_pay,
+          dr.total_benefits,
+          dr.total_deductions,
+          dr.total_net_pay
         FROM payroll_periods pp
-        JOIN payroll_records pr ON pp.id = pr.payroll_period_id
-        WHERE pr.user_id IN (
-          SELECT id FROM users WHERE department_id = $1
-        )
-        AND pr.status IN ('approved_by_department', 'distributed', 'completed')
-        GROUP BY pp.id, pp.period_name, pp.start_date, pp.end_date, pp.status, pp.generated_at, pp.completed_at
+        JOIN dept_records dr ON dr.period_id = pp.id
+        WHERE dr.total_employees = dr.approved_employees
         ORDER BY pp.start_date DESC
       `, [departmentId]);
 
@@ -722,6 +762,7 @@ export class DepartmentDashboardController {
       }
 
       // Get payroll records for the department in the specified period
+      // Restrict visibility to periods submitted for review or later
       const payrollRecordsResult = await query(`
         SELECT 
           pr.*,
@@ -736,6 +777,7 @@ export class DepartmentDashboardController {
         JOIN payroll_periods pp ON pr.payroll_period_id = pp.id
         WHERE u.department_id = $1 
         AND pr.payroll_period_id = $2
+        AND pp.status IN ('department_review', 'hr_review', 'approved', 'distributed', 'completed')
         ORDER BY u.full_name
       `, [departmentId, period_id]);
 
@@ -835,7 +877,7 @@ export class DepartmentDashboardController {
       let periodStatus = 'department_review';
       let autoDistributed = false;
 
-      // If all departments have approved, automatically distribute the payroll
+      // If all departments have approved, automatically distribute the payroll (per new requirement)
       if (allApproved) {
         // Update payroll period status to distributed
         await query(
@@ -855,12 +897,12 @@ export class DepartmentDashboardController {
         periodStatus = 'distributed';
         autoDistributed = true;
 
-        // Notify employees if auto-distributed
+        // Notify employees of distribution
         try {
           const periodName = periodResult.rows[0]?.period_name || '';
           await notificationService.notifyEmployeesOfPayrollDistribution(period_id, periodName);
         } catch (e) {
-          console.error('Failed to notify employees on auto distribution:', e);
+          console.error('Failed to notify employees on distribution:', e);
         }
       }
 
@@ -882,9 +924,9 @@ export class DepartmentDashboardController {
 
       res.json({
         success: true,
-        message: autoDistributed 
-          ? 'Payroll approved by department head and automatically distributed to employees'
-          : 'Payroll approved by department head',
+          message: autoDistributed
+            ? 'Payroll approved and automatically distributed to employees'
+            : 'Payroll approved by department head',
         data: {
           period: { ...periodResult.rows[0], status: periodStatus },
           approved_records: recordsResult.rows.length,
@@ -1099,7 +1141,7 @@ export class DepartmentDashboardController {
       );
       const departmentName = deptResult.rows[0]?.name || 'Unknown Department';
       
-      // Update payroll period status to hr_review and append department review request note
+      // Append department review request note (do not change global period status)
       const formattedNotes = notes 
         ? `[${departmentName}] ${notes}` 
         : `[${departmentName}] Department head requested HR review`;
@@ -1116,8 +1158,8 @@ export class DepartmentDashboardController {
         : formattedNotes;
       
       const periodResult = await query(
-        'UPDATE payroll_periods SET status = $1, notes = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3 RETURNING *',
-        ['hr_review', updatedNotes, period_id]
+        'UPDATE payroll_periods SET notes = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING *',
+        [updatedNotes, period_id]
       );
 
       if (periodResult.rows.length === 0) {
@@ -1146,7 +1188,7 @@ export class DepartmentDashboardController {
             ? `${departmentName} requested HR review for payroll period ${periodName}`
             : `${departmentName} requested HR review for payroll`,
           'payroll',
-          { action_url: '/hr/payroll', action_text: 'Review Payroll' }
+          { action_url: `/hr/payroll?tab=corrections&period_id=${period_id}`, action_text: 'Review Payroll' }
         );
       } catch (e) {
         console.error('Failed to notify HR on review request:', e);

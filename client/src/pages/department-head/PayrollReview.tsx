@@ -128,7 +128,7 @@ export const PayrollReview: React.FC = () => {
   // Approve payroll mutation
   const approvePayrollMutation = useMutation({
     mutationFn: (data: any) => api.departmentHead.approvePayroll(data),
-    onSuccess: (response) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['department-payroll'] });
       queryClient.invalidateQueries({ queryKey: ['payroll-periods'] });
       
@@ -195,10 +195,11 @@ export const PayrollReview: React.FC = () => {
     ? payrollPeriods.find((p: any) => p.id === selectedPeriod)?.status
     : null;
 
-  // Check if this department's payroll records have been approved
+  // Department state flags
   const departmentPayrollRecords = departmentPayroll?.data || [];
   const isDepartmentApproved = departmentPayrollRecords.length > 0 && 
     departmentPayrollRecords.every((record: any) => record.status === 'approved_by_department');
+  const hasHrReviewRequested = departmentPayrollRecords.some((record: any) => record.status === 'hr_review_requested');
 
   // Check if buttons should be disabled
   const isPeriodCompleted = isDepartmentApproved || 
@@ -489,7 +490,8 @@ export const PayrollReview: React.FC = () => {
                 <Button
                   onClick={() => handleApprovePayroll({ period_id: selectedPeriod, notes: 'Approved by department head' })}
                   isLoading={approvePayrollMutation.isPending}
-                  disabled={isPeriodCompleted}
+                  disabled={isPeriodCompleted || hasHrReviewRequested}
+                  title={hasHrReviewRequested ? 'HR review has been requested; approval is disabled' : undefined}
                   className="flex items-center gap-2"
                 >
                   <CheckCircle className="h-4 w-4" />
@@ -655,8 +657,6 @@ export const PayrollReview: React.FC = () => {
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
                     {approvedPeriods.map((period: any) => {
-                      // Fetch payroll data for this period to get accurate totals
-                      const periodPayroll = departmentPayroll?.summary || {};
                       const totalEmployees = departmentPayroll?.data?.length || 0;
                       const totalGrossPay = departmentPayroll?.summary?.totalGrossPay || 0;
                       const totalBenefits = departmentPayroll?.summary?.totalBenefits || 0;

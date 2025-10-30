@@ -215,6 +215,10 @@ export class PayrollRecordService {
          LEFT JOIN users u ON pr.user_id = u.id
          LEFT JOIN users dh ON pr.department_head_id = dh.id
          WHERE pr.user_id = $1
+           AND (
+             pp.status IN ('distributed', 'completed')
+             OR pr.status = 'distributed'
+           )
          ORDER BY pp.start_date DESC`,
         [user_id]
       );

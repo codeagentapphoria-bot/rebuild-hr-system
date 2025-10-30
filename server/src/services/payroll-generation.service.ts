@@ -80,14 +80,13 @@ export class PayrollGenerationService {
         }
       }
 
-      // Update payroll period status to processing
+      // Update payroll period status to draft (stay hidden until explicitly submitted for review)
       await payrollPeriodService.updatePayrollPeriod(payrollPeriodId, {
-        status: 'processing',
+        status: 'draft',
         generated_at: new Date()
       });
 
-      // Send notification to department heads
-      await notificationService.sendPayrollNotification(periodResult.data);
+      // Do not notify department heads on generation; notification will be sent when HR submits for review
 
       return {
         success: true,
@@ -541,10 +540,10 @@ export class PayrollGenerationService {
         }
       }
 
-      // Update period status
+      // After regeneration, move back to department review so departments can review again
       await query(
         'UPDATE payroll_periods SET status = $1, updated_at = NOW() WHERE id = $2',
-        ['processing', periodId]
+        ['department_review', periodId]
       );
 
       // Create payroll history record
@@ -559,7 +558,7 @@ export class PayrollGenerationService {
           end_date: period.end_date,
           total_working_days: period.total_working_days,
           total_working_hours: period.total_working_hours,
-          status: 'processing',
+        status: 'department_review',
           generated_at: new Date(),
           completed_at: undefined,
           created_by: createdBy,
