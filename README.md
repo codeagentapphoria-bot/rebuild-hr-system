@@ -1,28 +1,69 @@
-# HR Management System — Initial Setup & Bootstrap
+# HR Management System — Setup Guide
 
-This guide explains how to set up a brand-new environment, configure environment variables, export a database schema, initialize a fresh database, and run the client and server.
+This guide explains how to set up the HR Management System from scratch, including database setup, configuration, and running the application.
 
 ## 1) Prerequisites
 
-- Node.js 18+ and npm 8+
-- PostgreSQL 13+ with psql and pg_dump on PATH
-- Git
+- **Node.js 18+** and **npm 8+**
+- **PostgreSQL 13+** with `psql` and `pg_dump` on PATH
+- **Git**
 
 ## 2) Repository Layout
 
 ```
 application/
-├── client/
-└── server/
+├── client/                  # React frontend application
+└── server/                  # Node.js/Express backend
     ├── database/
-    │   ├── schema/          # main-db.sql
-    │   └── seeds/
-    ├── scripts/             # export-main-db.sh, db-initialize.sh
-    ├── src/
+    │   ├── schema/          # Generated schema files (main-schema.sql)
+    │   └── seeds/           # Seed data files
+    ├── scripts/             # Database utility scripts
+    ├── src/                 # Server source code
     └── package.json
 ```
 
-## 3) Environment Configuration
+## 3) Quick Start (For New Developers)
+
+```bash
+# 1. Clone the repository
+git clone <repository-url>
+cd application
+
+# 2. Copy and configure environment variables
+cp server/.env.example server/.env
+# Edit server/.env with your database credentials
+
+# 3. Install dependencies
+cd server && npm ci && cd ..
+cd client && npm ci && cd ..
+
+# 4. Set up database (choose one method below)
+# Option A: If you have an existing production/staging database to export from
+cd server
+npm run db:export-schema        # Export schema from existing DB
+npm run db:generate-main-schema # Generate main-schema.sql
+npm run db:initialize           # Initialize your local database
+
+# Option B: If main-schema.sql already exists in the repo
+cd server
+npm run db:initialize           # Creates DB and applies schema
+
+# 5. Seed initial data (optional)
+npm run db:seed
+
+# 6. Start the application
+# Terminal 1 - Server
+cd server
+npm run dev
+
+# Terminal 2 - Client
+cd client
+npm run dev
+```
+
+## 4) Detailed Setup Steps
+
+### Step 1: Environment Configuration
 
 Copy and edit the server environment file:
 
@@ -30,122 +71,254 @@ Copy and edit the server environment file:
 cp server/.env.example server/.env
 ```
 
-Example database section in server/.env:
+**Important:** Edit `server/.env` with your database credentials:
 
-```
+```env
+# Database Configuration
 DB_HOST=localhost
 DB_PORT=5432
-DB_NAME=main-db
-DB_USER=postgres
-DB_PASSWORD=change_me
+DB_NAME=hr_management_system
+DB_USER=your_username
+DB_PASSWORD=your_password
+
+# Note: Values with spaces must be quoted, e.g.:
+# SMTP_PASS="value with spaces"
 ```
 
-The scripts also honor PGHOST, PGPORT, PGUSER, PGPASSWORD.
+The scripts also honor standard PostgreSQL environment variables: `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`.
 
-## 4) Install Dependencies
+### Step 2: Install Dependencies
 
 ```bash
-# Server
-cd server && npm ci && cd ..
+# Server dependencies
+cd server
+npm ci
 
-# Client
-cd client && npm ci && cd ..
+# Client dependencies
+cd ../client
+npm ci
 ```
 
-## 5) Export Database Schema (Non-destructive)
+### Step 3: Database Schema Setup
 
-Export full schema (tables, columns, indexes, functions, triggers, metadata) from the configured DB:
+#### Option A: Export Schema from Existing Database
 
-```bash
-bash server/scripts/export-main-db.sh
-```
-
-- Output: server/database/schema/main-db.sql
-- Defaults DB_NAME to main-db unless overridden
-- Schema-only (no data)
-
-## 6) Initialize a Fresh Database From Schema
-
-Create the database and import main-db.sql:
+If you have access to a production or staging database, export its schema:
 
 ```bash
 cd server
+
+# Export the current database schema
+npm run db:export-schema
+
+# Generate main-schema.sql from the latest export
+npm run db:generate-main-schema
+```
+
+This will:
+- Export the full database schema to `server/database/schema/prod_schema_*.sql`
+- Generate `server/database/schema/main-schema.sql` from the latest export
+
+#### Option B: Use Existing Schema File
+
+If `server/database/schema/main-schema.sql` already exists in the repository, you can skip the export step.
+
+### Step 4: Initialize Database
+
+Initialize your local database. The script will:
+- Create the database if it doesn't exist
+- If database exists, apply schema to create missing tables/columns (non-destructive)
+
+```bash
+cd server
+
+# Basic initialization (bash script)
 npm run db:initialize
-```
 
-- Creates DB if missing and imports server/database/schema/main-db.sql
-- If DB exists, it aborts. To drop & recreate:
-
-```bash
-FORCE_RECREATE=true npm run db:initialize
-```
-
-Optional advanced initializer:
-
-```bash
+# OR advanced initialization (TypeScript, with better reconciliation)
 npm run db:initialize:advanced
 ```
 
-## 7) Optional: Seed Data
+**What happens:**
+- ✅ **Database doesn't exist:** Creates database and applies full schema
+- ✅ **Database exists:** Applies schema to create missing tables/columns (ignores existing objects)
+- ⚠️ **Force recreate:** Set `FORCE_RECREATE=true` to drop and recreate database
+
+```bash
+# To drop and recreate (WARNING: This deletes all data!)
+FORCE_RECREATE=true npm run db:initialize
+```
+
+### Step 5: Seed Initial Data (Optional)
+
+Populate the database with initial data:
 
 ```bash
 cd server
 npm run db:seed
 ```
 
-## 8) Run Locally (Development)
+Or use the setup script which does initialization + seeding:
 
-Server:
+```bash
+npm run db:setup
+```
 
+## 5) Run the Application
+
+### Development Mode
+
+**Terminal 1 - Start Server:**
 ```bash
 cd server
 npm run dev
 ```
+Server will run on `http://localhost:5000` (or port specified in `.env`)
 
-Client:
-
+**Terminal 2 - Start Client:**
 ```bash
 cd client
 npm run dev
 ```
+Client will run on `http://localhost:3000` (or configured port)
 
-## 9) Build & Run (Production-style)
+### Production Build
 
-Server:
-
+**Build Server:**
 ```bash
 cd server
 npm run build
 npm start
 ```
 
-Client:
-
+**Build Client:**
 ```bash
 cd client
 npm run build
-# Serve client/dist with your preferred HTTP server
+# Output: client/dist/
+# Serve with your preferred HTTP server (nginx, Apache, etc.)
 ```
 
-## 10) Useful Server Scripts
+## 6) Database Management Scripts
 
-- npm run db:initialize — Create DB and import database/schema/main-db.sql
-- npm run db:initialize:advanced — Advanced TS initializer
-- npm run db:migrate — Apply migrations (if any)
-- npm run db:seed — Seed data
-- npm run db:status — Migration status (if available)
-- npm run db:export-schema — Advanced export routine
+### Schema Management
+- `npm run db:export-schema` — Export current database schema to `database/schema/prod_schema_*.sql`
+- `npm run db:generate-main-schema` — Generate `main-schema.sql` from latest export
+- `npm run db:initialize` — Initialize database (creates if missing, reconciles if exists)
+- `npm run db:initialize:advanced` — Advanced TypeScript initializer with better reconciliation
+- `npm run db:initialize:advance` — Alias for `db:initialize:advanced`
 
-Shell utilities:
-- server/scripts/export-main-db.sh — Export full schema to database/schema/main-db.sql
-- server/scripts/db-initialize.sh — Create DB and import database/schema/main-db.sql
+### Data Management
+- `npm run db:seed` — Seed initial data into database
+- `npm run db:setup` — Initialize database + seed data (one command)
 
-## 11) Quick Start
+### Migrations (Optional)
+- `npm run db:migrate` — Apply incremental migrations (if migration files exist)
+- `npm run db:status` — Check migration status
 
+**Note:** The system primarily uses schema initialization rather than migrations. Use `db:migrate` only if you have migration files in `server/database/migrations/`.
+
+## 7) Troubleshooting
+
+### Database Already Exists Error
+
+The `db:initialize` script now handles existing databases gracefully. It will:
+- Apply the schema to create missing tables/columns
+- Skip existing objects (errors are expected and ignored)
+
+If you want to start fresh:
 ```bash
-cp server/.env.example server/.env
-(cd server && npm ci) && (cd client && npm ci)
-bash server/scripts/export-main-db.sh
-(cd server && npm run db:initialize)
-(cd server && npm run dev) & (cd client && npm run dev)
+FORCE_RECREATE=true npm run db:initialize
 ```
+
+### Schema File Not Found
+
+If you see "Schema file not found":
+```bash
+cd server
+# Export schema from existing database
+npm run db:export-schema
+npm run db:generate-main-schema
+
+# Then initialize
+npm run db:initialize
+```
+
+### Environment Variable Issues
+
+If you see errors when sourcing `.env`:
+- Ensure values with spaces are quoted: `SMTP_PASS="value with spaces"`
+- The script only loads database-related variables, so other variables won't cause issues
+
+### Connection Issues
+
+Test your database connection:
+```bash
+cd server
+npm run test:connection
+```
+
+## 8) Development Workflow
+
+### After Pulling Latest Changes
+
+If the schema has changed:
+```bash
+cd server
+npm run db:initialize  # Applies missing tables/columns automatically
+```
+
+### Adding New Schema Changes
+
+1. Make changes to your database (manually or via migration)
+2. Export the updated schema:
+   ```bash
+   npm run db:export-schema
+   npm run db:generate-main-schema
+   ```
+3. Commit the updated `main-schema.sql`
+
+### Database Reset
+
+To completely reset your local database:
+```bash
+cd server
+FORCE_RECREATE=true npm run db:initialize
+npm run db:seed
+```
+
+## 9) Project Structure
+
+```
+application/
+├── client/                          # React frontend
+│   ├── src/
+│   │   ├── pages/                  # Page components
+│   │   │   ├── hr/                 # HR management pages
+│   │   │   ├── employee/           # Employee pages
+│   │   │   └── department-head/     # Department head pages
+│   │   ├── components/            # Reusable components
+│   │   ├── services/               # API service layer
+│   │   └── types/                  # TypeScript types
+│   └── package.json
+│
+└── server/                         # Node.js/Express backend
+    ├── src/
+    │   ├── config/                 # Configuration
+    │   ├── controllers/            # Request handlers
+    │   ├── services/               # Business logic
+    │   ├── routes/                 # API routes
+    │   ├── middleware/             # Express middleware
+    │   └── scripts/                # Utility scripts
+    ├── database/
+    │   ├── schema/                 # Schema files (main-schema.sql)
+    │   └── seeds/                   # Seed data
+    └── package.json
+```
+
+## 10) Need Help?
+
+- Check server logs in the terminal
+- Verify database connection with `npm run test:connection`
+- Ensure all environment variables are set correctly in `server/.env`
+- Check that PostgreSQL is running and accessible
