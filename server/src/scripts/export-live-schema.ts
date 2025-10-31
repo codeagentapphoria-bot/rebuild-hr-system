@@ -23,7 +23,7 @@ type ColumnInfo = {
 };
 
 // Write exports to server/schema relative to this script's directory
-const OUT_DIR = path.resolve(__dirname, '../../database/schemas');
+const OUT_DIR = path.resolve(__dirname, '../../database/schema');
 
 function ensureDir(dir: string) {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -341,7 +341,7 @@ async function main() {
   const prodSchemaSqlPath = path.join(OUT_DIR, `prod_schema_${ts}.sql`);
   dumpSchemaSQL(prodSchemaSqlPath);
 
-  const baselinePath = path.resolve(__dirname, '../../database/schemas/01_initial_schema_documentation_aligned.sql');
+  const baselinePath = path.resolve(__dirname, '../../database/schema/01_initial_schema_documentation_aligned.sql');
   if (fs.existsSync(baselinePath)) {
     const diffOut = path.join(OUT_DIR, `diff_unified_${ts}.sql`);
     const diff = spawnSync('diff', ['-u', baselinePath, prodSchemaSqlPath], { encoding: 'utf8' });

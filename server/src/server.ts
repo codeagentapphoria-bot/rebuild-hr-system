@@ -8,6 +8,7 @@ import app from './app';
 import { config } from './config/environment';
 import { testConnection } from './config/database/connection';
 import { payrollSchedulerService } from './services/payroll-scheduler.service';
+import { kioskPhotoCleanupService } from './services/kiosk-photo-cleanup.service';
 import logger from './utils/logger';
 
 const PORT = config.server.port;
@@ -37,6 +38,10 @@ async function startServer() {
       // Start payroll scheduler
       logger.info('Starting payroll scheduler...');
       payrollSchedulerService.start();
+      
+      // Start kiosk photo cleanup scheduler
+      logger.info('Starting kiosk photo cleanup scheduler...');
+      kioskPhotoCleanupService.start();
     });
 
   } catch (error) {
@@ -57,6 +62,10 @@ function gracefulShutdown(signal: string) {
   // Stop payroll scheduler
   logger.info('Stopping payroll scheduler...');
   payrollSchedulerService.stop();
+  
+  // Stop kiosk photo cleanup scheduler
+  logger.info('Stopping kiosk photo cleanup scheduler...');
+  kioskPhotoCleanupService.stop();
   
   // Close server
   process.exit(0);

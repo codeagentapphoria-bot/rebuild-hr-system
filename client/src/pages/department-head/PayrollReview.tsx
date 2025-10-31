@@ -417,7 +417,7 @@ export const PayrollReview: React.FC = () => {
                 <div className="ml-4">
                   <p className="text-sm font-medium text-textSecondary">Total Gross Pay</p>
                   <p className="text-2xl font-bold text-textPrimary">
-                    ₱{departmentPayroll.summary?.totalGrossPay?.toLocaleString() || 0}
+                    ₱{Number(departmentPayroll.summary?.totalGrossPay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </p>
                 </div>
               </div>
@@ -431,7 +431,7 @@ export const PayrollReview: React.FC = () => {
                 <div className="ml-4">
                   <p className="text-sm font-medium text-textSecondary">Total Benefits</p>
                   <p className="text-2xl font-bold text-textPrimary">
-                    ₱{departmentPayroll.summary?.totalBenefits?.toLocaleString() || 0}
+                    ₱{Number(departmentPayroll.summary?.totalBenefits || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </p>
                 </div>
               </div>
@@ -445,7 +445,7 @@ export const PayrollReview: React.FC = () => {
                 <div className="ml-4">
                   <p className="text-sm font-medium text-textSecondary">Total Deductions</p>
                   <p className="text-2xl font-bold text-textPrimary">
-                    ₱{departmentPayroll.summary?.totalDeductions?.toLocaleString() || 0}
+                    ₱{Number(departmentPayroll.summary?.totalDeductions || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </p>
                 </div>
               </div>
@@ -459,7 +459,7 @@ export const PayrollReview: React.FC = () => {
                 <div className="ml-4">
                   <p className="text-sm font-medium text-textSecondary">Total Net Pay</p>
                   <p className="text-2xl font-bold text-textPrimary">
-                    ₱{departmentPayroll.summary?.totalNetPay?.toLocaleString() || 0}
+                    ₱{Number(departmentPayroll.summary?.totalNetPay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </p>
                 </div>
               </div>
@@ -563,21 +563,21 @@ export const PayrollReview: React.FC = () => {
                           </div>
                           <div>
                             <span className="text-textSecondary">Gross Pay:</span>
-                            <span className="ml-2 font-medium">₱{record.gross_pay.toLocaleString()}</span>
+                            <span className="ml-2 font-medium">₱{Number(record.gross_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                           </div>
                           <div>
                             <span className="text-textSecondary">Benefits:</span>
-                            <span className="ml-2 font-medium text-green-600">+₱{record.total_benefits.toLocaleString()}</span>
+                            <span className="ml-2 font-medium text-green-600">+₱{Number(record.total_benefits || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                           </div>
                           <div>
                             <span className="text-textSecondary">Deductions:</span>
-                            <span className="ml-2 font-medium text-red-600">-₱{record.total_deductions.toLocaleString()}</span>
+                            <span className="ml-2 font-medium text-red-600">-₱{Number(record.total_deductions || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                           </div>
                         </div>
                         <div className="mt-2 pt-2 border-t border-gray-100">
                           <div className="flex justify-between items-center">
                             <span className="text-textSecondary">Net Pay:</span>
-                            <span className="text-lg font-bold text-primary">₱{record.net_pay.toLocaleString()}</span>
+                            <span className="text-lg font-bold text-primary">₱{Number(record.net_pay || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                           </div>
                         </div>
                       </div>

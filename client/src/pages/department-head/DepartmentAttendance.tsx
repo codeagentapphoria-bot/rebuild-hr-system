@@ -29,8 +29,8 @@ export const DepartmentAttendance: React.FC = () => {
 
   // Fetch employees for assignment
   const { data: employees } = useQuery({
-    queryKey: ['employees'],
-    queryFn: () => api.employees.getAll(),
+    queryKey: ['department-employees'],
+    queryFn: () => api.departmentHead.getDepartmentEmployees(),
   });
 
   // Fetch departments

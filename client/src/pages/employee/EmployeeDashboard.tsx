@@ -3,12 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import { 
   Clock, 
   Calendar, 
-  TrendingUp, 
   AlertCircle, 
-  CheckCircle, 
   Calendar as CalendarIcon,
   Clock as ClockIcon,
-  User,
   FileText
 } from 'lucide-react';
 
@@ -260,32 +257,6 @@ export const EmployeeDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Recent Activities */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <h3 className="text-lg font-semibold text-textPrimary mb-4">Recent Activities</h3>
-        <div className="space-y-3">
-          {dashboardData?.data?.recent_activities?.length === 0 ? (
-            <div className="text-center py-8">
-              <User className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-              <p className="text-textSecondary">No recent activities</p>
-            </div>
-          ) : (
-            dashboardData?.data?.recent_activities?.slice(0, 5).map((activity: any, index: number) => (
-              <div key={index} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-                <div className="p-2 bg-blue-100 rounded-full">
-                  <Clock className="h-4 w-4 text-blue-600" />
-                </div>
-                <div className="flex-1">
-                  <p className="font-medium text-textPrimary">{activity.description}</p>
-                  <p className="text-sm text-textSecondary">
-                    {new Date(activity.created_at).toLocaleString()}
-                  </p>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </div>
     </div>
   );
 };
