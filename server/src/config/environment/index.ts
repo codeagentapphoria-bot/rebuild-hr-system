@@ -50,6 +50,7 @@ const server = {
   port: parseInt(process.env.PORT || '3000', 10),
   host: process.env.HOST || '192.168.1.45',
   nodeEnv: process.env.NODE_ENV || 'development',
+  timezone: process.env.TIMEZONE || 'Asia/Manila',
   cors: {
     origin: process.env.CORS_ORIGIN || 'http://192.168.1.45:5173',
     credentials: process.env.CORS_CREDENTIALS === 'true',
@@ -316,6 +317,13 @@ const performance = {
   connectionPooling: process.env.CONNECTION_POOLING === 'true',
 };
 
+// Kiosk photo configuration
+const kioskPhoto = {
+  autoCleanup: process.env.KIOSK_PHOTO_AUTO_CLEANUP === 'true',
+  cleanupTime: process.env.KIOSK_PHOTO_CLEANUP_TIME || '18:00',
+  retentionDays: parseInt(process.env.KIOSK_PHOTO_RETENTION_DAYS || '30', 10),
+};
+
 // Test configuration
 const test = {
   database: {
@@ -356,6 +364,7 @@ export const config = {
   integration,
   compliance,
   performance,
+  kioskPhoto,
   test,
 };
 
@@ -385,6 +394,7 @@ export {
   integration,
   compliance,
   performance,
+  kioskPhoto,
   test,
 };
 

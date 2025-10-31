@@ -105,6 +105,22 @@ This document describes the backend features, core behaviors, underlying logic, 
 - Logic & Rationale
   - Each kiosk uses an API key to submit public attendance; last seen/IP captured for telemetry; admin can disable kiosks.
 
+### Kiosk Photo Cleanup
+
+- Automated Cleanup Service
+  - Daily cron job scheduled at 6:00 PM (configurable) for automatic cleanup of old kiosk photos.
+  - Retention period configurable (default: 30 days); deletes photos older than the retention period.
+  - Frees up disk space by removing old attendance photos from `/uploads/kiosk-photos`.
+  - Comprehensive logging of cleanup operations including files deleted, kept, errors, and disk space freed.
+- Configuration & Operation
+  - Environment variables: `KIOSK_PHOTO_AUTO_CLEANUP` (enable/disable), `KIOSK_PHOTO_CLEANUP_TIME` (schedule), `KIOSK_PHOTO_RETENTION_DAYS` (retention).
+  - Graceful shutdown: scheduler stops during server shutdown to prevent orphaned processes.
+  - Manual trigger available for testing via `triggerManualCleanup()` method.
+- Rationale
+  - Prevents storage buildup from accumulating kiosk attendance photos over time.
+  - Follows same pattern as payroll scheduler for consistency and maintainability.
+  - Respects timezone settings for accurate scheduling across regions.
+
 ### Payroll
 
 - Endpoints
