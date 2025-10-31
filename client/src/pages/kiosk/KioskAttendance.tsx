@@ -1,11 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Camera, QrCode, Clock, CheckCircle, AlertCircle } from 'lucide-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Camera, CheckCircle, AlertCircle } from 'lucide-react';
 import { Html5Qrcode } from 'html5-qrcode';
 
 import { Button } from '../../components/ui/Button';
 import { Alert } from '../../components/ui/Alert';
-import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
 import { api } from '../../services/api';
 
 export const KioskAttendance: React.FC = () => {
@@ -101,16 +100,38 @@ export const KioskAttendance: React.FC = () => {
       const video = videoRef.current;
       const context = canvas.getContext('2d');
       
-      if (context) {
+      console.log('Video dimensions:', {
+        videoWidth: video.videoWidth,
+        videoHeight: video.videoHeight,
+        videoReadyState: video.readyState,
+        videoCurrentTime: video.currentTime
+      });
+      
+      if (context && video.videoWidth > 0 && video.videoHeight > 0) {
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
         context.drawImage(video, 0, 0);
         const imageData = canvas.toDataURL('image/jpeg');
+        
+        console.log('Image capture result:', {
+          imageDataLength: imageData.length,
+          imageDataPrefix: imageData.substring(0, 50),
+          canvasWidth: canvas.width,
+          canvasHeight: canvas.height
+        });
+        
         setCapturedImage(imageData);
         console.log('Photo captured successfully');
         
         // Stop the camera after capturing
         stopCamera();
+      } else {
+        console.error('Cannot capture photo:', {
+          hasContext: !!context,
+          videoWidth: video.videoWidth,
+          videoHeight: video.videoHeight,
+          videoReadyState: video.readyState
+        });
       }
     } else {
       console.error('Video or canvas ref not available');
@@ -191,7 +212,7 @@ export const KioskAttendance: React.FC = () => {
             setTimeout(() => setScanError(null), 5000);
           }
         },
-        (errorMessage) => {
+        () => {
           // Error handling is silent
         }
       );

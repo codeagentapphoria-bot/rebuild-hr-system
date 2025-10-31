@@ -53,8 +53,10 @@ This document defines the **correct attendance recording and calculation logic**
 - **Example**: Logout at 4:00 PM → Get 3 hours (1:00-4:00)
 
 ### Early Login Handling
+- **Early login allowed from 7:00 AM** - Clock-in between 7:00 AM - 8:00 AM is treated as morning session
 - **Computation starts at 8:00 AM** regardless of early login
-- **Example**: Login at 7:00 AM → Computation starts at 8:00 AM
+- **Example**: Login at 7:00 AM → Treated as morning session, computation starts at 8:00 AM
+- **Example**: Login at 7:30 AM → Treated as morning session, computation starts at 8:00 AM
 - **Must still logout before 1:00 PM** for morning session
 
 ## Database Schema

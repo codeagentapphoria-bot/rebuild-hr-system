@@ -468,9 +468,11 @@ export class AttendanceController {
       // Use the current server time for recording attendance
       const now = new Date();
       
-      // Determine session based on the actual clock-in time (8:00 AM - 12:59 PM = morning, 1:00 PM - 5:00 PM = afternoon)
+      // Determine session based on the actual clock-in time
+      // Morning: 7:00 AM - 12:59 PM (early login allowed from 7 AM)
+      // Afternoon: 1:00 PM - 5:00 PM
       const hours = now.getHours();
-      const session: 'morning' | 'afternoon' = (hours >= 8 && hours < 13) ? 'morning' : 'afternoon';
+      const session: 'morning' | 'afternoon' = (hours >= 7 && hours < 13) ? 'morning' : 'afternoon';
 
       // Check if this is clock-in or clock-out
       const today = now.toISOString().split('T')[0];
