@@ -22,7 +22,7 @@ async function isDatabaseEmpty(): Promise<boolean> {
 
 function findLatestProdSchema(): string | null {
   const candidates: string[] = [];
-  const primaryDir = path.resolve(__dirname, '../../database/schemas');
+  const primaryDir = path.resolve(__dirname, '../../database/schema');
 
   for (const dir of [primaryDir]) {
     if (!fs.existsSync(dir)) continue;
@@ -83,7 +83,7 @@ async function recordInitialization(versionLabel: string) {
 
 async function main() {
   const empty = await isDatabaseEmpty();
-  const destDir = path.resolve(__dirname, '../../database/schemas');
+  const destDir = path.resolve(__dirname, '../../database/schema');
   ensureDir(destDir);
   const mainSchemaPath = path.join(destDir, 'main-schema.sql');
 
@@ -92,7 +92,7 @@ async function main() {
     if (!fs.existsSync(mainSchemaPath)) {
       const latest = findLatestProdSchema();
       if (!latest) {
-        console.error('No exported prod_schema_*.sql found in server/database/schemas. Run db:export-schema first.');
+        console.error('No exported prod_schema_*.sql found in server/database/schema. Run db:export-schema first.');
         process.exit(1);
       }
       fs.copyFileSync(latest, mainSchemaPath);
@@ -109,7 +109,7 @@ async function main() {
 
   const latest = findLatestProdSchema();
   if (!latest) {
-    console.error('No exported prod_schema_*.sql found in server/database/schemas. Run db:export-schema first.');
+    console.error('No exported prod_schema_*.sql found in server/database/schema. Run db:export-schema first.');
     process.exit(1);
   }
 
