@@ -90,7 +90,6 @@ class ApiService {
   Future<Map<String, dynamic>> recordKioskAttendance({
     required String employeeId,
     required String photoBase64,
-    String? kioskLocation,
     String? kioskKey,
     int maxRetries = 2,
   }) async {
@@ -102,7 +101,6 @@ class ApiService {
         return await _recordKioskAttendanceInternal(
           employeeId: employeeId,
           photoBase64: photoBase64,
-          kioskLocation: kioskLocation,
           kioskKey: kioskKey,
         );
       } on AttendanceException catch (e) {
@@ -129,7 +127,6 @@ class ApiService {
   Future<Map<String, dynamic>> _recordKioskAttendanceInternal({
     required String employeeId,
     required String photoBase64,
-    String? kioskLocation,
     String? kioskKey,
   }) async {
     try {
@@ -145,19 +142,25 @@ class ApiService {
       final requestBody = <String, dynamic>{
         'employee_id': employeeId,
         'photo': photoBase64,
-        'kiosk_location': kioskLocation ?? 'Main Office Kiosk',
       };
 
       print('Sending attendance request to: ${ApiEndpoints.kioskAttendance}');
       print('Request body: ${requestBody.keys.join(', ')}');
 
+      // Build query parameters for kiosk key (matching web client)
+      final queryParams = <String, dynamic>{};
+      if (kioskKey != null && kioskKey.isNotEmpty) {
+        queryParams['kiosk_key'] = kioskKey;
+      }
+
       final response = await _dio.post(
         ApiEndpoints.kioskAttendance,
         data: requestBody,
+        queryParameters: queryParams,
         options: Options(
           headers: {
             if (kioskKey != null && kioskKey.isNotEmpty)
-              'x-kiosk-key': kioskKey,
+              'X-Kiosk-Key': kioskKey, // Match web client header name
           },
         ),
       );
@@ -347,7 +350,6 @@ class ApiService {
     return await recordKioskAttendance(
       employeeId: employeeId,
       photoBase64: photoBase64,
-      kioskLocation: location,
     );
   }
 }

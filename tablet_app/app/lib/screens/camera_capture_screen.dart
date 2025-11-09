@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:image/image.dart' as img;
 
 class CameraCaptureScreen extends StatefulWidget {
@@ -130,6 +131,11 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> with WidgetsB
     }
   }
 
+  void _resetCapture() {
+    setState(() {
+      capturedPath = null;
+    });
+  }
   void switchCam() {
     setState(() {
       isReady = false;
@@ -178,31 +184,50 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> with WidgetsB
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Camera View
-          Container(
-            height: 350,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: Colors.black,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-            ),
-              child: Stack(
-              children: [
-                ClipRRect(
+    final size = MediaQuery.of(context).size;
+    final isTablet = size.shortestSide >= 600;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final screenHeight = MediaQuery.of(context).size.height;
+        final availableHeight = constraints.hasBoundedHeight ? constraints.maxHeight : screenHeight * (isTablet ? 0.68 : 0.62);
+        final controlsHeight = isTablet ? 110.0 : 96.0;
+        final maxPreview = math.max(availableHeight - controlsHeight, 220.0);
+
+        final baseMin = isTablet ? 320.0 : 240.0;
+        final minPreview = math.min(baseMin, maxPreview);
+        final desiredPreview = maxPreview * 0.85;
+        final previewHeight = desiredPreview.clamp(minPreview, maxPreview);
+
+        final controlsPadding = isTablet ? 18.0 : 14.0;
+        final controlsSpacing = isTablet ? 20.0 : 14.0;
+
+        return Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Camera View
+              Container(
+                height: previewHeight,
+                width: double.infinity,
+                decoration: const BoxDecoration(
+                  color: Colors.black,
                   borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-                  child: !isReady || controller == null
-                      ? Center(
+                ),
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (!isReady || controller == null)
+                        Center(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
+                            children: const [
                               CircularProgressIndicator(color: Colors.white),
                               SizedBox(height: 16),
                               Text(
@@ -212,89 +237,162 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> with WidgetsB
                             ],
                           ),
                         )
-                      : capturedPath != null
-                          ? Image.file(
-                              File(capturedPath!),
-                              fit: BoxFit.cover,
-                              width: double.infinity,
-                              height: double.infinity,
-                            )
-                          : controller!.value.isInitialized
-                              ? Transform.rotate(
-                                  angle: -90 * (3.14159 / 180), // -90 degrees to show normal orientation
-                                  alignment: Alignment.center,
-                                  child: CameraPreview(controller!),
-                                )
-                              : Center(
-                                  child: Text(
-                                    'Camera not ready',
-                                    style: TextStyle(color: Colors.white),
-                                  ),
-                                ),
-                ),
-              ],
-            ),
-          ),
-
-          // Controls
-          Padding(
-            padding: EdgeInsets.all(20),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                // Close Button
-                IconButton(
-                  onPressed: widget.onCancel,
-                  icon: Icon(Icons.close, size: 30),
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.grey.shade200,
-                    padding: EdgeInsets.all(12),
+                      else
+                        Center(
+                          child: AspectRatio(
+                            aspectRatio: capturedPath != null
+                                ? 3 / 4
+                                : controller != null && controller!.value.isInitialized
+                                    ? 1 / controller!.value.aspectRatio
+                                    : 3 / 4,
+                            child: capturedPath != null
+                                ? Image.file(
+                                    File(capturedPath!),
+                                    fit: BoxFit.cover,
+                                  )
+                                : controller != null && controller!.value.isInitialized
+                                    ? Transform.rotate(
+                                        angle: -90 * (math.pi / 180),
+                                        alignment: Alignment.center,
+                                        child: CameraPreview(controller!),
+                                      )
+                                    : const Center(
+                                        child: Text(
+                                          'Camera not ready',
+                                          style: TextStyle(color: Colors.white),
+                                        ),
+                                      ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-
-                // Capture Button
-                GestureDetector(
-                  onTap: isReady && capturedPath == null && !isCapturing ? capture : null,
-                  child: Container(
-                    width: 70,
-                    height: 70,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isCapturing ? Colors.grey : Colors.blue,
-                      border: Border.all(color: Colors.white, width: 4),
-                    ),
-                    child: isCapturing
-                        ? SizedBox(
-                            width: 30,
-                            height: 30,
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 3,
+              ),
+              // Controls
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  controlsPadding,
+                  controlsPadding,
+                  controlsPadding,
+                  controlsPadding + (isTablet ? 4 : 2),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        _buildControlButton(
+                          icon: Icons.close,
+                          label: 'Cancel',
+                          onTap: widget.onCancel,
+                          isTablet: isTablet,
+                        ),
+                        GestureDetector(
+                          onTap: isReady && capturedPath == null && !isCapturing ? capture : null,
+                          child: Container(
+                            width: isTablet ? 86 : 74,
+                            height: isTablet ? 86 : 74,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: isCapturing ? Colors.grey : Colors.blue,
+                              border: Border.all(color: Colors.white, width: 4),
                             ),
+                            child: isCapturing
+                                ? const SizedBox(
+                                    width: 30,
+                                    height: 30,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 3,
+                                    ),
+                                  )
+                                : Icon(
+                                    capturedPath != null ? Icons.check : Icons.camera_alt,
+                                    color: Colors.white,
+                                    size: isTablet ? 38 : 34,
+                                  ),
+                          ),
+                        ),
+                        if (cameras.length > 1)
+                          _buildControlButton(
+                            icon: Icons.flip_camera_ios,
+                            label: 'Flip',
+                            onTap: isReady && capturedPath == null ? switchCam : null,
+                            isTablet: isTablet,
                           )
-                        : capturedPath != null
-                            ? Icon(Icons.check, color: Colors.white, size: 35)
-                            : Icon(Icons.camera_alt, color: Colors.white, size: 35),
-                  ),
-                ),
-
-                // Switch Button
-                if (cameras.length > 1)
-                  IconButton(
-                    onPressed: isReady && capturedPath == null ? switchCam : null,
-                    icon: Icon(Icons.flip_camera_ios, size: 30),
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.grey.shade200,
-                      padding: EdgeInsets.all(12),
+                        else
+                          SizedBox(width: isTablet ? 56 : 48),
+                      ],
                     ),
-                  )
-                else
-                  SizedBox(width: 48),
-              ],
+                    if (capturedPath != null) ...[
+                      SizedBox(height: controlsSpacing),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          _buildControlButton(
+                            icon: Icons.refresh,
+                            label: 'Retake',
+                            onTap: capturedPath != null ? _resetCapture : null,
+                            isTablet: isTablet,
+                          ),
+                          _buildControlButton(
+                            icon: Icons.bolt,
+                            label: 'Flash',
+                            onTap: null, // Placeholder for future flash toggle
+                            isTablet: isTablet,
+                            disabled: true,
+                          ),
+                          SizedBox(width: isTablet ? 56 : 48),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildControlButton({
+    required IconData icon,
+    required String label,
+    required bool isTablet,
+    VoidCallback? onTap,
+    bool disabled = false,
+  }) {
+    final isEnabled = onTap != null && !disabled;
+
+    return Column(
+      children: [
+        InkWell(
+          onTap: isEnabled ? onTap : null,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: EdgeInsets.all(isTablet ? 12 : 10),
+            decoration: BoxDecoration(
+              color: isEnabled ? Colors.grey.shade200 : Colors.grey.shade100,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              icon,
+              size: isTablet ? 28 : 24,
+              color: isEnabled ? Colors.black87 : Colors.grey,
             ),
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: isTablet ? 12 : 10,
+            color: isEnabled ? Colors.black87 : Colors.grey,
+          ),
+        ),
+      ],
     );
   }
 }
