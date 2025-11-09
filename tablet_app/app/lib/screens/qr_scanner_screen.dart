@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../widgets/error_dialog.dart';
@@ -147,146 +148,163 @@ class _QRScannerScreenState extends State<QRScannerScreen> with WidgetsBindingOb
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
     final isTablet = size.shortestSide >= 600;
-    final scannerHeight = isTablet ? 400.0 : 300.0;
-    final overlaySize = isTablet ? 300.0 : 250.0;
+    final isCompactHeight = size.height < 720;
+
+    double computedHeight = size.height * (isTablet ? 0.6 : (isCompactHeight ? 0.5 : 0.56));
+    if (!computedHeight.isFinite || computedHeight <= 0) {
+      computedHeight = isTablet ? 360.0 : 240.0;
+    }
+
+    final minScannerHeight = isTablet ? 340.0 : 220.0;
+    final maxScannerHeight = isTablet ? size.height * 0.78 : size.height * 0.66;
+    final scannerHeight = computedHeight.clamp(minScannerHeight, maxScannerHeight);
+    final scannerSize = math.min(scannerHeight, size.width - (isTablet ? 48 : 32));
+    final borderRadiusValue = isTablet ? 18.0 : 16.0;
+    final overlayPadding = isTablet ? 14.0 : 10.0;
+    final innerBorderRadiusValue = math.max(borderRadiusValue - overlayPadding, 8.0);
+    final outerBorderRadius = BorderRadius.circular(borderRadiusValue);
+    final innerBorderRadius = BorderRadius.circular(innerBorderRadiusValue);
     
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(12),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            height: scannerHeight,
-            child: Stack(
-              children: [
-                // Show scanner or loading/error state
-                if (_hasError)
-                  // Error state
-                  Container(
-                    color: Colors.red.shade50,
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.camera_alt_outlined,
-                            size: 64,
-                            color: Colors.red.shade400,
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Camera Error',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.red.shade700,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Unable to access camera',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Colors.red.shade600,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          ElevatedButton(
-                            onPressed: _initializeCamera,
-                            child: const Text('Retry'),
-                          ),
-                        ],
-                      ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: scannerSize,
+              width: scannerSize,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned.fill(
+                    child: ClipRRect(
+                      borderRadius: outerBorderRadius,
+                      child: _hasError
+                          ? Container(
+                              color: Colors.red.shade50,
+                              child: Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.camera_alt_outlined,
+                                      size: 64,
+                                      color: Colors.red.shade400,
+                                    ),
+                                    const SizedBox(height: 16),
+                                    Text(
+                                      'Camera Error',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.red.shade700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'Unable to access camera',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: Colors.red.shade600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    ElevatedButton(
+                                      onPressed: _initializeCamera,
+                                      child: const Text('Retry'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )
+                          : !_isInitialized || controller == null
+                              ? Container(
+                                  color: Colors.grey.shade100,
+                                  child: const Center(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        CircularProgressIndicator(),
+                                        SizedBox(height: 16),
+                                        Text(
+                                          'Initializing Camera...',
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            color: Colors.grey,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                              : Transform.rotate(
+                                  angle: -90 * (math.pi / 180),
+                                  alignment: Alignment.center,
+                                  child: FittedBox(
+                                    fit: BoxFit.cover,
+                                    child: SizedBox(
+                                      width: scannerSize,
+                                      height: scannerSize,
+                                      child: MobileScanner(
+                                        controller: controller!,
+                                        onDetect: _onDetect,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                     ),
-                  )
-                else if (!_isInitialized || controller == null)
-                  // Loading state
-                  Container(
-                    color: Colors.grey.shade100,
-                    child: const Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CircularProgressIndicator(),
-                          SizedBox(height: 16),
-                          Text(
-                            'Initializing Camera...',
-                            style: TextStyle(
-                              fontSize: 16,
-                              color: Colors.grey,
-                            ),
+                  ),
+                  Positioned.fill(
+                    child: Align(
+                      alignment: Alignment.center,
+                      child: Container(
+                        margin: EdgeInsets.all(overlayPadding),
+                        decoration: BoxDecoration(
+                          borderRadius: innerBorderRadius,
+                          border: Border.all(
+                            color: Colors.white.withOpacity(0.9),
+                            width: 2,
                           ),
-                        ],
-                      ),
-                    ),
-                  )
-                 else
-                   // Scanner ready - rotate to keep upright in landscape mode
-                   Transform.rotate(
-                     angle: -90 * (3.14159 / 180), // -90 degrees to keep upright in landscape
-                     alignment: Alignment.center,
-                     child: MobileScanner(
-                       controller: controller!,
-                       onDetect: _onDetect,
-                     ),
-                   ),
-                // Custom overlay - only show when scanner is ready
-                if (_isInitialized && !_hasError && controller != null)
-                  Center(
-                    child: Container(
-                      width: overlaySize,
-                      height: overlaySize,
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: Theme.of(context).colorScheme.primary,
-                          width: 3,
                         ),
-                        borderRadius: BorderRadius.circular(12),
                       ),
                     ),
                   ),
-              ],
+                ],
+              ),
             ),
-          ),
           Padding(
-            padding: EdgeInsets.all(isTablet ? 16 : 12),
+            padding: EdgeInsets.all(isTablet ? 16 : (isCompactHeight ? 10 : 12)),
             child: Column(
               children: [
                 Text(
                   'Position your employee ID card QR code',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: isTablet ? 14 : 12,
+                    fontSize: isTablet ? 14 : (isCompactHeight ? 11.5 : 12),
                     color: Colors.grey,
                   ),
                 ),
-                SizedBox(height: isTablet ? 16 : 12),
+                SizedBox(height: isTablet ? 16 : (isCompactHeight ? 10 : 12)),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton.outlined(
+                    IconButton(
                       onPressed: widget.onCancel,
                       icon: const Icon(Icons.close),
-                      iconSize: 28,
+                      iconSize: isTablet ? 24 : 20,
                       tooltip: 'Cancel',
                     ),
-                    IconButton.outlined(
+                    SizedBox(width: isTablet ? 12 : 8),
+                    IconButton(
                       onPressed: _isInitialized && !_hasError ? _switchCamera : null,
                       icon: const Icon(Icons.cameraswitch),
-                      iconSize: 28,
+                      iconSize: isTablet ? 24 : 20,
                       tooltip: _currentFacing == CameraFacing.back ? 'Front Camera' : 'Back Camera',
-                    ),
-                    IconButton.outlined(
-                      onPressed: _isInitialized && !_hasError && controller != null 
-                          ? () => controller!.toggleTorch() 
-                          : null,
-                      icon: const Icon(Icons.flashlight_on),
-                      iconSize: 28,
-                      tooltip: 'Toggle Flash',
                     ),
                   ],
                 ),

@@ -9,6 +9,8 @@ class AppColors {
   // Background Colors
   static const Color backgroundPrimary = Color(0xFFFAF9EE);
   static const Color backgroundSecondary = Color(0xFFEEEEEE);
+  static const Color backgroundAccent = Color(0xFFF5F2E4);
+  static const Color backgroundAccentAlt = Color(0xFFECE7D6);
   
   // Button Colors
   static const Color buttonPrimary = Color(0xFF181C14);
