@@ -63,6 +63,9 @@ dependencies:
   # Shared preferences for storing configuration
   shared_preferences: ^2.2.2
 
+  # Detect exact native device orientation (landscapeLeft vs landscapeRight)
+  native_device_orientation: ^1.1.4
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
