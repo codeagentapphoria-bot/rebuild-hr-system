@@ -588,29 +588,127 @@ class _KioskAttendanceScreenState extends State<KioskAttendanceScreen> {
       backgroundColor: AppColors.backgroundPrimary,
       body: Stack(
         children: [
+          // Professional kiosk attendance background design
+          Positioned.fill(
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    AppColors.backgroundPrimary,
+                    AppColors.backgroundAccent,
+                    AppColors.backgroundAccentAlt,
+                  ],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+              ),
+              child: Stack(
+                children: [
+                  // Professional pattern overlay
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _KioskBackgroundPainter(isTablet: isTablet),
+                    ),
+                  ),
+                  // Modern minimal background with soft geometric shapes
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _SoftGeometricPainter(isTablet: isTablet),
+                    ),
+                  ),
+                  // Soft geometric shapes - subtle depth
+                  Positioned(
+                    top: isTablet ? 60 : 45,
+                    left: isTablet ? 50 : 40,
+                    child: Container(
+                      width: isTablet ? 200 : 150,
+                      height: isTablet ? 200 : 150,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.buttonPrimary.withOpacity(0.06),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: isTablet ? 80 : 60,
+                    right: isTablet ? 60 : 45,
+                    child: Container(
+                      width: isTablet ? 180 : 135,
+                      height: isTablet ? 180 : 135,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.morningBlue.withOpacity(0.06),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: isTablet ? 220 : 170,
+                    right: isTablet ? 80 : 60,
+                    child: Container(
+                      width: isTablet ? 120 : 90,
+                      height: isTablet ? 120 : 90,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(isTablet ? 24 : 18),
+                        color: AppColors.buttonPrimary.withOpacity(0.05),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: isTablet ? 150 : 120,
+                    left: isTablet ? 70 : 55,
+                    child: Container(
+                      width: isTablet ? 140 : 105,
+                      height: isTablet ? 140 : 105,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(isTablet ? 28 : 21),
+                        color: AppColors.morningBlue.withOpacity(0.05),
+                      ),
+                    ),
+                  ),
+                  // Additional soft accents
+                  Positioned(
+                    top: isTablet ? 120 : 90,
+                    left: isTablet ? 220 : 165,
+                    child: Container(
+                      width: isTablet ? 80 : 60,
+                      height: isTablet ? 80 : 60,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.buttonPrimary.withOpacity(0.04),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: isTablet ? 200 : 150,
+                    right: isTablet ? 200 : 150,
+                    child: Container(
+                      width: isTablet ? 90 : 68,
+                      height: isTablet ? 90 : 68,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(isTablet ? 18 : 14),
+                        color: AppColors.morningBlue.withOpacity(0.04),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          // Main content
           Positioned.fill(
             child: SafeArea(
               child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      AppColors.backgroundPrimary,
-                      AppColors.backgroundAccent,
-                      AppColors.backgroundAccentAlt,
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                ),
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.all(isTablet ? 16 : 12),
+                color: Colors.transparent, // Transparent to show background
+                child: Padding(
+                  padding: EdgeInsets.all(isTablet ? 12 : 10),
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       _buildHeader(context, isTablet, isCompactHeight),
-                      SizedBox(height: isTablet ? 24 : 16),
-                      if (_showSuccess) _buildSuccessMessage(),
-                      _buildMainContent(context, isTablet, isCompactHeight),
-                      const SizedBox(height: 120),
+                      SizedBox(height: isTablet ? 12 : 8),
+                      Expanded(
+                        child: _buildMainContent(context, isTablet, isCompactHeight),
+                      ),
                     ],
                   ),
                 ),
@@ -638,34 +736,34 @@ class _KioskAttendanceScreenState extends State<KioskAttendanceScreen> {
   }
 
   Widget _buildHeader(BuildContext context, bool isTablet, bool isCompactHeight) {
-    final statusIconSize = isTablet ? 16.0 : (isCompactHeight ? 13.0 : 14.0);
-    final statusFontSize = isTablet ? 14.0 : (isCompactHeight ? 11.5 : 12.0);
-    final topSpacing = isTablet ? 20.0 : (isCompactHeight ? 10.0 : 16.0);
-    final bottomSpacing = isTablet ? 12.0 : (isCompactHeight ? 8.0 : 12.0);
+    final statusIconSize = isTablet ? 14.0 : (isCompactHeight ? 12.0 : 13.0);
+    final statusFontSize = isTablet ? 12.0 : (isCompactHeight ? 10.5 : 11.0);
+    final bottomSpacing = isTablet ? 6.0 : (isCompactHeight ? 4.0 : 5.0);
     
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        _buildBrandBanner(context, isTablet, isCompactHeight),
-        SizedBox(height: topSpacing),
         Text(
           '${_getGreeting()}!  •  ${DateFormat('MMMM dd, yyyy').format(_currentTime)}  •  ${DateFormat('hh:mm:ss a').format(_currentTime)}',
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: AppColors.textSecondary,
+                fontSize: isTablet ? 13.0 : (isCompactHeight ? 11.0 : 12.0),
               ),
           textAlign: TextAlign.center,
-          maxLines: 2,
+          maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
         SizedBox(height: bottomSpacing),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               _getTimeStatusIcon(),
               size: statusIconSize,
               color: _getTimeStatusColor(),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             Text(
               _getTimeStatus(),
               style: TextStyle(
@@ -692,127 +790,142 @@ class _KioskAttendanceScreenState extends State<KioskAttendanceScreen> {
 
 
   Widget _buildMainContent(BuildContext context, bool isTablet, bool isCompactHeight) {
-    final panelRadius = isTablet ? 28.0 : 22.0;
     final screenWidth = MediaQuery.of(context).size.width;
-    final maxWidth = isTablet
-        ? math.min(screenWidth * 0.68, 820.0)
-        : math.min(screenWidth * 0.92, 460.0);
-    final horizontalPadding = isTablet ? 32.0 : (isCompactHeight ? 12.0 : 16.0);
+    final panelRadius = isTablet ? 24.0 : 20.0;
+    final horizontalPadding = isTablet ? 20.0 : (isCompactHeight ? 12.0 : 14.0);
+    final verticalPadding = isTablet ? 20.0 : (isCompactHeight ? 14.0 : 16.0);
+    
+    // Make panel narrower to show side decorations - max 70% width, center it
+    final maxPanelWidth = isTablet 
+        ? math.min(screenWidth * 0.70, 900.0)
+        : math.min(screenWidth * 0.80, 600.0);
 
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          if (!isCompactHeight || isTablet)
-            Positioned(
-              top: isTablet ? -40 : -32,
-              left: isTablet ? -60 : -28,
-              child: _DecorativeBlob(
-                size: isTablet ? 180 : 120,
-                colors: [
-                  AppColors.buttonPrimary.withOpacity(0.12),
-                  AppColors.buttonPrimary.withOpacity(0.05),
-                ],
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxPanelWidth),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(panelRadius),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: horizontalPadding,
+                vertical: verticalPadding,
               ),
-            ),
-          if (!isCompactHeight || isTablet)
-            Positioned(
-              bottom: isTablet ? -50 : -32,
-              right: isTablet ? -70 : -28,
-              child: _DecorativeBlob(
-                size: isTablet ? 220 : 130,
-                colors: [
-                  AppColors.morningBlue.withOpacity(0.12),
-                  AppColors.morningBlue.withOpacity(0.04),
-                ],
-              ),
-            ),
-          Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: maxWidth),
-              child: ClipRRect(
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.78),
                 borderRadius: BorderRadius.circular(panelRadius),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isTablet ? 32 : (isCompactHeight ? 18 : 20),
-                      vertical: isTablet ? 32 : (isCompactHeight ? 18 : 22),
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.78),
-                      borderRadius: BorderRadius.circular(panelRadius),
-                      border: Border.all(
-                        color: Colors.white.withOpacity(0.45),
-                        width: 1.2,
+                border: Border.all(
+                  color: Colors.white.withOpacity(0.45),
+                  width: 1.2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.08),
+                    blurRadius: 30,
+                    offset: const Offset(0, 18),
+                  ),
+                ],
+              ),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  // Decorative elements inside panel
+                  Positioned(
+                    top: -20,
+                    left: -20,
+                    child: Container(
+                      width: isTablet ? 120 : 80,
+                      height: isTablet ? 120 : 80,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            AppColors.morningBlue.withOpacity(0.08),
+                            Colors.transparent,
+                          ],
+                        ),
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.08),
-                          blurRadius: 30,
-                          offset: const Offset(0, 18),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: -15,
+                    right: -15,
+                    child: Container(
+                      width: isTablet ? 100 : 70,
+                      height: isTablet ? 100 : 70,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            AppColors.buttonPrimary.withOpacity(0.08),
+                            Colors.transparent,
+                          ],
                         ),
+                      ),
+                    ),
+                  ),
+                  // Main content
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+              Align(
+                alignment: Alignment.center,
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isTablet ? 16 : (isCompactHeight ? 12 : 14),
+                    vertical: isTablet ? 8 : (isCompactHeight ? 6 : 7),
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        AppColors.buttonPrimary,
+                        AppColors.buttonPrimary.withOpacity(0.85),
                       ],
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Align(
-                          alignment: Alignment.center,
-                          child: Container(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: isTablet ? 18 : (isCompactHeight ? 12 : 14),
-                              vertical: isTablet ? 10 : (isCompactHeight ? 6 : 8),
-                            ),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  AppColors.buttonPrimary,
-                                  AppColors.buttonPrimary.withOpacity(0.85),
-                                ],
-                              ),
-                              borderRadius: BorderRadius.circular(999),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.buttonPrimary.withOpacity(0.28),
-                                  blurRadius: 18,
-                                  offset: const Offset(0, 8),
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  _getStepIcon(_currentStep),
-                                  color: Colors.white,
-                                  size: isTablet ? 18 : 16,
-                                ),
-                                SizedBox(width: isTablet ? 8 : 6),
-                                Text(
-                                  _getStepLabel(_currentStep),
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: isTablet ? 13 : 12,
-                                    letterSpacing: 0.4,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                    borderRadius: BorderRadius.circular(999),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.buttonPrimary.withOpacity(0.28),
+                        blurRadius: 18,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _getStepIcon(_currentStep),
+                        color: Colors.white,
+                        size: isTablet ? 18 : 16,
+                      ),
+                      SizedBox(width: isTablet ? 8 : 6),
+                      Text(
+                        _getStepLabel(_currentStep),
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          fontSize: isTablet ? 13 : 12,
+                          letterSpacing: 0.4,
                         ),
-                        SizedBox(height: isTablet ? 28 : (isCompactHeight ? 16 : 20)),
-                        _buildCurrentStep(),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
+              SizedBox(height: isTablet ? 16 : (isCompactHeight ? 10 : 12)),
+                      Expanded(
+                        child: _buildCurrentStep(),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -833,24 +946,9 @@ class _KioskAttendanceScreenState extends State<KioskAttendanceScreen> {
   }
 
   Widget _buildScanStep() {
-    final size = MediaQuery.of(context).size;
-    final bool isTablet = size.shortestSide >= 600;
-    final bool isCompactHeight = size.height < 720;
-    final double spacing = isTablet ? 24 : (isCompactHeight ? 16 : 20);
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          'Scan Your ID Card',
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
-        SizedBox(height: spacing),
-        QRScannerScreen(
-          onQRScanned: _handleQRScanned,
-          onCancel: _resetKiosk,
-        ),
-      ],
+    return QRScannerScreen(
+      onQRScanned: _handleQRScanned,
+      onCancel: _resetKiosk,
     );
   }
 
@@ -1014,72 +1112,67 @@ class _KioskAttendanceScreenState extends State<KioskAttendanceScreen> {
   Widget _buildCaptureStep() {
     final size = MediaQuery.of(context).size;
     final isTablet = size.shortestSide >= 600;
-    final responsiveHeight = isTablet
-        ? (size.height * 0.58).clamp(420.0, 560.0)
-        : (size.height * 0.52).clamp(360.0, 480.0);
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          'Capture Your Photo',
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
-        const SizedBox(height: 16),
-        if (_currentEmployee != null) ...[
-          Container(
-            padding: EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.blue.shade50,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.blue.shade200),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.person, color: Colors.blue.shade600),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _currentEmployee!.fullName,
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                      Text(
-                        'ID: ${_currentEmployee!.employeeId}',
-                        style: TextStyle(
-                          color: Colors.grey.shade600,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ],
-                  ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_currentEmployee != null) ...[
+              Container(
+                padding: EdgeInsets.all(isTablet ? 10 : 8),
+                decoration: BoxDecoration(
+                  color: Colors.blue.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.blue.shade200),
                 ),
-              ],
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.person, color: Colors.blue.shade600, size: isTablet ? 18 : 16),
+                    SizedBox(width: 6),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _currentEmployee!.fullName,
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: isTablet ? 13 : 12,
+                          ),
+                        ),
+                        Text(
+                          'ID: ${_currentEmployee!.employeeId}',
+                          style: TextStyle(
+                            color: Colors.grey.shade600,
+                            fontSize: isTablet ? 11 : 10,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: isTablet ? 10 : 8),
+            ],
+            Expanded(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: constraints.hasBoundedHeight && constraints.maxHeight.isFinite
+                      ? constraints.maxHeight
+                      : double.infinity,
+                  minHeight: 0,
+                ),
+                child: CameraCaptureScreen(
+                  onPhotoCaptured: _handlePhotoCaptured,
+                  onCancel: _resetKiosk,
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-        ],
-        Text(
-          'Position your face in the camera frame and tap capture',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: Colors.grey.shade600,
-          ),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 24),
-        SizedBox(
-          height: responsiveHeight,
-          child: CameraCaptureScreen(
-            onPhotoCaptured: _handlePhotoCaptured,
-            onCancel: _resetKiosk,
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 
@@ -1624,5 +1717,98 @@ class _DecorativeBlob extends StatelessWidget {
       ),
     );
   }
+}
+
+class _KioskBackgroundPainter extends CustomPainter {
+  final bool isTablet;
+
+  _KioskBackgroundPainter({required this.isTablet});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Minimal kiosk-appropriate pattern - very subtle
+    // No distracting patterns, just clean background
+    // All visual elements are handled by _KioskMinimalPainter
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _SoftGeometricPainter extends CustomPainter {
+  final bool isTablet;
+
+  _SoftGeometricPainter({required this.isTablet});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Gentle abstract patterns - soft and minimal
+    
+    // Soft dot pattern - subtle texture
+    final dotPaint = Paint()
+      ..color = AppColors.buttonPrimary.withOpacity(0.03)
+      ..style = PaintingStyle.fill;
+
+    final dotSpacing = isTablet ? 120.0 : 90.0;
+    final dotSize = isTablet ? 2.0 : 1.5;
+    
+    // Gentle dots scattered across background
+    for (double x = dotSpacing; x < size.width; x += dotSpacing) {
+      for (double y = dotSpacing; y < size.height; y += dotSpacing) {
+        // Skip some dots for organic feel
+        if ((x + y) % (dotSpacing * 2) == 0) {
+          canvas.drawCircle(Offset(x, y), dotSize, dotPaint);
+        }
+      }
+    }
+
+    // Soft horizontal lines - gentle dividers
+    final linePaint = Paint()
+      ..color = AppColors.buttonPrimary.withOpacity(0.02)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.5;
+
+    final lineSpacing = isTablet ? 180.0 : 140.0;
+    
+    // Subtle horizontal guide lines
+    for (double y = lineSpacing; y < size.height; y += lineSpacing) {
+      canvas.drawLine(
+        Offset(size.width * 0.1, y),
+        Offset(size.width * 0.9, y),
+        linePaint,
+      );
+    }
+
+    // Soft vertical accents - minimal structure
+    final verticalPaint = Paint()
+      ..color = AppColors.buttonPrimary.withOpacity(0.02)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.5;
+
+    for (double x = lineSpacing; x < size.width; x += lineSpacing) {
+      canvas.drawLine(
+        Offset(x, size.height * 0.15),
+        Offset(x, size.height * 0.85),
+        verticalPaint,
+      );
+    }
+
+    // Gentle corner accents - soft and minimal
+    final cornerPaint = Paint()
+      ..color = AppColors.buttonPrimary.withOpacity(0.04)
+      ..style = PaintingStyle.fill;
+
+    final cornerSize = isTablet ? 2.5 : 2.0;
+    final cornerOffset = isTablet ? 30.0 : 25.0;
+
+    // Soft corner dots
+    canvas.drawCircle(Offset(cornerOffset, cornerOffset), cornerSize, cornerPaint);
+    canvas.drawCircle(Offset(size.width - cornerOffset, cornerOffset), cornerSize, cornerPaint);
+    canvas.drawCircle(Offset(cornerOffset, size.height - cornerOffset), cornerSize, cornerPaint);
+    canvas.drawCircle(Offset(size.width - cornerOffset, size.height - cornerOffset), cornerSize, cornerPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 

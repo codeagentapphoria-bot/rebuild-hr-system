@@ -216,34 +216,48 @@ class _QRScannerScreenState extends State<QRScannerScreen> with WidgetsBindingOb
     final size = MediaQuery.of(context).size;
     final isTablet = size.shortestSide >= 600;
     final isCompactHeight = size.height < 720;
-    double computedHeight = size.height * (isTablet ? 0.6 : (isCompactHeight ? 0.5 : 0.56));
-    if (!computedHeight.isFinite || computedHeight <= 0) {
-      computedHeight = isTablet ? 360.0 : 240.0;
-    }
-
-    final minScannerHeight = isTablet ? 340.0 : 220.0;
-    final maxScannerHeight = isTablet ? size.height * 0.78 : size.height * 0.66;
-    final scannerHeight = computedHeight.clamp(minScannerHeight, maxScannerHeight);
-    final scannerSize = math.min(scannerHeight, size.width - (isTablet ? 48 : 32));
-    final borderRadiusValue = isTablet ? 18.0 : 16.0;
-    final overlayPadding = isTablet ? 14.0 : 10.0;
-    final innerBorderRadiusValue = math.max(borderRadiusValue - overlayPadding, 8.0);
-    final outerBorderRadius = BorderRadius.circular(borderRadiusValue);
-    final innerBorderRadius = BorderRadius.circular(innerBorderRadiusValue);
     
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      clipBehavior: Clip.antiAlias,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              height: scannerSize,
-              width: scannerSize,
-              child: Stack(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Calculate available height from constraints
+        final availableHeight = constraints.hasBoundedHeight && constraints.maxHeight.isFinite
+            ? constraints.maxHeight
+            : size.height * (isTablet ? 0.6 : (isCompactHeight ? 0.5 : 0.56));
+        
+        // Calculate controls height (text + buttons + padding)
+        final controlsPadding = isTablet ? 16.0 : (isCompactHeight ? 10.0 : 12.0);
+        final textHeight = isTablet ? 20.0 : (isCompactHeight ? 18.0 : 19.0);
+        final spacing = isTablet ? 16.0 : (isCompactHeight ? 10.0 : 12.0);
+        final buttonHeight = isTablet ? 48.0 : 40.0;
+        final controlsHeight = (controlsPadding * 2) + textHeight + spacing + buttonHeight;
+        
+        // Calculate scanner size to fit within available space
+        final maxScannerSize = availableHeight - controlsHeight - 10; // -10 for safety margin
+        final preferredMinSize = isTablet ? 300.0 : 200.0;
+        // Ensure min doesn't exceed max - handle smaller screens gracefully
+        final minScannerSize = math.min(preferredMinSize, maxScannerSize);
+        final scannerSize = maxScannerSize.clamp(minScannerSize, maxScannerSize);
+        final finalScannerSize = math.min(scannerSize, size.width - (isTablet ? 48 : 32));
+        
+        final borderRadiusValue = isTablet ? 18.0 : 16.0;
+        final overlayPadding = isTablet ? 14.0 : 10.0;
+        final innerBorderRadiusValue = math.max(borderRadiusValue - overlayPadding, 8.0);
+        final outerBorderRadius = BorderRadius.circular(borderRadiusValue);
+        final innerBorderRadius = BorderRadius.circular(innerBorderRadiusValue);
+        
+        return Container(
+          decoration: BoxDecoration(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: finalScannerSize,
+                width: finalScannerSize,
+                child: Stack(
                 clipBehavior: Clip.none,
                 children: [
                   Positioned.fill(
@@ -357,44 +371,47 @@ class _QRScannerScreenState extends State<QRScannerScreen> with WidgetsBindingOb
                   ),
                 ],
               ),
-            ),
-          Padding(
-            padding: EdgeInsets.all(isTablet ? 16 : (isCompactHeight ? 10 : 12)),
-            child: Column(
-              children: [
-                Text(
-                  'Position your employee ID card QR code',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: isTablet ? 14 : (isCompactHeight ? 11.5 : 12),
-                    color: Colors.grey,
-                  ),
-                ),
-                SizedBox(height: isTablet ? 16 : (isCompactHeight ? 10 : 12)),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+              ),
+              Padding(
+                padding: EdgeInsets.all(controlsPadding),
+                child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                      onPressed: widget.onCancel,
-                      icon: const Icon(Icons.close),
-                      iconSize: isTablet ? 24 : 20,
-                      tooltip: 'Cancel',
+                    Text(
+                      'Position your employee ID card QR code',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: isTablet ? 13 : (isCompactHeight ? 11 : 11.5),
+                        color: Colors.grey,
+                      ),
                     ),
-                    SizedBox(width: isTablet ? 12 : 8),
-                    IconButton(
-                      onPressed: _isInitialized && !_hasError ? _switchCamera : null,
-                      icon: const Icon(Icons.cameraswitch),
-                      iconSize: isTablet ? 24 : 20,
-                      tooltip: _currentFacing == CameraFacing.back ? 'Front Camera' : 'Back Camera',
+                    SizedBox(height: spacing),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          onPressed: widget.onCancel,
+                          icon: const Icon(Icons.close),
+                          iconSize: isTablet ? 22 : 18,
+                          tooltip: 'Cancel',
+                        ),
+                        SizedBox(width: isTablet ? 10 : 6),
+                        IconButton(
+                          onPressed: _isInitialized && !_hasError ? _switchCamera : null,
+                          icon: const Icon(Icons.cameraswitch),
+                          iconSize: isTablet ? 22 : 18,
+                          tooltip: _currentFacing == CameraFacing.back ? 'Front Camera' : 'Back Camera',
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
