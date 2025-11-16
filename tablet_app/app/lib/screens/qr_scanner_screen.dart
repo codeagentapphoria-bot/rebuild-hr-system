@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:native_device_orientation/native_device_orientation.dart';
 import '../widgets/error_dialog.dart';
 
 class QRScannerScreen extends StatefulWidget {
@@ -23,28 +25,78 @@ class _QRScannerScreenState extends State<QRScannerScreen> with WidgetsBindingOb
   bool _isScanned = false;
   bool _isInitialized = false;
   bool _hasError = false;
-  CameraFacing _currentFacing = CameraFacing.back;
+  CameraFacing _currentFacing = CameraFacing.front; // Default to front camera
+  
+  // Track stable orientation to prevent flickering
+  NativeDeviceOrientation? _stableOrientation;
+  double _currentRotation = 0;
+  Timer? _orientationDebounceTimer;
+  NativeDeviceOrientation? _pendingOrientation;
+  EdgeInsets? _pendingPadding;
   
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Initialize with default rotation for landscapeLeft
+    _currentRotation = -90 * (math.pi / 180);
     _initializeCamera();
+  }
+  
+  // Update orientation with debouncing to prevent flickering
+  void _updateOrientation(NativeDeviceOrientation orientation, EdgeInsets padding) {
+    // Store pending values
+    _pendingOrientation = orientation;
+    _pendingPadding = padding;
+    
+    // Cancel any existing timer
+    _orientationDebounceTimer?.cancel();
+    
+    // Wait 150ms before updating to ensure orientation is stable
+    _orientationDebounceTimer = Timer(const Duration(milliseconds: 150), () {
+      if (!mounted || _pendingOrientation == null || _pendingPadding == null) return;
+      
+      final orientation = _pendingOrientation!;
+      final padding = _pendingPadding!;
+      
+      // Determine which landscape side we're on
+      final isLandscapeLeft = orientation == NativeDeviceOrientation.landscapeLeft ||
+          (orientation != NativeDeviceOrientation.landscapeRight && padding.right > padding.left && padding.right > 0);
+      final isLandscapeRight = orientation == NativeDeviceOrientation.landscapeRight ||
+          (orientation != NativeDeviceOrientation.landscapeLeft && padding.left > padding.right && padding.left > 0);
+      
+      // Calculate target rotation
+      double targetRotation = _currentRotation;
+      if (isLandscapeLeft) {
+        targetRotation = -90 * (math.pi / 180);
+      } else if (isLandscapeRight) {
+        targetRotation = 90 * (math.pi / 180);
+      }
+      
+      // Only update if rotation actually changed
+      final rotationChanged = (targetRotation - _currentRotation).abs() > 0.01;
+      
+      if (rotationChanged && mounted) {
+        setState(() {
+          _stableOrientation = orientation;
+          _currentRotation = targetRotation;
+        });
+      }
+    });
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Rebuild when orientation changes to ensure scanner updates
-    if (controller != null) {
-      setState(() {});
-    }
+    // Orientation changes are handled by NativeDeviceOrientationReader
+    // No need to force rebuild here to avoid freezes
   }
 
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _orientationDebounceTimer?.cancel();
     controller?.dispose();
     super.dispose();
   }
@@ -55,11 +107,15 @@ class _QRScannerScreenState extends State<QRScannerScreen> with WidgetsBindingOb
     
     switch (state) {
       case AppLifecycleState.resumed:
-        controller!.start();
+        // Try to start camera if not already running
+        controller!.start().catchError((e) {
+          print('Error starting camera on resume: $e');
+        });
         break;
       case AppLifecycleState.inactive:
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
+        // Stop camera when app goes to background
         controller!.stop();
         break;
       case AppLifecycleState.hidden:
@@ -72,22 +128,33 @@ class _QRScannerScreenState extends State<QRScannerScreen> with WidgetsBindingOb
     try {
       setState(() {
         _hasError = false;
+        _isInitialized = false;
       });
+
+      // Dispose old controller if exists
+      await controller?.dispose();
 
       controller = MobileScannerController(
         detectionSpeed: DetectionSpeed.noDuplicates,
         facing: _currentFacing,
         torchEnabled: false,
+        autoStart: false, // Start manually to ensure it's ready
+        formats: const [BarcodeFormat.qrCode],
       );
 
+      // Start the camera manually
       await controller!.start();
-      
+
+      // Wait a bit for camera to be ready
       if (mounted) {
+        await Future.delayed(const Duration(milliseconds: 200));
+        
         setState(() {
           _isInitialized = true;
         });
       }
     } catch (e) {
+      print('Camera initialization error: $e');
       if (mounted) {
         setState(() {
           _hasError = true;
@@ -98,7 +165,7 @@ class _QRScannerScreenState extends State<QRScannerScreen> with WidgetsBindingOb
         ErrorDialog.show(
           context: context,
           title: 'QR Scanner Error',
-          message: 'Failed to initialize QR scanner. Please try again.',
+          message: 'Failed to initialize QR scanner: ${e.toString()}',
           errorCode: 'QR_SCANNER_INIT_ERROR',
           onRetry: () {
             _initializeCamera();
@@ -149,7 +216,6 @@ class _QRScannerScreenState extends State<QRScannerScreen> with WidgetsBindingOb
     final size = MediaQuery.of(context).size;
     final isTablet = size.shortestSide >= 600;
     final isCompactHeight = size.height < 720;
-
     double computedHeight = size.height * (isTablet ? 0.6 : (isCompactHeight ? 0.5 : 0.56));
     if (!computedHeight.isFinite || computedHeight <= 0) {
       computedHeight = isTablet ? 360.0 : 240.0;
@@ -241,19 +307,35 @@ class _QRScannerScreenState extends State<QRScannerScreen> with WidgetsBindingOb
                                     ),
                                   ),
                                 )
-                              : Transform.rotate(
-                                  angle: -90 * (math.pi / 180),
-                                  alignment: Alignment.center,
-                                  child: FittedBox(
-                                    fit: BoxFit.cover,
-                                    child: SizedBox(
-                                      width: scannerSize,
-                                      height: scannerSize,
-                                      child: MobileScanner(
-                                        controller: controller!,
-                                        onDetect: _onDetect,
-                                      ),
-                                    ),
+                              : SizedBox(
+                                  width: scannerSize,
+                                  height: scannerSize,
+                                  child: NativeDeviceOrientationReader(
+                                    useSensor: false,
+                                    builder: (context) {
+                                      // Get current orientation and padding
+                                      final orientation = NativeDeviceOrientationReader.orientation(context);
+                                      final padding = MediaQuery.of(context).viewPadding;
+                                      
+                                      // Update orientation (with debouncing to prevent flickering)
+                                      _updateOrientation(orientation, padding);
+                                      
+                                      // Use stable rotation value instead of recalculating
+                                      // This prevents flickering from rapid orientation changes
+                                      return Transform.rotate(
+                                        angle: _currentRotation,
+                                        alignment: Alignment.center,
+                                        child: SizedBox(
+                                          width: scannerSize,
+                                          height: scannerSize,
+                                          child: MobileScanner(
+                                            controller: controller!,
+                                            onDetect: _onDetect,
+                                            fit: BoxFit.cover,
+                                          ),
+                                        ),
+                                      );
+                                    },
                                   ),
                                 ),
                     ),

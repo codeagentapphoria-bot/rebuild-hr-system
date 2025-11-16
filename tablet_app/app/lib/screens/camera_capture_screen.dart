@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:image/image.dart' as img;
+import 'package:native_device_orientation/native_device_orientation.dart';
 
 class CameraCaptureScreen extends StatefulWidget {
   final Function(String) onPhotoCaptured;
@@ -26,6 +28,12 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> with WidgetsB
   bool isReady = false;
   bool isCapturing = false;
   String? capturedPath;
+  
+  // Track stable orientation to prevent flickering (same as QR scanner)
+  double _currentRotation = -90 * (math.pi / 180);
+  Timer? _orientationDebounceTimer;
+  NativeDeviceOrientation? _pendingOrientation;
+  EdgeInsets? _pendingPadding;
 
   @override
   void initState() {
@@ -37,17 +45,57 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> with WidgetsB
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _orientationDebounceTimer?.cancel();
     controller?.dispose();
     super.dispose();
+  }
+  
+  // Update orientation with debouncing to prevent flickering (same as QR scanner)
+  void _updateOrientation(NativeDeviceOrientation orientation, EdgeInsets padding) {
+    // Store pending values
+    _pendingOrientation = orientation;
+    _pendingPadding = padding;
+    
+    // Cancel any existing timer
+    _orientationDebounceTimer?.cancel();
+    
+    // Wait 150ms before updating to ensure orientation is stable
+    _orientationDebounceTimer = Timer(const Duration(milliseconds: 150), () {
+      if (!mounted || _pendingOrientation == null || _pendingPadding == null) return;
+      
+      final orientation = _pendingOrientation!;
+      final padding = _pendingPadding!;
+      
+      // Determine which landscape side we're on
+      final isLandscapeLeft = orientation == NativeDeviceOrientation.landscapeLeft ||
+          (orientation != NativeDeviceOrientation.landscapeRight && padding.right > padding.left && padding.right > 0);
+      final isLandscapeRight = orientation == NativeDeviceOrientation.landscapeRight ||
+          (orientation != NativeDeviceOrientation.landscapeLeft && padding.left > padding.right && padding.left > 0);
+      
+      // Calculate target rotation
+      double targetRotation = _currentRotation;
+      if (isLandscapeLeft) {
+        targetRotation = -90 * (math.pi / 180);
+      } else if (isLandscapeRight) {
+        targetRotation = 90 * (math.pi / 180);
+      }
+      
+      // Only update if rotation actually changed
+      final rotationChanged = (targetRotation - _currentRotation).abs() > 0.01;
+      
+      if (rotationChanged && mounted) {
+        setState(() {
+          _currentRotation = targetRotation;
+        });
+      }
+    });
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Rebuild when orientation changes to ensure camera preview updates
-    if (controller != null && controller!.value.isInitialized) {
-      setState(() {});
-    }
+    // Orientation changes are handled by NativeDeviceOrientationReader with debouncing
+    // No need to force rebuild here to avoid flickering
   }
 
   @override
@@ -66,6 +114,15 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> with WidgetsB
     try {
       cameras = await availableCameras();
       if (cameras.isEmpty) return;
+
+      // Find front camera index (default to front camera)
+      final frontCameraIndex = cameras.indexWhere((camera) => camera.lensDirection == CameraLensDirection.front);
+      if (frontCameraIndex >= 0) {
+        selectedCamera = frontCameraIndex;
+      } else {
+        // Fallback to first camera if no front camera found
+        selectedCamera = 0;
+      }
 
       controller = CameraController(
         cameras[selectedCamera],
@@ -157,9 +214,16 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> with WidgetsB
         return imagePath;
       }
       
-      // Rotate the image 90 degrees clockwise to correct orientation
-      // The preview is rotated -90 degrees, so we need +90 degrees to get the final correct orientation
-      final rotatedImage = img.copyRotate(image, angle: 90);
+      // Calculate rotation angle based on current camera orientation
+      // Camera preview is rotated, so we need to counter-rotate the captured image
+      // _currentRotation is in radians, convert to degrees for image rotation
+      final rotationDegrees = (_currentRotation * 180 / math.pi).round();
+      
+      // The image needs to be rotated in the opposite direction to match preview
+      // If preview is -90°, image needs +90°; if preview is +90°, image needs -90°
+      final imageRotationAngle = -rotationDegrees;
+      
+      final rotatedImage = img.copyRotate(image, angle: imageRotationAngle);
       
       // Create a new file path for the rotated image
       final directory = file.parent;
@@ -173,7 +237,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> with WidgetsB
       final rotatedFile = File(rotatedPath);
       await rotatedFile.writeAsBytes(rotatedBytes);
       
-      print('Image rotated and saved to: $rotatedPath');
+      print('Image rotated by $imageRotationAngle° and saved to: $rotatedPath');
       return rotatedPath;
     } catch (e) {
       print('Error rotating image: $e');
@@ -251,10 +315,24 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> with WidgetsB
                                     fit: BoxFit.cover,
                                   )
                                 : controller != null && controller!.value.isInitialized
-                                    ? Transform.rotate(
-                                        angle: -90 * (math.pi / 180),
-                                        alignment: Alignment.center,
-                                        child: CameraPreview(controller!),
+                                    ? NativeDeviceOrientationReader(
+                                        useSensor: false,
+                                        builder: (context) {
+                                          // Get current orientation and padding
+                                          final orientation = NativeDeviceOrientationReader.orientation(context);
+                                          final padding = MediaQuery.of(context).viewPadding;
+                                          
+                                          // Update orientation (with debouncing to prevent flickering)
+                                          _updateOrientation(orientation, padding);
+                                          
+                                          // Use stable rotation value instead of hardcoded
+                                          // This prevents flickering from rapid orientation changes
+                                          return Transform.rotate(
+                                            angle: _currentRotation,
+                                            alignment: Alignment.center,
+                                            child: CameraPreview(controller!),
+                                          );
+                                        },
                                       )
                                     : const Center(
                                         child: Text(
