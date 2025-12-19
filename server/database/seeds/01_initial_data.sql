@@ -186,6 +186,84 @@ INSERT INTO users (
 -- No need to update departments table as it doesn't have department_head_id column
 
 -- ===========================================
+-- LEAVE TYPES SEED DATA
+-- ===========================================
+
+-- Insert initial leave types
+INSERT INTO leave_types (
+    name, 
+    description, 
+    is_unlimited, 
+    default_days, 
+    is_gender_specific, 
+    applicable_gender,
+    created_by
+) VALUES 
+(
+    'Vacation Leave',
+    'Annual vacation leave for rest and recreation',
+    false,
+    15,
+    false,
+    NULL,
+    (SELECT id FROM users WHERE role = 'hr' LIMIT 1)
+),
+(
+    'Sick Leave',
+    'Leave for medical appointments and illness',
+    true,
+    0,
+    false,
+    NULL,
+    (SELECT id FROM users WHERE role = 'hr' LIMIT 1)
+),
+(
+    'Emergency Leave',
+    'Leave for urgent personal matters',
+    false,
+    5,
+    false,
+    NULL,
+    (SELECT id FROM users WHERE role = 'hr' LIMIT 1)
+),
+(
+    'Maternity Leave',
+    'Leave for expecting and new mothers',
+    false,
+    105,
+    true,
+    'female',
+    (SELECT id FROM users WHERE role = 'hr' LIMIT 1)
+),
+(
+    'Paternity Leave',
+    'Leave for new fathers',
+    false,
+    7,
+    true,
+    'male',
+    (SELECT id FROM users WHERE role = 'hr' LIMIT 1)
+),
+(
+    'Bereavement Leave',
+    'Leave for death of family members',
+    false,
+    3,
+    false,
+    NULL,
+    (SELECT id FROM users WHERE role = 'hr' LIMIT 1)
+),
+(
+    'Study Leave',
+    'Leave for educational purposes',
+    false,
+    5,
+    false,
+    NULL,
+    (SELECT id FROM users WHERE role = 'hr' LIMIT 1)
+);
+
+-- ===========================================
 -- LEAVE BALANCES SEED DATA
 -- ===========================================
 
